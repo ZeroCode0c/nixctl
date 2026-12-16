@@ -72,7 +72,8 @@
         "change": "modified",
         "here": "/home/demo/.config/hypr/UserConfigs/UserKeybinds.conf",
         "there": "/home/demo/WS/concepts/NixOS-Hyprland/dots/hypr/UserConfigs/UserKeybinds.conf",
-        "reason": "changed on both sides"
+        "reason": "both_changed",
+        "message": "Changed here and in the repo since the last sync."
       },
       {
         "name": "dots/kitty/kitty.conf",
@@ -80,7 +81,8 @@
         "change": "modified",
         "here": "/home/demo/.config/kitty/kitty.conf",
         "there": "/home/demo/WS/concepts/NixOS-Hyprland/dots/kitty/kitty.conf",
-        "reason": null
+        "reason": null,
+        "message": null
       }
     ],
     "error": null

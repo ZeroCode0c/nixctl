@@ -1,0 +1,208 @@
+{
+  "settings": {
+    "command": {
+      "label": "Comando nixctl",
+      "description": "Programa que ejecuta el plugin. Un nombre en el PATH o una ruta absoluta (se expande ~)."
+    },
+    "poll_seconds": {
+      "label": "Actualizar cada (segundos)",
+      "description": "Cada cuánto se lee el estado local. No consulta GitHub."
+    },
+    "fetch_minutes": {
+      "label": "Consultar GitHub cada (minutos)",
+      "description": "0 desactiva la consulta en segundo plano."
+    },
+    "notify_remote": {
+      "label": "Avisar de commits nuevos en GitHub"
+    },
+    "notify_runs": {
+      "label": "Avisar al terminar una ejecución"
+    },
+    "terminal_command": {
+      "label": "Comando de terminal",
+      "description": "Lo que ejecuta «Abrir terminal»."
+    }
+  },
+  "level": {
+    "ok": "Al día",
+    "info": "Información",
+    "warn": "Requiere atención",
+    "error": "Problema",
+    "unknown": "Desconocido"
+  },
+  "error": {
+    "missing": "No se encontró nixctl",
+    "missing_body": "Instala nixctl o indica su ruta en los ajustes del plugin.",
+    "invalid": "nixctl devolvió algo inesperado",
+    "failed": "nixctl falló",
+    "busy": "Ya hay otra ejecución en curso"
+  },
+  "tabs": {
+    "status": "Estado",
+    "run": "Ejecución",
+    "storage": "Almacenamiento",
+    "history": "Historial"
+  },
+  "panel": {
+    "title": "NixOS",
+    "loading": "Cargando…",
+    "refresh": "Consultar GitHub",
+    "terminal": "Abrir terminal",
+    "close": "Cerrar"
+  },
+  "status": {
+    "machine": "Equipo",
+    "profile": "Perfil",
+    "no_profile": "sin perfil seleccionado",
+    "repo": "Repositorio",
+    "branch": "Rama",
+    "head": "Commit",
+    "dirty": "Cambios sin commit",
+    "dirty_count": {
+      "one": "{count} cambio sin commit",
+      "other": "{count} cambios sin commit"
+    },
+    "clean": "Limpio",
+    "remote": "GitHub",
+    "remote_ok": "Sincronizado",
+    "remote_unknown": "Desconocido (¿sin conexión?)",
+    "remote_none": "Sin rama remota",
+    "behind": {
+      "one": "{count} commit por recibir",
+      "other": "{count} commits por recibir"
+    },
+    "ahead": {
+      "one": "{count} commit por enviar",
+      "other": "{count} commits por enviar"
+    },
+    "checked": "consultado {when}",
+    "incoming": "Por recibir",
+    "system": "Sistema",
+    "generation": "Generación {n}",
+    "applied": "Commit aplicado",
+    "matches": "coincide con el repositorio",
+    "not_applied": "no coincide con el repositorio",
+    "revision_unknown": "revisión desconocida",
+    "booted_differs": "Reinicio pendiente: el sistema arrancado es anterior",
+    "dots": "Dotfiles",
+    "dots_clean": "Nada que revisar",
+    "dots_unsupported": "Sin configurar",
+    "dots_counts": "{local} locales · {incoming} entrantes · {conflict} conflictos",
+    "health": "Servicios",
+    "health_ok": "Ninguna unidad fallida",
+    "failed_units": "Fallidas: {units}",
+    "last_run": "Última ejecución",
+    "actions": "Acciones"
+  },
+  "goal": {
+    "update": "Actualizar",
+    "receive": "Recibir",
+    "apply": "Aplicar sistema",
+    "apply-home": "Aplicar Home Manager",
+    "publish": "Enviar a GitHub",
+    "rollback": "Volver atrás",
+    "gc": "Limpiar generaciones",
+    "optimise": "Optimizar el almacén",
+    "flake-update": "Actualizar inputs",
+    "sync": "Sincronizar"
+  },
+  "goal_hint": {
+    "update": "Recibe de GitHub, luego construye y aplica",
+    "receive": "Avance rápido a GitHub, sin aplicar",
+    "apply": "Construye y activa el repositorio actual",
+    "apply-home": "Construye y activa Home Manager",
+    "publish": "Envía los commits locales",
+    "rollback": "Vuelve a la generación anterior",
+    "gc": "Borra generaciones antiguas",
+    "optimise": "Deduplica el almacén de Nix",
+    "flake-update": "Renueva flake.lock",
+    "sync": "Guarda los cambios de este equipo, los pone sobre GitHub y los envía"
+  },
+  "plan": {
+    "title": "{goal} en {host}",
+    "loading": "Preparando el plan…",
+    "steps": "Pasos",
+    "privileged": "pide tu contraseña",
+    "blockers": "No se puede empezar",
+    "decisions": "Tu decisión",
+    "warnings": "Avisos",
+    "confirm": "Empezar",
+    "cancel": "Cancelar",
+    "blocked": "Resuelve antes los problemas de arriba.",
+    "option": {
+      "keep": "Conservar aquí",
+      "import": "Importar al repositorio"
+    },
+    "resolution": {
+      "commit": "haz commit de tus cambios",
+      "review_dots": "revisa los dotfiles",
+      "open_terminal": "abre una terminal",
+      "sync": "Sincroniza primero"
+    }
+  },
+  "run": {
+    "idle": "No hay nada en ejecución.",
+    "running": "En curso",
+    "started": "Iniciado: {goal}",
+    "cancel": "Cancelar ejecución",
+    "log": "Registro",
+    "ok": "Terminado",
+    "failed": "Falló",
+    "cancelled": "Cancelado",
+    "rollback_available": "Puedes volver a la generación anterior.",
+    "progress": "{done} de {total}"
+  },
+  "storage": {
+    "disks": "Discos",
+    "disk_line": "{used} de {size} · {free} libres",
+    "store": "Almacén de Nix",
+    "store_size": "{size} en {paths} rutas",
+    "store_stale": "medido {when}, desactualizado",
+    "store_never": "Aún sin medir",
+    "store_history": "Tamaño del almacén, últimas {count} mediciones",
+    "generations": "Generaciones",
+    "system_gens": "Sistema",
+    "home_gens": "Home Manager",
+    "gc_roots": {
+      "one": "{count} raíz de GC",
+      "other": "{count} raíces de GC"
+    },
+    "current": "actual",
+    "booted": "arrancada",
+    "size_unknown": "tamaño sin medir"
+  },
+  "history": {
+    "empty": "Aún no hay ejecuciones.",
+    "durations": "Duración de las últimas {count} ejecuciones"
+  },
+  "notify": {
+    "remote_title": "Commits nuevos en GitHub",
+    "remote_body": {
+      "one": "{count} commit por recibir: {subject}",
+      "other": "{count} commits por recibir, el último: {subject}"
+    },
+    "update_now": "Actualizar ahora",
+    "show": "Ver",
+    "run_ok": "{goal}: terminado",
+    "run_failed": "{goal}: falló",
+    "run_cancelled": "{goal}: cancelado"
+  },
+  "time": {
+    "now": "ahora mismo",
+    "minutes": {
+      "one": "hace {count} minuto",
+      "other": "hace {count} minutos"
+    },
+    "hours": {
+      "one": "hace {count} hora",
+      "other": "hace {count} horas"
+    },
+    "days": {
+      "one": "hace {count} día",
+      "other": "hace {count} días"
+    }
+  },
+  "shortcut": {
+    "label": "NixOS"
+  }
+}

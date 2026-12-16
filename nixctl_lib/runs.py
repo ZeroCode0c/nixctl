@@ -1,0 +1,454 @@
+"""Runs: one goal execution in a transient `systemd --user` unit (SPEC §9).
+
+Files in runs_dir:
+  <id>.json          RunSummary (rewritten atomically)
+  <id>.ndjson        events, append-only
+  <id>.request.json  what to execute: goal, host, plan, chosen decisions, options
+
+How the unit finds the same nixctl: it runs `sys.executable -m nixctl_lib _exec <id>`
+with PYTHONPATH set to the directory that contains this very package. That works the
+same from a checkout (bin/nixctl), from the Nix package (whose wrapper patches
+sys.path, not the environment) and from tests, and never picks a different nixctl
+that happens to be first on PATH.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+from . import plan as planner
+from .common import Lock, NixctlError, emit, load_config, now, paths, run, t
+
+KEEP_RUNS = 100
+FINAL = ("ok", "failed", "cancelled", "blocked")
+UNIT_PREFIX = "nixctl-run-"
+STARTUP_GRACE_S = 10
+# Environment the unit needs to behave like the caller (the user manager has its own).
+PASS_ENV = ("PATH", "HOME", "LANG", "LC_ALL", "LC_MESSAGES", "NIXCTL_REPO", "NIX_MENU_REPO",
+            "NIXCTL_HOST", "NIXCTL_LANG", "NIXCTL_HELPER", "XDG_CONFIG_HOME", "XDG_STATE_HOME",
+            "XDG_CACHE_HOME", "XDG_RUNTIME_DIR", "SSH_AUTH_SOCK", "NIX_PATH")
+
+
+# ── files ────────────────────────────────────────────────────────────────────
+
+def runs_dir() -> Path:
+    return paths().runs_dir
+
+
+def unit_name(run_id: str) -> str:
+    return f"{UNIT_PREFIX}{run_id}"
+
+
+def summary_path(run_id: str) -> Path:
+    return runs_dir() / f"{run_id}.json"
+
+
+def events_path(run_id: str) -> Path:
+    return runs_dir() / f"{run_id}.ndjson"
+
+
+def request_path(run_id: str) -> Path:
+    return runs_dir() / f"{run_id}.request.json"
+
+
+def _write_json(path: Path, obj) -> None:
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(obj, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def _read_json(path: Path):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def new_id(goal: str) -> str:
+    base = f"{datetime.now().strftime('%Y%m%d-%H%M%S')}-{goal}"
+    run_id, n = base, 2
+    while summary_path(run_id).exists():
+        run_id, n = f"{base}-{n}", n + 1
+    return run_id
+
+
+def save_summary(summary: dict) -> None:
+    _write_json(summary_path(summary["id"]), summary)
+
+
+def update_summary(run_id: str, **fields) -> dict:
+    summary = _read_json(summary_path(run_id)) or {"id": run_id}
+    summary.update(fields)
+    save_summary(summary)
+    return summary
+
+
+def load_request(run_id: str) -> dict:
+    req = _read_json(request_path(run_id))
+    if not req:
+        raise NixctlError("run_not_found", t("actions.run_not_found", id=run_id))
+    return req
+
+
+class EventLog:
+    """Append-only NDJSON event writer. Every event gets a timestamp `t`."""
+
+    def __init__(self, run_id: str):
+        self.path = events_path(run_id)
+
+    def write(self, type_: str, **fields) -> dict:
+        event = {"t": now(), "type": type_, **fields}
+        line = json.dumps(event, ensure_ascii=False) + "\n"
+        fd = os.open(self.path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+        try:
+            os.write(fd, line.encode("utf-8"))
+        finally:
+            os.close(fd)
+        return event
+
+
+def read_events(run_id: str) -> list[dict]:
+    try:
+        lines = events_path(run_id).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    out = []
+    for line in lines:
+        try:
+            out.append(json.loads(line))
+        except ValueError:
+            pass
+    return out
+
+
+def has_end(run_id: str) -> bool:
+    return any(e.get("type") == "end" for e in read_events(run_id))
+
+
+def finish(run_id: str, ok: bool, code: str, message: str, rollback_available: bool = False) -> dict:
+    """Write the end event (once) and close the summary."""
+    summary = _read_json(summary_path(run_id)) or {"id": run_id}
+    if not has_end(run_id):
+        EventLog(run_id).write("end", ok=ok, code=code, message=message, rollback_available=rollback_available)
+    ended = now()
+    duration = None
+    try:
+        start = datetime.strptime(summary.get("started_at") or "", "%Y-%m-%dT%H:%M:%SZ")
+        duration = int((datetime.strptime(ended, "%Y-%m-%dT%H:%M:%SZ") - start).total_seconds())
+    except ValueError:
+        pass
+    state = "ok" if ok else ("cancelled" if code == "cancelled" else "blocked" if code == "blocked" else "failed")
+    return update_summary(run_id, state=state, ended_at=ended, duration_s=duration, code=code,
+                          message=message, rollback_available=rollback_available)
+
+
+# ── systemd ──────────────────────────────────────────────────────────────────
+
+def unit_active(run_id: str) -> bool:
+    r = run(["systemctl", "--user", "is-active", "--quiet", unit_name(run_id)], timeout=10)
+    return r.code == 0
+
+
+def _age_s(summary: dict) -> float:
+    try:
+        started = datetime.strptime(summary.get("started_at") or "", "%Y-%m-%dT%H:%M:%SZ")
+    except ValueError:
+        return 1e9
+    return (datetime.now(timezone.utc).replace(tzinfo=None) - started).total_seconds()
+
+
+def reconcile(summary: dict | None, *, active=None) -> dict | None:
+    """A run that says it is running but whose unit is gone did not end cleanly."""
+    if not summary or summary.get("state") not in ("queued", "running"):
+        return summary
+    active = active or unit_active
+    if active(summary["id"]) or _age_s(summary) < STARTUP_GRACE_S:
+        return summary
+    if has_end(summary["id"]):  # ended but the summary was not updated
+        end = [e for e in read_events(summary["id"]) if e.get("type") == "end"][-1]
+        return finish(summary["id"], end.get("ok", False), end.get("code", "failed"),
+                      end.get("message", ""), end.get("rollback_available", False))
+    return finish(summary["id"], False, "failed", t("actions.unit_vanished"))
+
+
+def list_summaries(limit: int | None = None, *, active=None) -> list[dict]:
+    files = sorted((p for p in runs_dir().glob("*.json") if not p.name.endswith(".request.json")),
+                   key=lambda p: p.name, reverse=True)
+    out = []
+    for f in files[:limit] if limit else files:
+        s = _read_json(f)
+        if isinstance(s, dict) and "id" in s:
+            out.append(reconcile(s, active=active))
+    return out
+
+
+def current_run(*, active=None) -> dict | None:
+    """RunSummary of the active run, or None. Used by `status` (agent A)."""
+    for s in list_summaries(limit=20, active=active):
+        if s.get("state") in ("queued", "running"):
+            return s
+    return None
+
+
+def last_run(*, active=None) -> dict | None:
+    """Newest finished RunSummary, or None. Used by `status` (agent A)."""
+    for s in list_summaries(limit=20, active=active):
+        if s.get("state") in FINAL:
+            return s
+    return None
+
+
+def prune(keep: int = KEEP_RUNS) -> None:
+    ids = sorted({p.name.split(".")[0] for p in runs_dir().glob("*.json*")}, reverse=True)
+    for old in ids[keep:]:
+        for p in runs_dir().glob(f"{old}.*"):
+            if p.name.split(".")[0] == old:
+                p.unlink(missing_ok=True)
+
+
+def _exec_argv(run_id: str) -> tuple[list[str], dict]:
+    package_root = str(Path(__file__).resolve().parent.parent)
+    env = {k: os.environ[k] for k in PASS_ENV if k in os.environ}
+    env["PYTHONPATH"] = package_root
+    return [sys.executable, "-m", "nixctl_lib", "_exec", run_id], env
+
+
+def start_unit(run_id: str, cwd: Path) -> None:
+    argv, env = _exec_argv(run_id)
+    cmd = ["systemd-run", "--user", "--quiet", "--collect", f"--unit={unit_name(run_id)}",
+           "--property=Type=exec", f"--working-directory={cwd}",
+           f"--description=nixctl run {run_id}"]
+    cmd += [f"--setenv={k}={v}" for k, v in env.items()]
+    r = run(cmd + ["--"] + argv, timeout=30)
+    if not r.ok:
+        raise NixctlError("unit_failed", t("actions.unit_failed", error=r.stderr.strip()[-300:]))
+
+
+# ── commands ─────────────────────────────────────────────────────────────────
+
+def start_run(goal: str, *, host=None, decisions=None, options=None, status=None, start=start_unit) -> dict:
+    """Plan, refuse on blockers or missing decisions, then start the unit."""
+    config = load_config()
+    if status is None:
+        status = planner.collect_status(config, fetch=goal in planner.FETCH_GOALS)
+    the_plan = planner.make_plan(goal, status, config, decisions or {}, host=host, options=options or {})
+    if not the_plan["ok"]:
+        raise NixctlError("blocked", "; ".join(b["message"] for b in the_plan["blockers"]))
+    choices = planner.chosen(the_plan)
+    missing = [k for k, v in choices.items() if v is None]
+    if missing:
+        raise NixctlError("decision_required", t("actions.decision_required", ids=", ".join(missing)))
+    if Lock("run").held_by_other() or current_run():
+        raise NixctlError("run_in_progress", t("actions.issue.run_in_progress", id=""))
+
+    run_id = new_id(goal)
+    summary = {"id": run_id, "goal": goal, "host": the_plan["host"], "state": "queued",
+               "started_at": now(), "ended_at": None, "duration_s": None, "step": None,
+               "code": None, "message": None, "rollback_available": False}
+    _write_json(request_path(run_id), {"goal": goal, "host": the_plan["host"], "plan": the_plan,
+                                       "decisions": choices, "options": options or {}})
+    save_summary(summary)
+    EventLog(run_id).write("start", id=run_id, goal=goal, host=the_plan["host"], plan=the_plan)
+    prune()
+    try:
+        start(run_id, config.repo)
+    except NixctlError as e:
+        finish(run_id, False, "failed", e.message)
+        raise
+    return {"schema": 1, "id": run_id, "unit": unit_name(run_id)}
+
+
+def watch(run_id: str, from_line: int = 0, out=None, poll: float = 0.25, *, active=None) -> int:
+    """Print events from line `from_line` and follow until `end` (SPEC §9)."""
+    out = out or sys.stdout
+    active = active or unit_active
+    path = events_path(run_id)
+    if not summary_path(run_id).exists() and not path.exists():
+        raise NixctlError("run_not_found", t("actions.run_not_found", id=run_id))
+    offset, index, buffer = 0, 0, b""
+    gone_checks = 0
+    while True:
+        try:
+            with path.open("rb") as f:
+                f.seek(offset)
+                chunk = f.read()
+        except FileNotFoundError:
+            chunk = b""
+        offset += len(chunk)
+        buffer += chunk
+        *lines, buffer = buffer.split(b"\n")
+        for raw in lines:
+            if not raw.strip():
+                continue
+            if index >= from_line:
+                out.write(raw.decode("utf-8", "replace") + "\n")
+                out.flush()
+            index += 1
+            try:
+                if json.loads(raw).get("type") == "end":
+                    return 0
+            except ValueError:
+                pass
+        if not chunk:
+            summary = _read_json(summary_path(run_id)) or {}
+            if summary.get("state") in FINAL or not (active(run_id) or _age_s(summary) < STARTUP_GRACE_S):
+                gone_checks += 1
+                if gone_checks >= 2:  # re-read once more before declaring it vanished
+                    if summary.get("state") not in FINAL:
+                        finish(run_id, False, "failed", t("actions.unit_vanished"))
+                    elif not has_end(run_id):
+                        finish(run_id, summary.get("state") == "ok", summary.get("code") or "failed",
+                               summary.get("message") or t("actions.unit_vanished"))
+                    gone_checks = -10  # the end event is now in the file; read it next round
+                    continue
+            time.sleep(poll)
+
+
+def cancel(run_id: str) -> dict:
+    summary = _read_json(summary_path(run_id))
+    if not summary:
+        raise NixctlError("run_not_found", t("actions.run_not_found", id=run_id))
+    if summary.get("state") in FINAL:
+        return summary
+    req = _read_json(request_path(run_id)) or {}
+    step = summary.get("step")
+    for s in (req.get("plan") or {}).get("steps", []):
+        if s.get("id") == step and s.get("privileged"):
+            raise NixctlError("cannot_cancel", t("actions.cannot_cancel_privileged"))
+    run(["systemctl", "--user", "stop", unit_name(run_id)], timeout=60)
+    if not has_end(run_id) or (_read_json(summary_path(run_id)) or {}).get("state") not in FINAL:
+        return finish(run_id, False, "cancelled", t("actions.cancelled"))
+    return _read_json(summary_path(run_id))
+
+
+def _confirm(the_plan: dict) -> bool:
+    planner.print_plan(the_plan, file=sys.stderr)
+    if not sys.stdin.isatty():
+        return False
+    answer = input(t("actions.confirm_prompt")).strip().lower()
+    return answer in ("y", "yes", "s", "si", "sí")
+
+
+def _run_cmd(args) -> int:
+    decisions = planner.parse_decide(args.decide)
+    options = {"older_than": args.older_than} if args.older_than else {}
+    status = None
+    if not args.yes:
+        if args.json:
+            raise NixctlError("confirmation_required", t("actions.confirmation_required"))
+        config = load_config()
+        status = planner.collect_status(config, fetch=args.goal in planner.FETCH_GOALS)
+        preview = planner.make_plan(args.goal, status, config, decisions, host=args.host, options=options)
+        if not preview["ok"]:
+            planner.print_plan(preview, file=sys.stderr)
+            return 1
+        if not _confirm(preview):
+            print(t("actions.not_confirmed"), file=sys.stderr)
+            return 1
+    result = start_run(args.goal, host=args.host, decisions=decisions, options=options, status=status)
+    if args.json:
+        emit(result)
+    else:
+        print(t("actions.run_started", id=result["id"]))
+        if sys.stdout.isatty():
+            return _human_watch(result["id"])
+    return 0
+
+
+def _human_watch(run_id: str) -> int:
+    class Printer:
+        ok = True
+
+        def write(self, line):
+            if not line.strip():
+                return
+            e = json.loads(line)
+            kind = e.get("type")
+            if kind == "step":
+                sym = {"running": "…", "ok": "✓", "failed": "✗", "skipped": "–"}.get(e.get("state"), " ")
+                print(f"{sym} {e.get('step')}: {e.get('message') or ''}")
+            elif kind == "log":
+                print(f"    {e.get('line')}")
+            elif kind == "end":
+                self.ok = e.get("ok", False)
+                print(e.get("message") or "")
+
+        def flush(self):
+            sys.stdout.flush()
+
+    printer = Printer()
+    watch(run_id, out=printer)
+    return 0 if printer.ok else 1
+
+
+def _watch_cmd(args) -> int:
+    run_id = args.id
+    if args.current or not run_id:
+        cur = current_run()
+        if not cur:
+            emit({"type": "idle"})
+            return 0
+        run_id = cur["id"]
+    return watch(run_id, args.from_line)
+
+
+def _runs_cmd(args) -> int:
+    items = list_summaries(limit=args.limit)
+    if args.json:
+        emit({"schema": 1, "items": items})
+    else:
+        for s in items:
+            print(f"{s['id']:32} {s.get('state', '?'):10} {s.get('message') or ''}")
+    return 0
+
+
+def _cancel_cmd(args) -> int:
+    summary = cancel(args.id)
+    if args.json:
+        emit({"schema": 1, **summary})
+    else:
+        print(summary.get("message") or summary.get("state"))
+    return 0
+
+
+def register(sub) -> None:
+    p = sub.add_parser("run", help=t("actions.cmd_run"))
+    planner.add_plan_args(p)
+    p.add_argument("--yes", action="store_true", help=t("actions.opt_yes"))
+    p.set_defaults(func=_run_cmd)
+
+    p = sub.add_parser("watch", help=t("actions.cmd_watch"))
+    p.add_argument("id", nargs="?")
+    p.add_argument("--current", action="store_true")
+    p.add_argument("--from", dest="from_line", type=int, default=0)
+    p.set_defaults(func=_watch_cmd)
+
+    p = sub.add_parser("runs", help=t("actions.cmd_runs"))
+    p.add_argument("--json", action="store_true")
+    p.add_argument("--limit", type=int, default=20)
+    p.set_defaults(func=_runs_cmd)
+
+    p = sub.add_parser("cancel", help=t("actions.cmd_cancel"))
+    p.add_argument("id")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=_cancel_cmd)
+
+
+def which_or(*candidates: str) -> str | None:
+    for c in candidates:
+        if not c:
+            continue
+        if os.path.isabs(c):
+            if os.access(c, os.X_OK):
+                return c
+        else:
+            found = shutil.which(c)
+            if found:
+                return found
+    return None

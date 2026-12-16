@@ -1,0 +1,17 @@
+{
+  "dots.cmd_help": "show dotfiles that differ between this machine and the repo",
+  "dots.timeout": "nix-dots did not answer within {seconds} s",
+  "dots.bad_output": "nix-dots returned no valid JSON (exit {code}): {detail}",
+  "dots.unsupported": "No dotfile tool is configured (dots_command).",
+  "dots.sync_conflict": "These dotfiles changed on both sides; review them first: {paths}",
+  "dots.reason.both_changed": "changed here and in the repo",
+  "dots.reason.no_baseline": "no previous synced version to compare with",
+  "dots.reason.type_clash": "a file on one side, a directory or special file on the other",
+  "dots.state.clean": "Dotfiles match the repo.",
+  "dots.state.unsupported": "Dotfile sync is not configured on this machine.",
+  "dots.state.unknown": "Could not check the dotfiles: {error}",
+  "dots.state.counts": "Dotfiles: {local} changed here, {incoming} incoming, {conflict} in conflict.",
+  "dots.kind.local": "changed here",
+  "dots.kind.incoming": "incoming",
+  "dots.kind.conflict": "conflict"
+}

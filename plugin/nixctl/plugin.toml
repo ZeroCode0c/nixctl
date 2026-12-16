@@ -1,0 +1,90 @@
+# nixctl for Noctalia: the system manager of a NixOS machine configured from one Git flake.
+#
+# Every entry is a thin client of the `nixctl` engine (docs/SPEC.md §11):
+#   service   polls `nixctl status --json`, follows a live run with `nixctl watch`, and
+#             publishes everything through noctalia.state ("status", "run", "stats").
+#             It also notifies on a new remote head and when a run ends.
+#   widget    bar icon coloured by the summary level, badge, tooltip; click = panel.
+#   panel     Status / Run / Storage / History, with plan preview and confirmation.
+#   shortcut  control-center tile mirroring the summary; click = panel.
+#
+# plugin_api 56: notification buttons ("Update now" / "Show") and ui.ring (55) need it.
+# The rest (argv runAsync 24, require 22, closures 9, follow-scroll 21, container
+# tooltips 32, sleep callbacks 48) is below that.
+
+id = "zerocode0c/nixctl"
+name = "nixctl"
+version = "0.1.0"
+plugin_api = 56
+author = "ZeroCode0c"
+license = "MIT"
+icon = "snowflake"
+description = "Manage this NixOS machine: status, self-correcting updates, live runs, storage and history."
+tags = ["nixos", "system"]
+dependencies = ["nixctl"]
+
+[[setting]]
+key = "command"
+type = "string"
+label_key = "settings.command.label"
+description_key = "settings.command.description"
+default = "nixctl"
+
+[[setting]]
+key = "poll_seconds"
+type = "int"
+label_key = "settings.poll_seconds.label"
+description_key = "settings.poll_seconds.description"
+default = 60
+min = 10
+max = 3600
+
+[[setting]]
+key = "fetch_minutes"
+type = "int"
+label_key = "settings.fetch_minutes.label"
+description_key = "settings.fetch_minutes.description"
+default = 15
+min = 0
+max = 1440
+
+[[setting]]
+key = "notify_remote"
+type = "bool"
+label_key = "settings.notify_remote.label"
+default = true
+
+[[setting]]
+key = "notify_runs"
+type = "bool"
+label_key = "settings.notify_runs.label"
+default = true
+
+[[setting]]
+key = "terminal_command"
+type = "string"
+label_key = "settings.terminal_command.label"
+description_key = "settings.terminal_command.description"
+default = "NIX"
+advanced = true
+
+[[service]]
+id = "service"
+entry = "service.luau"
+
+[[widget]]
+id = "status"
+entry = "widget.luau"
+
+[[panel]]
+id = "panel"
+entry = "panel.luau"
+width = 560
+height = 640
+placement = "attached"
+position = "auto"
+open_near_click = true
+
+[[shortcut]]
+id = "shortcut"
+entry = "shortcut.luau"

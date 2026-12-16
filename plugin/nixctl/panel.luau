@@ -1,0 +1,910 @@
+--!nonstrict
+-- nixctl panel: Status / Run / Storage / History.
+--
+-- State comes from the service ("status", "run"); storage and history are read on
+-- demand with `nixctl stats --json` / `nixctl runs --json`. Every run goes through a
+-- plan preview: `nixctl plan <goal> --json` → blockers, decisions, steps → Start →
+-- `nixctl run <goal> --yes [--decide id=option]…`. Nothing runs without that click.
+
+local cli = require("./lib/cli.luau")
+local fmt = require("./lib/format.luau")
+
+local TABS = { "status", "run", "storage", "history" }
+local LOG_SHOWN = 160
+
+local isOpen = false
+local tab = "status"
+local status = noctalia.state.get("status")
+local run = noctalia.state.get("run")
+local stats, statsError, statsLoading = nil, nil, false
+local runs, runsError, runsLoading = nil, nil, false
+local plan = nil -- { goal, loading, doc, error, choices = {id -> option}, starting, startError }
+local closeButton = true
+local lastRunSeen = nil
+local lastRequestNonce = nil
+local render -- forward declaration
+
+-- ── small builders ───────────────────────────────────────────────────────────
+
+local function muted(text, extra)
+  local props = { text = text, color = "on_surface_variant", fontSize = 12 }
+  if extra then
+    for k, v in pairs(extra) do
+      props[k] = v
+    end
+  end
+  return ui.label(props)
+end
+
+local function heading(text)
+  return ui.label({ text = text, fontWeight = "bold", color = "on_surface" })
+end
+
+local function card(children, fill)
+  return ui.column({ gap = 6, padding = 12, radius = 12, fill = fill or "surface_container" }, children)
+end
+
+local function kv(key, value, color)
+  return ui.row({ gap = 8, align = "center" }, {
+    ui.label({ text = key, color = "on_surface_variant", fontSize = 12, width = 120 }),
+    ui.label({ text = tostring(value or "—"), color = color or "on_surface", flexGrow = 1, maxLines = 2 }),
+  })
+end
+
+local function glyphLine(glyph, color, text, textColor)
+  return ui.row({ gap = 8, align = "center" }, {
+    ui.glyph({ name = glyph, color = color, size = 16 }),
+    ui.label({ text = text, color = textColor or "on_surface", flexGrow = 1, maxLines = 3 }),
+  })
+end
+
+local function doc()
+  return type(status) == "table" and status.doc or nil
+end
+
+local function runActive()
+  if type(run) == "table" and run.id and not run.ended then
+    return true
+  end
+  local d = doc()
+  return d ~= nil and type(d.run) == "table" and d.run.state == "running"
+end
+
+-- ── data loading ─────────────────────────────────────────────────────────────
+
+local function loadStats()
+  if statsLoading then
+    return
+  end
+  statsLoading = true
+  cli.json({ "stats", "--json" }, function(d, err)
+    statsLoading = false
+    stats, statsError = d, err
+    if isOpen then
+      render()
+    end
+  end)
+end
+
+local function loadRuns()
+  if runsLoading then
+    return
+  end
+  runsLoading = true
+  cli.json({ "runs", "--json", "--limit", "50" }, function(d, err)
+    runsLoading = false
+    runs = d and d.items or nil
+    runsError = err
+    if isOpen then
+      render()
+    end
+  end)
+end
+
+local function openPlan(goal)
+  plan = { goal = goal, loading = true, choices = {} }
+  tab = "status"
+  render()
+  local args = { "plan", goal, "--json" }
+  local d = doc()
+  if d and d.machine and type(d.machine.host) == "string" then
+    table.insert(args, "--host")
+    table.insert(args, d.machine.host)
+  end
+  cli.json(args, function(p, err)
+    if plan == nil or plan.goal ~= goal then
+      return
+    end
+    plan.loading = false
+    plan.doc, plan.error = p, err
+    if p and type(p.decisions) == "table" then
+      for _, dec in ipairs(p.decisions) do
+        if dec.default ~= nil then
+          plan.choices[dec.id] = dec.default
+        end
+      end
+    end
+    render()
+  end, 60000)
+end
+
+local function planReady()
+  if plan == nil or plan.doc == nil or plan.starting then
+    return false
+  end
+  if plan.doc.ok == false or (type(plan.doc.blockers) == "table" and #plan.doc.blockers > 0) then
+    return false
+  end
+  for _, dec in ipairs(plan.doc.decisions or {}) do
+    if plan.choices[dec.id] == nil then
+      return false
+    end
+  end
+  return not runActive()
+end
+
+local function startRun()
+  if not planReady() then
+    return
+  end
+  local p = plan.doc
+  local args = { "run", p.goal or plan.goal, "--json", "--yes" }
+  if type(p.host) == "string" then
+    table.insert(args, "--host")
+    table.insert(args, p.host)
+  end
+  for _, dec in ipairs(p.decisions or {}) do
+    table.insert(args, "--decide")
+    table.insert(args, tostring(dec.id) .. "=" .. tostring(plan.choices[dec.id]))
+  end
+  plan.starting = true
+  render()
+  local goal = p.goal or plan.goal
+  cli.json(args, function(res, err)
+    if res and type(res.id) == "string" then
+      noctalia.state.set("command", { action = "watch", id = res.id, goal = goal, nonce = noctalia.nowMs() })
+      plan = nil
+      tab = "run"
+    elseif plan then
+      plan.starting = false
+      plan.startError = err or { message = noctalia.tr("error.invalid") }
+    end
+    render()
+  end)
+end
+
+-- ── Status tab ───────────────────────────────────────────────────────────────
+
+local function errorCard(err)
+  local rows = { glyphLine("alert-circle", "error", err.message or noctalia.tr("error.failed"), "error") }
+  if err.detail and err.detail ~= "" then
+    table.insert(rows, muted(err.detail, { maxLines = 6 }))
+  end
+  return card(rows, "error_container/0.35")
+end
+
+local function goalButton(goal, variant, enabled)
+  return ui.button({
+    key = "goal-" .. goal,
+    text = fmt.goalLabel(goal),
+    tooltip = noctalia.tr("goal_hint." .. goal),
+    variant = variant or "default",
+    controlSize = "sm",
+    enabled = enabled ~= false and not runActive(),
+    onClick = function()
+      openPlan(goal)
+    end,
+  })
+end
+
+local function remoteLine(remote)
+  if type(remote) ~= "table" or remote.state == "none" then
+    return noctalia.tr("status.remote_none"), "on_surface_variant"
+  end
+  if remote.state == "unknown" then
+    return noctalia.tr("status.remote_unknown"), "tertiary"
+  end
+  local parts = {}
+  if (remote.behind or 0) > 0 then
+    table.insert(parts, noctalia.trp("status.behind", remote.behind))
+  end
+  if (remote.ahead or 0) > 0 then
+    table.insert(parts, noctalia.trp("status.ahead", remote.ahead))
+  end
+  if #parts == 0 then
+    return noctalia.tr("status.remote_ok"), "on_surface"
+  end
+  return table.concat(parts, " · "), ((remote.behind or 0) > 0) and "tertiary" or "primary"
+end
+
+local function statusTab()
+  local out = {}
+  if type(status) == "table" and status.error then
+    table.insert(out, errorCard(status.error))
+    table.insert(out, ui.row({ gap = 8 }, {
+      ui.button({ text = noctalia.tr("panel.terminal"), glyph = "terminal-2", controlSize = "sm", onClick = "onTerminal" }),
+    }))
+    return out
+  end
+  local d = doc()
+  if d == nil then
+    table.insert(out, muted(noctalia.tr("panel.loading")))
+    return out
+  end
+
+  local s = fmt.summary(status)
+  table.insert(out, card({
+    glyphLine(fmt.levelGlyph(s.level), fmt.levelColor(s.level), s.message or "", "on_surface"),
+  }))
+
+  -- Machine and repository
+  local m = d.machine or {}
+  local repo = d.repo or {}
+  local head = repo.head or {}
+  local remote = repo.remote or {}
+  local remoteText, remoteColor = remoteLine(remote)
+  local repoRows = {
+    heading(noctalia.tr("status.repo")),
+    kv(noctalia.tr("status.machine"), `{m.hostname or "—"} · {m.host or noctalia.tr("status.no_profile")}`),
+    kv(noctalia.tr("status.branch"), repo.branch),
+    kv(noctalia.tr("status.head"), head.short and `{head.short} {head.subject or ""}` or nil),
+    kv(noctalia.tr("status.dirty"),
+      repo.dirty and noctalia.trp("status.dirty_count", #(repo.changes or {})) or noctalia.tr("status.clean"),
+      repo.dirty and "tertiary" or nil),
+    kv(noctalia.tr("status.remote"), remoteText, remoteColor),
+  }
+  if remote.checked_at then
+    table.insert(repoRows, muted(noctalia.tr("status.checked", { when = fmt.ago(remote.checked_at) })))
+  end
+  if remote.error then
+    table.insert(repoRows, muted(tostring(remote.error)))
+  end
+  local incoming = remote.incoming or {}
+  if #incoming > 0 then
+    table.insert(repoRows, muted(noctalia.tr("status.incoming")))
+    for i, c in ipairs(incoming) do
+      if i > 6 then
+        break
+      end
+      table.insert(repoRows, ui.row({ key = "in-" .. tostring(c.sha), gap = 8 }, {
+        ui.label({ text = tostring(c.short or ""), color = "primary", fontSize = 12 }),
+        ui.label({ text = tostring(c.subject or ""), fontSize = 12, flexGrow = 1, maxLines = 1 }),
+      }))
+    end
+  end
+  table.insert(out, card(repoRows))
+
+  -- System
+  local sys = d.system or {}
+  local sysRows = { heading(noctalia.tr("status.system")) }
+  table.insert(sysRows, kv(noctalia.tr("status.profile"),
+    sys.generation and noctalia.tr("status.generation", { n = sys.generation }) or nil))
+  local rev
+  if sys.revision then
+    rev = string.sub(tostring(sys.revision), 1, 7) .. (sys.revision_dirty and "-dirty" or "")
+      .. " · " .. noctalia.tr(sys.matches_head and "status.matches" or "status.not_applied")
+  else
+    rev = noctalia.tr("status.revision_unknown")
+  end
+  table.insert(sysRows, kv(noctalia.tr("status.applied"), rev, if sys.matches_head then nil else "tertiary"))
+  if sys.nixos_version then
+    table.insert(sysRows, muted(`NixOS {sys.nixos_version} · {sys.kernel or ""}`))
+  end
+  if sys.booted_differs then
+    table.insert(sysRows, glyphLine("refresh", "tertiary", noctalia.tr("status.booted_differs"), "tertiary"))
+  end
+  table.insert(out, card(sysRows))
+
+  -- Dotfiles
+  local dots = d.dots or {}
+  local dotsRows = { heading(noctalia.tr("status.dots")) }
+  if dots.state == "unsupported" then
+    table.insert(dotsRows, muted(noctalia.tr("status.dots_unsupported")))
+  elseif dots.state == "clean" then
+    table.insert(dotsRows, muted(noctalia.tr("status.dots_clean")))
+  else
+    local c = dots.counts or {}
+    table.insert(dotsRows, kv(noctalia.tr("status.dots"),
+      noctalia.tr("status.dots_counts", { ["local"] = c["local"] or 0, incoming = c.incoming or 0, conflict = c.conflict or 0 }),
+      dots.state == "conflict" and "error" or "tertiary"))
+    for i, item in ipairs(dots.items or {}) do
+      if i > 8 then
+        break
+      end
+      local color = item.kind == "conflict" and "error" or "on_surface"
+      local glyph = item.kind == "conflict" and "alert-circle" or (item.kind == "incoming" and "arrow-down" or "arrow-up")
+      local rows = { glyphLine(glyph, color, tostring(item.name), color) }
+      if type(item.message) == "string" and item.message ~= "" then
+        table.insert(rows, muted(item.message))
+      end
+      table.insert(dotsRows, ui.column({ key = "dot-" .. tostring(item.name), gap = 2 }, rows))
+    end
+  end
+  if dots.error then
+    table.insert(dotsRows, muted(tostring(dots.error)))
+  end
+  table.insert(out, card(dotsRows))
+
+  -- Health and last run
+  local health = d.health or {}
+  local failed = {}
+  for _, u in ipairs(health.failed_units or {}) do
+    table.insert(failed, u)
+  end
+  for _, u in ipairs(health.failed_user_units or {}) do
+    table.insert(failed, u)
+  end
+  local healthRows = { heading(noctalia.tr("status.health")) }
+  if #failed == 0 then
+    table.insert(healthRows, muted(noctalia.tr("status.health_ok")))
+  else
+    table.insert(healthRows, glyphLine("alert-triangle", "tertiary",
+      noctalia.tr("status.failed_units", { units = table.concat(failed, ", ") }), "tertiary"))
+  end
+  local last = d.last_run
+  if type(last) == "table" then
+    local ok = last.state == "ok"
+    table.insert(healthRows, kv(noctalia.tr("status.last_run"),
+      `{fmt.goalLabel(last.goal)} · {fmt.ago(last.started_at)} · {fmt.duration(last.duration_s)}`,
+      if ok then nil else "error"))
+    if not ok and last.message then
+      table.insert(healthRows, muted(last.message))
+    end
+  end
+  table.insert(out, card(healthRows))
+
+  -- Actions
+  local behind = (remote.behind or 0) > 0
+  local pending = repo.dirty or (remote.ahead or 0) > 0
+  table.insert(out, heading(noctalia.tr("status.actions")))
+  table.insert(out, ui.row({ gap = 8 }, {
+    goalButton("sync", pending and "primary" or "default"),
+    goalButton("update", (behind and not pending) and "primary" or "default"),
+    goalButton("apply"),
+  }))
+  table.insert(out, ui.row({ gap = 8 }, {
+    goalButton("apply-home"),
+    goalButton("receive", "default", behind),
+    goalButton("rollback", "outline"),
+  }))
+  table.insert(out, ui.row({ gap = 8 }, {
+    goalButton("flake-update", "outline"),
+  }))
+  return out
+end
+
+-- ── plan preview (shown in place of the tab body) ────────────────────────────
+
+local function planView()
+  local p = plan.doc
+  local host = (p and p.host) or (doc() and doc().machine and doc().machine.host) or "—"
+  local out = {
+    ui.label({
+      text = noctalia.tr("plan.title", { goal = fmt.goalLabel(plan.goal), host = host }),
+      fontSize = 15, fontWeight = "bold", color = "primary",
+    }),
+  }
+  if plan.loading then
+    table.insert(out, glyphLine("loader-2", "primary", noctalia.tr("plan.loading")))
+  elseif plan.error then
+    table.insert(out, errorCard(plan.error))
+  elseif p then
+    if #(p.blockers or {}) > 0 then
+      local rows = { heading(noctalia.tr("plan.blockers")) }
+      for _, b in ipairs(p.blockers) do
+        table.insert(rows, glyphLine("alert-circle", "error", tostring(b.message or b.code), "error"))
+        for i, path in ipairs(b.paths or {}) do
+          if i > 6 then
+            break
+          end
+          table.insert(rows, muted("  " .. tostring(path)))
+        end
+        local res = {}
+        for _, r in ipairs(b.resolutions or {}) do
+          table.insert(res, noctalia.tr("plan.resolution." .. tostring(r)))
+        end
+        if #res > 0 then
+          table.insert(rows, muted("→ " .. table.concat(res, " · ")))
+        end
+      end
+      table.insert(out, card(rows, "error_container/0.35"))
+    end
+    if #(p.decisions or {}) > 0 then
+      local rows = { heading(noctalia.tr("plan.decisions")) }
+      for _, dec in ipairs(p.decisions) do
+        local labels, selected = {}, -1
+        for i, opt in ipairs(dec.options or {}) do
+          table.insert(labels, noctalia.tr("plan.option." .. tostring(opt)))
+          if plan.choices[dec.id] == opt then
+            selected = i - 1
+          end
+        end
+        table.insert(rows, ui.label({ text = tostring(dec.message or dec.id) }))
+        for i, path in ipairs(dec.paths or {}) do
+          if i > 6 then
+            break
+          end
+          table.insert(rows, muted("  " .. tostring(path)))
+        end
+        table.insert(rows, ui.select({
+          key = "dec-" .. tostring(dec.id),
+          options = labels,
+          selectedIndex = selected,
+          controlSize = "sm",
+          onChange = function(index)
+            local opt = (dec.options or {})[(tonumber(index) or 0) + 1]
+            if opt ~= nil then
+              plan.choices[dec.id] = opt
+              render()
+            end
+          end,
+        }))
+      end
+      table.insert(out, card(rows))
+    end
+    if #(p.warnings or {}) > 0 then
+      local rows = { heading(noctalia.tr("plan.warnings")) }
+      for _, w in ipairs(p.warnings) do
+        table.insert(rows, glyphLine("alert-triangle", "tertiary", tostring(w.message or w.code)))
+      end
+      table.insert(out, card(rows))
+    end
+    local rows = { heading(noctalia.tr("plan.steps")) }
+    for i, step in ipairs(p.steps or {}) do
+      local label = `{i}. {step.label or step.id}`
+      local children = { ui.label({ text = label, flexGrow = 1, maxLines = 2 }) }
+      if step.privileged then
+        table.insert(children, ui.glyph({ name = "lock", color = "tertiary", size = 14 }))
+        table.insert(children, muted(noctalia.tr("plan.privileged")))
+      end
+      table.insert(rows, ui.row({ key = "step-" .. tostring(step.id), gap = 6, align = "center" }, children))
+    end
+    table.insert(out, card(rows))
+    if p.ok == false then
+      table.insert(out, muted(noctalia.tr("plan.blocked")))
+    end
+  end
+  if plan.startError then
+    table.insert(out, errorCard(plan.startError))
+  end
+  table.insert(out, ui.row({ gap = 8, justify = "end" }, {
+    ui.button({ text = noctalia.tr("plan.cancel"), variant = "ghost", onClick = function()
+      plan = nil
+      render()
+    end }),
+    ui.button({
+      text = noctalia.tr("plan.confirm"),
+      glyph = plan.starting and "loader-2" or "player-play",
+      variant = "primary",
+      enabled = planReady(),
+      onClick = startRun,
+    }),
+  }))
+  return out
+end
+
+-- ── Run tab ──────────────────────────────────────────────────────────────────
+
+local function runTab()
+  local out = {}
+  if type(run) ~= "table" or not run.id then
+    table.insert(out, muted(noctalia.tr("run.idle")))
+    local last = doc() and doc().last_run
+    if type(last) == "table" then
+      table.insert(out, kv(noctalia.tr("status.last_run"),
+        `{fmt.goalLabel(last.goal)} · {fmt.ago(last.started_at)}`, if last.state == "ok" then nil else "error"))
+    end
+    return out
+  end
+  local stateText, stateColor, stateGlyph
+  if not run.ended then
+    stateText, stateColor, stateGlyph = noctalia.tr("run.running"), "primary", "loader-2"
+  elseif run.ok then
+    stateText, stateColor, stateGlyph = noctalia.tr("run.ok"), "primary", "circle-check"
+  elseif run.code == "cancelled" then
+    stateText, stateColor, stateGlyph = noctalia.tr("run.cancelled"), "on_surface_variant", "player-stop"
+  else
+    stateText, stateColor, stateGlyph = noctalia.tr("run.failed"), "error", "circle-x"
+  end
+  local header = {
+    ui.row({ gap = 8, align = "center" }, {
+      ui.glyph({ name = stateGlyph, color = stateColor, size = 18 }),
+      ui.label({ text = `{fmt.goalLabel(run.goal)} · {run.host or ""}`, fontWeight = "bold", flexGrow = 1 }),
+      ui.label({ text = stateText, color = stateColor }),
+    }),
+    muted(tostring(run.id)),
+  }
+  if run.message then
+    table.insert(header, ui.label({ text = run.message, color = run.ok and "on_surface" or stateColor, maxLines = 4 }))
+  end
+  if run.ended and run.rollback_available then
+    table.insert(header, ui.row({ gap = 8, align = "center" }, {
+      muted(noctalia.tr("run.rollback_available"), { flexGrow = 1 }),
+      goalButton("rollback", "outline"),
+    }))
+  end
+  table.insert(out, card(header))
+
+  local steps = {}
+  for _, s in ipairs(run.steps or {}) do
+    local st = s.state or "pending"
+    local children = {
+      ui.glyph({ name = fmt.STEP_GLYPH[st] or "circle", color = fmt.STEP_COLOR[st] or "on_surface_variant", size = 16 }),
+      ui.column({ gap = 2, flexGrow = 1 }, {
+        ui.label({ text = tostring(s.label or s.id), color = st == "pending" and "on_surface_variant" or "on_surface" }),
+        s.message and muted(tostring(s.message), { maxLines = 2 }) or nil,
+      }),
+    }
+    if s.privileged then
+      table.insert(children, ui.glyph({ name = "lock", color = "tertiary", size = 14 }))
+    end
+    table.insert(steps, ui.row({ key = "rs-" .. tostring(s.id), gap = 8, align = "center" }, children))
+    local pr = run.progress
+    if type(pr) == "table" and pr.step == s.id and (pr.total or 0) > 0 then
+      table.insert(steps, ui.row({ key = "rp-" .. tostring(s.id), gap = 8, align = "center" }, {
+        ui.progress({ progress = math.clamp((pr.done or 0) / pr.total, 0, 1), height = 6, flexGrow = 1 }),
+        muted(noctalia.tr("run.progress", { done = pr.done or 0, total = pr.total })),
+      }))
+    end
+  end
+  if #steps > 0 then
+    table.insert(out, card(steps))
+  end
+
+  local lines = {}
+  local log = run.log or {}
+  local first = math.max(1, #log - LOG_SHOWN + 1)
+  for i = first, #log do
+    local entry = log[i]
+    table.insert(lines, ui.label({
+      key = "log-" .. tostring(i),
+      text = tostring(entry.line),
+      fontSize = 11,
+      color = entry.stream == "stderr" and "on_surface_variant" or "on_surface",
+      maxLines = 3,
+    }))
+  end
+  table.insert(out, heading(noctalia.tr("run.log")))
+  table.insert(out, ui.scroll({
+    height = 200, gap = 2, padding = 8, radius = 8, fill = "surface_container_low",
+    stickToBottom = true,
+  }, lines))
+  if not run.ended then
+    table.insert(out, ui.row({ justify = "end" }, {
+      ui.button({
+        text = noctalia.tr("run.cancel"), glyph = "player-stop", variant = "destructive", controlSize = "sm",
+        onClick = function()
+          noctalia.runAsync(cli.argv({ "cancel", run.id }), function()
+            noctalia.state.set("command", { action = "refresh", nonce = noctalia.nowMs() })
+          end)
+        end,
+      }),
+    }))
+  end
+  return out
+end
+
+-- ── Storage tab ──────────────────────────────────────────────────────────────
+
+local function generationRows(items)
+  local rows = {}
+  for i, g in ipairs(items or {}) do
+    if i > 12 then
+      break
+    end
+    local tags = {}
+    if g.current then
+      table.insert(tags, noctalia.tr("storage.current"))
+    end
+    if g.booted then
+      table.insert(tags, noctalia.tr("storage.booted"))
+    end
+    local size = g.closure_bytes and fmt.bytes(g.closure_bytes) or noctalia.tr("storage.size_unknown")
+    local rev = g.revision and string.sub(tostring(g.revision), 1, 7) or "—"
+    table.insert(rows, ui.row({ key = "gen-" .. tostring(g.number), gap = 8, align = "center" }, {
+      ui.label({ text = `#{g.number}`, color = g.current and "primary" or "on_surface", fontWeight = g.current and "bold" or "normal", width = 48 }),
+      ui.label({ text = fmt.when(g.date), fontSize = 12, width = 100 }),
+      ui.label({ text = rev, fontSize = 12, color = "on_surface_variant", width = 60 }),
+      ui.label({ text = size, fontSize = 12, flexGrow = 1 }),
+      ui.label({ text = table.concat(tags, " · "), fontSize = 12, color = "primary" }),
+    }))
+  end
+  return rows
+end
+
+local function storageTab()
+  local out = {}
+  if statsError then
+    table.insert(out, errorCard(statsError))
+    return out
+  end
+  if stats == nil then
+    table.insert(out, muted(noctalia.tr("panel.loading")))
+    return out
+  end
+  -- Disks: a ring per filesystem
+  local rings = {}
+  for _, d in ipairs(stats.disks or {}) do
+    local frac = (d.size and d.size > 0) and (d.used or 0) / d.size or 0
+    local color = frac > 0.9 and "error" or (frac > 0.75 and "tertiary" or "primary")
+    table.insert(rings, ui.column({ key = "disk-" .. tostring(d.mount), gap = 4, align = "center", flexGrow = 1,
+      tooltip = noctalia.tr("storage.disk_line", { used = fmt.bytes(d.used), size = fmt.bytes(d.size), free = fmt.bytes(d.free) }) }, {
+      ui.ring({ progress = math.clamp(frac, 0, 1), fill = color, thickness = 6, width = 64, height = 64 }),
+      ui.label({ text = tostring(d.mount), fontWeight = "bold" }),
+      muted(string.format("%d%% · %s", math.floor(frac * 100 + 0.5), fmt.bytes(d.free))),
+    }))
+  end
+  table.insert(out, card({ heading(noctalia.tr("storage.disks")), ui.row({ gap = 12, justify = "space_between" }, rings) }))
+
+  -- Store size and its history
+  local store = stats.store or {}
+  local storeRows = { heading(noctalia.tr("storage.store")) }
+  if store.bytes then
+    table.insert(storeRows, ui.label({ text = noctalia.tr("storage.store_size", { size = fmt.bytes(store.bytes), paths = store.paths or "—" }) }))
+    if store.stale then
+      table.insert(storeRows, muted(noctalia.tr("storage.store_stale", { when = fmt.ago(store.measured_at) })))
+    else
+      table.insert(storeRows, muted(fmt.ago(store.measured_at)))
+    end
+  else
+    table.insert(storeRows, muted(noctalia.tr("storage.store_never")))
+  end
+  local hist = (stats.history and stats.history.store) or {}
+  if #hist >= 2 then
+    local values = {}
+    for _, h in ipairs(hist) do
+      table.insert(values, tonumber(h.bytes) or 0)
+    end
+    table.insert(storeRows, muted(noctalia.tr("storage.store_history", { count = #hist })))
+    table.insert(storeRows, ui.graph({ values = fmt.normalize(values), color = "primary", fillOpacity = 0.25, lineWidth = 2, height = 72 }))
+    table.insert(storeRows, ui.row({ justify = "space_between" }, {
+      muted(fmt.when(hist[1].t)), muted(fmt.when(hist[#hist].t)),
+    }))
+  end
+  table.insert(out, card(storeRows))
+
+  -- Generations
+  local gens = stats.generations or {}
+  local genRows = { heading(noctalia.tr("storage.generations")), muted(noctalia.tr("storage.system_gens")) }
+  for _, r in ipairs(generationRows(gens.system)) do
+    table.insert(genRows, r)
+  end
+  if #(gens.home or {}) > 0 then
+    table.insert(genRows, muted(noctalia.tr("storage.home_gens")))
+    for _, r in ipairs(generationRows(gens.home)) do
+      table.insert(genRows, r)
+    end
+  end
+  if stats.gc_roots then
+    table.insert(genRows, muted(noctalia.trp("storage.gc_roots", stats.gc_roots)))
+  end
+  table.insert(out, card(genRows))
+
+  table.insert(out, ui.row({ gap = 8 }, {
+    goalButton("gc", "outline"),
+    goalButton("optimise", "outline"),
+  }))
+  return out
+end
+
+-- ── History tab ──────────────────────────────────────────────────────────────
+
+local function historyTab()
+  local out = {}
+  if runsError then
+    table.insert(out, errorCard(runsError))
+    return out
+  end
+  if runs == nil then
+    table.insert(out, muted(noctalia.tr("panel.loading")))
+    return out
+  end
+  if #runs == 0 then
+    table.insert(out, muted(noctalia.tr("history.empty")))
+    return out
+  end
+  -- Durations, oldest → newest
+  local durations = {}
+  for i = #runs, 1, -1 do
+    local d = runs[i].duration_s
+    if type(d) == "number" then
+      table.insert(durations, d)
+    end
+  end
+  if #durations >= 2 then
+    table.insert(out, card({
+      muted(noctalia.tr("history.durations", { count = #durations })),
+      ui.graph({ values = fmt.normalize(durations), color = "secondary", fillOpacity = 0.2, lineWidth = 2, height = 56 }),
+    }))
+  end
+  local rows = {}
+  for _, r in ipairs(runs) do
+    local st = r.state or "failed"
+    local glyph = (st == "ok" and "circle-check") or (st == "running" and "loader-2")
+      or (st == "cancelled" and "player-stop") or "circle-x"
+    local color = (st == "ok" and "primary") or (st == "running" and "primary")
+      or (st == "cancelled" and "on_surface_variant") or "error"
+    local children = {
+      ui.row({ gap = 8, align = "center" }, {
+        ui.glyph({ name = glyph, color = color, size = 16 }),
+        ui.label({ text = fmt.goalLabel(r.goal), fontWeight = "bold", width = 140 }),
+        ui.label({ text = tostring(r.host or ""), fontSize = 12, color = "on_surface_variant", width = 50 }),
+        ui.label({ text = fmt.when(r.started_at), fontSize = 12, flexGrow = 1 }),
+        ui.label({ text = fmt.duration(r.duration_s), fontSize = 12 }),
+      }),
+    }
+    if st ~= "ok" and r.message then
+      table.insert(children, muted(tostring(r.message), { maxLines = 2 }))
+    end
+    table.insert(rows, ui.column({ key = "run-" .. tostring(r.id), gap = 2 }, children))
+  end
+  table.insert(out, card(rows))
+  return out
+end
+
+-- ── frame ────────────────────────────────────────────────────────────────────
+
+local function tabButton(id)
+  local label = noctalia.tr("tabs." .. id)
+  if id == "run" and runActive() then
+    label = label .. " •"
+  end
+  return ui.button({
+    key = "tab-" .. id,
+    text = label,
+    variant = tab == id and "secondary" or "ghost",
+    selected = tab == id,
+    controlSize = "sm",
+    flexGrow = 1,
+    onClick = function()
+      tab = id
+      plan = nil
+      if id == "storage" then
+        loadStats()
+      elseif id == "history" then
+        loadRuns()
+      end
+      render()
+    end,
+  })
+end
+
+render = function()
+  if not isOpen then
+    return
+  end
+  local d = doc()
+  local s = fmt.summary(status)
+  local headerChildren = {
+    ui.glyph({ name = "snowflake", color = fmt.levelColor(s.level), size = 20 }),
+    ui.column({ gap = 0, flexGrow = 1 }, {
+      ui.label({ text = noctalia.tr("panel.title"), fontSize = 16, fontWeight = "bold" }),
+      muted(d and d.machine and `{d.machine.hostname or ""} · {d.machine.host or noctalia.tr("status.no_profile")}` or ""),
+    }),
+    ui.button({ glyph = "refresh", variant = "ghost", tooltip = noctalia.tr("panel.refresh"), onClick = function()
+      noctalia.state.set("command", { action = "fetch", nonce = noctalia.nowMs() })
+      if tab == "storage" then
+        loadStats()
+      elseif tab == "history" then
+        loadRuns()
+      end
+    end }),
+    ui.button({ glyph = "terminal-2", variant = "ghost", tooltip = noctalia.tr("panel.terminal"), onClick = "onTerminal" }),
+  }
+  if closeButton then
+    table.insert(headerChildren, ui.button({ glyph = "x", variant = "ghost", tooltip = noctalia.tr("panel.close"), onClick = function()
+      panel.close()
+    end }))
+  end
+  local tabs = {}
+  for _, id in ipairs(TABS) do
+    table.insert(tabs, tabButton(id))
+  end
+  local body
+  if plan then
+    body = planView()
+  elseif tab == "run" then
+    body = runTab()
+  elseif tab == "storage" then
+    body = storageTab()
+  elseif tab == "history" then
+    body = historyTab()
+  else
+    body = statusTab()
+  end
+  panel.render(ui.column({ flexGrow = 1, gap = 12 }, {
+    ui.row({ gap = 8, align = "center" }, headerChildren),
+    ui.row({ gap = 4 }, tabs),
+    ui.scroll({ key = "body-" .. (plan and "plan" or tab), flexGrow = 1, gap = 10 }, body),
+  }))
+end
+
+function onTerminal()
+  local cmd = noctalia.getConfig("terminal_command")
+  if type(cmd) ~= "string" or cmd == "" then
+    cmd = "NIX"
+  end
+  noctalia.runInTerminal(cmd)
+end
+
+local function applyRequest(req)
+  if type(req) ~= "table" or req.nonce == lastRequestNonce then
+    return
+  end
+  lastRequestNonce = req.nonce
+  if type(req.tab) == "string" then
+    tab = req.tab
+    plan = nil
+  end
+  if type(req.goal) == "string" then
+    openPlan(req.goal)
+  end
+end
+
+noctalia.state.watch("status", function(value)
+  status = value
+  local last = doc() and doc().last_run
+  local id = type(last) == "table" and last.id or nil
+  if id ~= lastRunSeen then
+    lastRunSeen = id
+    if isOpen and tab == "storage" then
+      loadStats()
+    elseif isOpen and tab == "history" then
+      loadRuns()
+    end
+  end
+  render()
+end)
+
+noctalia.state.watch("run", function(value)
+  run = value
+  render()
+end)
+
+noctalia.state.watch("panel_request", function(req)
+  if isOpen then
+    applyRequest(req)
+    render()
+  end
+end)
+
+function onOpen(_context)
+  isOpen = true
+  closeButton = noctalia.getSetting("shell.show_close_buttons") ~= false
+  status = noctalia.state.get("status")
+  run = noctalia.state.get("run")
+  applyRequest(noctalia.state.get("panel_request"))
+  if tab == "storage" then
+    loadStats()
+  elseif tab == "history" then
+    loadRuns()
+  end
+  noctalia.state.set("command", { action = "refresh", nonce = noctalia.nowMs() })
+  render()
+end
+
+-- `noctalia msg plugin zerocode0c/nixctl:panel all <event> [payload]`
+--   tab <status|run|storage|history>   switch tab
+--   plan <goal>                         open the plan preview for a goal
+--   confirm                             press Start on the open plan (same checks)
+-- Handy for keybindings and for testing the panel without a pointer.
+function onIpc(event, payload)
+  if event == "tab" and table.find(TABS, payload) then
+    tab = payload
+    plan = nil
+    if tab == "storage" then
+      loadStats()
+    elseif tab == "history" then
+      loadRuns()
+    end
+  elseif event == "plan" and type(payload) == "string" and payload ~= "" then
+    openPlan(payload)
+  elseif event == "confirm" then
+    startRun()
+  end
+  render()
+end
+
+function onClose()
+  isOpen = false
+end

@@ -1,0 +1,320 @@
+"""Runs the Noctalia plugin's entries in a real Luau VM with stubbed host APIs.
+
+Every `nixctl` call the plugin makes is answered with the output of tools/fake-nixctl,
+so the plugin is exercised against the contract fixtures. Every ui.* tree is checked
+against Noctalia 5.6's per-control prop lists, palette roles and (when the Noctalia
+source is available) the Tabler glyph names.
+
+Needs the `luau` interpreter; skipped when it is not on PATH.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+PLUGIN = ROOT / "plugin" / "nixctl"
+FAKE = ROOT / "tools" / "fake-nixctl"
+HARNESS = ROOT / "tests" / "plugin_harness.luau"
+LUAU = shutil.which("luau")
+
+pytestmark = pytest.mark.skipif(LUAU is None, reason="luau interpreter not available")
+
+# Noctalia 5.6.0, src/scripting/ui/ui_tree_reconciler.cpp knownProps().
+COMMON = {"width", "height", "flexGrow", "opacity", "visible"}
+KNOWN_PROPS = {
+    "flex": COMMON | {"gap", "padding", "paddingH", "paddingV", "align", "justify", "fill", "radius", "border",
+                      "borderWidth", "minWidth", "minHeight", "onClick", "onHover", "tooltip", "clip"},
+    "box": COMMON | {"fill", "radius", "border", "borderWidth", "softness", "onClick", "onHover", "tooltip"},
+    "label": COMMON | {"text", "fontSize", "color", "fontWeight", "maxWidth", "maxLines", "textAlign",
+                       "fontFamily", "baseline", "shadow"},
+    "glyph": COMMON | {"name", "size", "color"},
+    "image": COMMON | {"path", "radius", "fit", "border", "borderWidth", "onClick", "onHover", "tooltip"},
+    "separator": COMMON | {"thickness", "color", "spacing", "orientation"},
+    "spacer": COMMON,
+    "progress": COMMON | {"progress", "fill", "track", "radius", "marker", "markerColor"},
+    "ring": COMMON | {"progress", "fill", "track", "thickness"},
+    "button": COMMON | {"text", "glyph", "fontSize", "glyphSize", "variant", "contentAlign", "enabled", "selected",
+                        "onClick", "onRightClick", "tooltip", "controlSize", "onHover"},
+    "graph": COMMON | {"values", "values2", "color", "color2", "lineWidth", "fillOpacity", "onPointerMove",
+                       "onPointerLeave"},
+    "toggle": COMMON | {"checked", "enabled", "onChange"},
+    "slider": COMMON | {"min", "max", "step", "value", "enabled", "onChange", "onDragEnd", "controlSize"},
+    "select": COMMON | {"options", "selectedIndex", "enabled", "placeholder", "onChange", "controlSize"},
+    "input": COMMON | {"value", "placeholder", "fontSize", "enabled", "password", "multiline", "focus", "onChange",
+                       "onSubmit", "controlSize", "submitOnEnter", "frameVisible"},
+    "markdown": COMMON | {"text"},
+    "scroll": COMMON | {"fill", "radius", "border", "borderWidth", "gap", "padding", "paddingH", "paddingV",
+                        "align", "justify", "stickToBottom", "onScroll", "scrollToBottomRev", "revealKey"},
+    "compositing": {"translateX", "translateY", "scale", "scaleX", "scaleY", "rotation"},
+}
+# docs/user/theming/palette.mdx
+PALETTE = {
+    "primary", "on_primary", "primary_container", "on_primary_container", "secondary", "on_secondary",
+    "secondary_container", "on_secondary_container", "tertiary", "on_tertiary", "tertiary_container",
+    "on_tertiary_container", "error", "on_error", "error_container", "on_error_container", "surface",
+    "on_surface", "surface_variant", "on_surface_variant", "surface_container", "surface_container_low",
+    "surface_container_high", "surface_container_highest", "outline", "outline_variant", "shadow", "scrim",
+    "hover", "on_hover",
+}
+
+
+def noctalia_source() -> Path | None:
+    env = os.environ.get("NOCTALIA_SRC")
+    if env and Path(env).is_dir():
+        return Path(env)
+    return None
+
+
+def glyph_names() -> set[str] | None:
+    src = noctalia_source()
+    if not src:
+        return None
+    table = src / "lib" / "assets" / "fonts" / "tabler.json"
+    return set(json.loads(table.read_text())) if table.is_file() else None
+
+
+def lua_str(s: str) -> str:
+    return "[==[" + s + "]==]"
+
+
+def lua_value(v) -> str:
+    if v is None:
+        return "nil"
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (int, float)):
+        return repr(v)
+    if isinstance(v, str):
+        return lua_str(v)
+    if isinstance(v, (list, tuple, set)):
+        return "{" + ", ".join(lua_value(x) for x in v) + "}"
+    if isinstance(v, dict):
+        return "{" + ", ".join(f"[ {lua_value(str(k))} ] = {lua_value(x)}" for k, x in v.items()) + "}"
+    raise TypeError(type(v))
+
+
+def flatten(d, prefix=""):
+    out = {}
+    for k, v in d.items():
+        key = f"{prefix}{k}"
+        if isinstance(v, dict):
+            out.update(flatten(v, key + "."))
+        else:
+            out[key] = v
+    return out
+
+
+def inline_requires(path: Path) -> str:
+    text = path.read_text(encoding="utf-8")
+
+    def repl(m):
+        target = (path.parent / m.group(1)).resolve()
+        return "(function()\n" + inline_requires(target) + "\nend)()"
+
+    return re.sub(r'require\("(\.\.?/[^"]+\.luau)"\)', repl, text)
+
+
+def fake(args, env):
+    r = subprocess.run([str(FAKE), *args], capture_output=True, text=True, env=env, timeout=30)
+    return {"exitCode": r.returncode, "stdout": r.stdout, "stderr": r.stderr, "timedOut": False}
+
+
+CANNED = [
+    ["status", "--json", "--no-fetch"],
+    ["status", "--json", "--fetch"],
+    ["stats", "--json"],
+    ["runs", "--json", "--limit", "50"],
+    ["plan", "update", "--json", "--host", "desktop"],
+    ["plan", "update", "--json", "--host", "laptop"],
+    ["plan", "gc", "--json", "--host", "desktop"],
+    ["run", "update", "--json", "--yes", "--host", "desktop", "--decide", "dots_local=keep"],
+]
+
+
+def run_entry(tmp_path, entry: str, script: str, scenario="behind", lang="es", stream_fixture=None,
+              error=False, missing=False):
+    env = dict(os.environ, NIXCTL_FAKE_STATUS=scenario, NIXCTL_FAKE_DELAY="0",
+               NIXCTL_FAKE_STATE=tempfile.mkdtemp(dir=tmp_path))
+    if error:
+        env["NIXCTL_FAKE_ERROR"] = "1"
+    responses = {}
+    for args in CANNED:
+        key = " ".join(["--lang", lang, *args])
+        if missing:
+            responses[key] = {"exitCode": 127, "stdout": "", "stderr": "nixctl: not found", "timedOut": False}
+        else:
+            responses[key] = fake(["--lang", lang, *args], env)
+    stream = []
+    if stream_fixture:
+        stream = (ROOT / "tests" / "fixtures" / stream_fixture).read_text().splitlines()
+    translations = flatten(json.loads((PLUGIN / "translations" / f"{lang}.json").read_text()))
+    glyphs = glyph_names()
+    bundle = "\n".join([
+        f"KNOWN_PROPS = {lua_value({k: {p: True for p in v} for k, v in KNOWN_PROPS.items()})}",
+        f"PALETTE = {lua_value({p: True for p in PALETTE})}",
+        ("GLYPHS = " + lua_value({g: True for g in glyphs})) if glyphs else
+        "GLYPHS = setmetatable({}, { __index = function() return true end })",
+        f"CONFIG = {lua_value({'command': 'nixctl', 'poll_seconds': 60, 'fetch_minutes': 15, 'notify_remote': True, 'notify_runs': True, 'terminal_command': 'NIX'})}",
+        f"SETTINGS = {lua_value({'shell.lang': lang, 'shell.show_close_buttons': True})}",
+        f"RESPONSES = {lua_value(responses)}",
+        f"STREAM_LINES = {lua_value(stream)}",
+        HARNESS.read_text(encoding="utf-8"),
+        f"setTranslations({lua_value(translations)})",
+        "do",
+        inline_requires(PLUGIN / entry),
+        "end",
+        "drain()",
+        script,
+        "print('OK')",
+    ])
+    path = tmp_path / f"bundle-{entry}"
+    path.write_text(bundle, encoding="utf-8")
+    r = subprocess.run([LUAU, str(path)], capture_output=True, text=True, timeout=60)
+    out = r.stdout + r.stderr
+    assert r.returncode == 0 and out.rstrip().endswith("OK"), out[-3000:]
+    return out
+
+
+def test_panel_status_tab(tmp_path):
+    run_entry(tmp_path, "panel.luau", """
+      noctalia.state.set("status", { doc = decodeJson(RESPONSES["--lang es status --json --no-fetch"].stdout) })
+      onOpen(nil); drain()
+      expect(hasText("Repositorio"), "status tab shows the repository card")
+      expect(hasText("2 commits por recibir"), "behind count, pluralised")
+      expect(hasText("fix: restore engram snippets"), "incoming commits listed")
+    """)
+
+
+def test_panel_every_tab_renders(tmp_path):
+    run_entry(tmp_path, "panel.luau", """
+      noctalia.state.set("status", { doc = decodeJson(RESPONSES["--lang es status --json --no-fetch"].stdout) })
+      onOpen(nil); drain()
+      for _, t in ipairs({ "run", "storage", "history", "status" }) do
+        onIpc("tab", t); drain()
+        expect(OBS.renders > 0, "rendered " .. t)
+      end
+      onIpc("tab", "storage"); drain()
+      expect(hasText("Discos"), "storage tab")
+      onIpc("tab", "history"); drain()
+      expect(hasText("Historial"), "history tab button")
+      expect(hasText("Limpiar generaciones") or hasText("Aplicar sistema"), "history lists runs by goal")
+    """)
+
+
+def test_panel_plan_then_run_passes_decisions(tmp_path):
+    run_entry(tmp_path, "panel.luau", """
+      noctalia.state.set("status", { doc = decodeJson(RESPONSES["--lang es status --json --no-fetch"].stdout) })
+      onOpen(nil); drain()
+      onIpc("plan", "update"); drain()
+      expect(hasText("Tu decisión"), "decision shown")
+      expect(hasText("pide tu contraseña"), "privileged step marked")
+      onIpc("confirm", nil); drain()
+      local found = false
+      for _, c in ipairs(CALLS) do
+        if c[2] == "--lang" and c[4] == "run" then
+          local line = table.concat(c, " ")
+          expect(string.find(line, "--yes", 1, true) ~= nil, "run passes --yes")
+          expect(string.find(line, "--decide dots_local=keep", 1, true) ~= nil, "run passes the decision")
+          found = true
+        end
+      end
+      expect(found, "run was started")
+      local cmd = noctalia.state.get("command")
+      expect(cmd and cmd.action == "watch", "service asked to follow the run")
+    """)
+
+
+def test_panel_blocked_plan_cannot_start(tmp_path):
+    run_entry(tmp_path, "panel.luau", """
+      noctalia.state.set("status", { doc = decodeJson(RESPONSES["--lang es status --json --no-fetch"].stdout) })
+      onOpen(nil); drain()
+      onIpc("plan", "update"); drain()
+      expect(hasText("No se puede empezar"), "blockers shown")
+      onIpc("confirm", nil); drain()
+      for _, c in ipairs(CALLS) do
+        expect(c[4] ~= "run", "a blocked plan must not start a run")
+      end
+    """, scenario="dots_conflict")
+
+
+def test_panel_dots_conflict_shows_message_not_reason(tmp_path):
+    run_entry(tmp_path, "panel.luau", """
+      noctalia.state.set("status", { doc = decodeJson(RESPONSES["--lang es status --json --no-fetch"].stdout) })
+      onOpen(nil); drain()
+      expect(hasText("Changed here and in the repo since the last sync."), "localized message shown")
+      expect(not hasText("both_changed"), "reason code is not shown")
+    """, scenario="dots_conflict")
+
+
+@pytest.mark.parametrize("kind", ["error", "missing"])
+def test_panel_engine_errors(tmp_path, kind):
+    run_entry(tmp_path, "panel.luau", """
+      onOpen(nil); drain()
+      onIpc("tab", "storage"); drain()
+      onIpc("tab", "history"); drain()
+      onIpc("plan", "update"); drain()
+      expect(OBS.renders > 0, "still renders")
+    """, error=kind == "error", missing=kind == "missing")
+
+
+def test_service_follows_run_and_notifies(tmp_path):
+    out = run_entry(tmp_path, "service.luau", """
+      local st = noctalia.state.get("status")
+      expect(st and st.doc and st.doc.summary.code == "behind", "service published the status")
+      expect(#NOTIFICATIONS == 1, "one notification for the incoming commits")
+      expect(NOTIFICATIONS[1].opts.actions[1].id == "update", "notification offers Update")
+      noctalia.state.set("command", { action = "watch", id = "20261216-100500-update", nonce = 1 })
+      drain()
+      local run = noctalia.state.get("run")
+      expect(run and run.ended and run.ok, "run followed to its end")
+      expect(#run.steps == 7, "steps from the start event")
+      expect(#NOTIFICATIONS == 2, "run end notified")
+      -- same incoming commits again: no second remote notification
+      noctalia.state.set("command", { action = "refresh", nonce = 2 }); drain()
+      expect(#NOTIFICATIONS == 2, "no repeated remote notification")
+      for _, c in ipairs(CALLS) do
+        if c[1] == "STREAM" then
+          expect(string.find(c[2], "'watch' '20261216-100500-update'", 1, true) ~= nil, "watch command is quoted")
+        end
+      end
+    """, stream_fixture="run-ok.ndjson")
+    assert "OK" in out
+
+
+def test_service_failed_run_notifies_error(tmp_path):
+    run_entry(tmp_path, "service.luau", """
+      noctalia.state.set("command", { action = "watch", id = "x", nonce = 1 }); drain()
+      local run = noctalia.state.get("run")
+      expect(run.ended and not run.ok and run.code == "failed", "failed run")
+      expect(NOTIFICATIONS[#NOTIFICATIONS].error, "error notification")
+    """, stream_fixture="run-failed.ndjson")
+
+
+def test_service_missing_command(tmp_path):
+    run_entry(tmp_path, "service.luau", """
+      local st = noctalia.state.get("status")
+      expect(st and st.error and st.error.code == "missing", "missing engine reported")
+    """, missing=True)
+
+
+def test_widget_and_shortcut(tmp_path):
+    run_entry(tmp_path, "widget.luau", """
+      noctalia.state.set("status", { doc = decodeJson(RESPONSES["--lang es status --json --no-fetch"].stdout) }); drain()
+      expect(hasText("2"), "badge with commits to receive")
+      onRightClick()
+      expect(CALLS[#CALLS][1] == "TERMINAL" and CALLS[#CALLS][2] == "NIX", "right click opens the terminal")
+    """)
+    run_entry(tmp_path, "shortcut.luau", """
+      noctalia.state.set("status", { doc = decodeJson(RESPONSES["--lang es status --json --no-fetch"].stdout) }); drain()
+      expect(OBS.shortcutActive == true, "tile active when behind")
+      expect(OBS.shortcutLabel == "2 commits por recibir", "tile label")
+    """)

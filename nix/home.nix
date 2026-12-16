@@ -1,4 +1,146 @@
-# Placeholder: see docs/SPEC.md (owner: C).
-self: { lib, ... }: {
-  options.programs.nixctl.enable = lib.mkEnableOption "nixctl";
+# Home Manager module: the nixctl CLI, its Noctalia plugin and the daily storage
+# measurement. See docs/SPEC.md §11.
+#
+#   imports = [ inputs.nixctl.homeModules.default ];
+#   programs.nixctl.enable = true;
+#
+# The plugin is served to Noctalia as a read-only `path` source pointing at the package,
+# so it follows flake.lock like the CLI. Declaring any `plugins.source` replaces
+# Noctalia's built-in sources, so the official and community git sources are declared
+# again here (turn that off with `noctalia.keepDefaultSources = false` if you list them
+# yourself).
+self:
+{ config, lib, pkgs, options, ... }:
+let
+  cfg = config.programs.nixctl;
+  system = pkgs.stdenv.hostPlatform.system;
+  pluginId = "zerocode0c/nixctl";
+  # Decided from the declared options (not config) so it cannot recurse.
+  hasNoctalia = options.programs ? noctalia;
+  noctalia = if hasNoctalia then config.programs.noctalia else { };
+in
+{
+  options.programs.nixctl = {
+    enable = lib.mkEnableOption "nixctl, a manager for NixOS machines configured from one Git flake";
+
+    package = lib.mkOption {
+      type = lib.types.package;
+      default = self.packages.${system}.default;
+      defaultText = lib.literalExpression "inputs.nixctl.packages.\${system}.default";
+      description = "The nixctl package. Its share/nixctl/plugin holds the Noctalia plugin.";
+    };
+
+    noctalia = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = hasNoctalia && (noctalia.enable or false);
+        defaultText = lib.literalExpression "config.programs.noctalia.enable";
+        description = "Add the nixctl plugin (bar widget, panel, tile, service) to Noctalia.";
+      };
+
+      keepDefaultSources = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = ''
+          Also declare Noctalia's built-in `official` and `community` git sources. An
+          explicit `plugins.source` list replaces the defaults, so without them every
+          other plugin from those sources would disappear.
+        '';
+      };
+
+      settings = lib.mkOption {
+        type = with lib.types; attrsOf (oneOf [ str int bool ]);
+        default = { };
+        example = { poll_seconds = 30; fetch_minutes = 10; };
+        description = ''
+          Declarative defaults for the plugin's settings
+          (`[plugin_settings."${pluginId}"]`). Changes made in Noctalia's settings win
+          over these until removed there.
+        '';
+      };
+    };
+
+    statsTimer = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Measure the Nix store once a day (`nixctl stats --refresh`) for the storage charts.";
+      };
+      onCalendar = lib.mkOption {
+        type = lib.types.str;
+        default = "daily";
+        description = "systemd OnCalendar expression for the measurement.";
+      };
+    };
+  };
+
+  config = lib.mkIf cfg.enable (lib.mkMerge [
+    {
+      home.packages = [ cfg.package ];
+    }
+
+    (lib.mkIf cfg.statsTimer.enable {
+      systemd.user.services.nixctl-stats = {
+        Unit.Description = "Measure the Nix store for nixctl";
+        Service = {
+          Type = "oneshot";
+          ExecStart = "${lib.getExe cfg.package} stats --refresh";
+          Nice = 19;
+          IOSchedulingClass = "idle";
+        };
+      };
+      systemd.user.timers.nixctl-stats = {
+        Unit.Description = "Measure the Nix store for nixctl";
+        Timer = {
+          OnCalendar = cfg.statsTimer.onCalendar;
+          Persistent = true;
+          RandomizedDelaySec = "30m";
+        };
+        Install.WantedBy = [ "timers.target" ];
+      };
+    })
+
+    (lib.mkIf cfg.noctalia.enable (lib.optionalAttrs hasNoctalia {
+      assertions = [{
+        assertion = noctalia.enable or false;
+        message = "programs.nixctl.noctalia.enable needs programs.noctalia.enable.";
+      }];
+
+      programs.noctalia.settings = {
+        plugins = {
+          enabled = [ pluginId ];
+          source =
+            lib.optionals cfg.noctalia.keepDefaultSources [
+              {
+                name = "official";
+                kind = "git";
+                location = "https://github.com/noctalia-dev/official-plugins";
+                enabled = true;
+              }
+              {
+                name = "community";
+                kind = "git";
+                location = "https://github.com/noctalia-dev/community-plugins";
+                enabled = true;
+              }
+            ]
+            ++ [{
+              name = "nixctl";
+              kind = "path";
+              location = "${cfg.package}/share/nixctl/plugin";
+              enabled = true;
+            }];
+        };
+      } // lib.optionalAttrs (cfg.noctalia.settings != { }) {
+        plugin_settings.${pluginId} = cfg.noctalia.settings;
+      };
+
+    }))
+
+    # The plugin runs `nixctl` from Noctalia's PATH (also under systemd / the launcher).
+    # Only Noctalia's own module has extraPackages; Home Manager's built-in one does not.
+    (lib.mkIf cfg.noctalia.enable (lib.optionalAttrs (hasNoctalia && options.programs.noctalia ? extraPackages) {
+      programs.noctalia.extraPackages = lib.mkIf ((noctalia.package or null) != null) [ cfg.package ];
+    }))
+  ]);
 }

@@ -1,0 +1,283 @@
+"""Planner: turn a status document (SPEC §5) and a goal into a plan (SPEC §7).
+
+`make_plan` is pure: it only reads the status dict it is given, so the same rules
+serve `nixctl plan`, `nixctl run` and the reload step inside a run.
+"""
+
+from __future__ import annotations
+
+import sys
+
+from .common import NixctlError, emit, load_config, t
+
+GOALS = ("update", "sync", "receive", "apply", "apply-home", "publish", "rollback", "gc",
+         "optimise", "flake-update")
+NEEDS_HOST = {"update", "apply", "apply-home"}
+WITH_DOTS = {"update", "apply", "apply-home"}
+PRIVILEGED_KINDS = {"switch", "rollback", "gc", "optimise"}
+# Goals whose diagnosis needs a fresh look at the remote (SPEC §7 rule 1).
+FETCH_GOALS = {"update", "sync", "receive", "publish"}
+
+
+def _step(id_: str, kind: str, label: str, **extra) -> dict:
+    step = {"id": id_, "kind": kind, "label": label}
+    step.update(extra)
+    if kind in PRIVILEGED_KINDS:
+        step["privileged"] = True
+    return step
+
+
+def _issue(code: str, **extra) -> dict:
+    return {"code": code, "message": t(f"actions.issue.{code}", **{k: v for k, v in extra.items() if not isinstance(v, list)}), **extra}
+
+
+def _newest(commits: list[dict]) -> dict | None:
+    commits = [c for c in commits if isinstance(c, dict)]
+    if not commits:
+        return None
+    return max(commits, key=lambda c: c.get("date") or "")
+
+
+def parse_days(value: str | int | None, default: int) -> int:
+    """'14d', '14' or 14 -> 14 (1..3650)."""
+    if value is None:
+        return default
+    text = str(value).strip().lower().removesuffix("d")
+    if not text.isdigit() or not 1 <= int(text) <= 3650:
+        raise NixctlError("invalid_days", t("actions.invalid_days", value=value))
+    return int(text)
+
+
+def make_plan(goal: str, status: dict, config, decisions: dict | None = None, *,
+              host: str | None = None, options: dict | None = None) -> dict:
+    if goal not in GOALS:
+        raise NixctlError("unknown_goal", t("actions.unknown_goal", goal=goal, goals=", ".join(GOALS)))
+    decisions = decisions or {}
+    options = options or {}
+
+    machine = status.get("machine") or {}
+    repo = status.get("repo") or {}
+    remote = repo.get("remote") or {}
+    dots = status.get("dots") or {}
+    host = host or machine.get("host")
+    hostname = machine.get("hostname")
+    rstate = remote.get("state") or "unknown"
+    ahead = int(remote.get("ahead") or 0)
+    behind = int(remote.get("behind") or 0)
+    dirty = bool(repo.get("dirty"))
+    changes = [c.get("path") for c in (repo.get("changes") or []) if isinstance(c, dict)]
+
+    blockers: list[dict] = []
+    warnings: list[dict] = []
+    plan_decisions: list[dict] = []
+
+    active = status.get("run")
+    if active and active.get("state") in ("queued", "running"):
+        blockers.append(_issue("run_in_progress", id=active.get("id"), resolutions=["watch"]))
+
+    if goal not in ("rollback", "gc", "optimise") and (repo.get("error") or not repo.get("path")):
+        blockers.append(_issue("repo_unavailable", error=str(repo.get("error") or "?"),
+                               resolutions=["open_terminal"]))
+
+    if goal in NEEDS_HOST and not host:
+        blockers.append(_issue("no_host", resolutions=["choose_host"]))
+    if goal in ("update", "apply") and host and hostname and host != hostname:
+        warnings.append(_issue("host_mismatch", host=host, hostname=hostname))
+
+    # Remote and working tree.
+    if goal in ("update", "receive"):
+        if rstate == "ok" and ahead and behind:
+            blockers.append(_issue("diverged", ahead=ahead, behind=behind, resolutions=["open_terminal"]))
+        elif behind and dirty:
+            blockers.append(_issue("dirty_tree", paths=changes,
+                                   resolutions=["sync", "open_terminal"]))
+        if rstate == "unknown":
+            warnings.append(_issue("offline"))
+        elif rstate == "none":
+            if goal == "receive":
+                blockers.append(_issue("no_remote", resolutions=["open_terminal"]))
+            else:
+                warnings.append(_issue("no_remote"))
+        elif goal == "receive" and not behind:
+            warnings.append(_issue("nothing_to_receive"))
+    if goal == "publish":
+        if rstate == "none":
+            blockers.append(_issue("no_remote", resolutions=["open_terminal"]))
+        elif behind:
+            blockers.append(_issue("behind", n=behind, resolutions=["receive"]))
+        elif rstate == "ok" and not ahead:
+            blockers.append(_issue("nothing_to_publish"))
+        if rstate == "unknown":
+            warnings.append(_issue("offline"))
+        if dirty:
+            warnings.append(_issue("dirty_not_sent", paths=changes))
+        if (dots.get("counts") or {}).get("local"):
+            warnings.append(_issue("dots_not_sent"))
+    if goal == "sync":
+        if rstate == "none":
+            blockers.append(_issue("no_remote", resolutions=["open_terminal"]))
+        elif rstate == "unknown":
+            warnings.append(_issue("offline"))
+        if not dirty and rstate == "ok" and not ahead and not behind:
+            warnings.append(_issue("nothing_to_sync"))
+    if goal == "apply" and behind:
+        warnings.append(_issue("apply_behind", n=behind))
+    if goal in ("update", "apply", "apply-home") and dirty and not any(b["code"] == "dirty_tree" for b in blockers):
+        warnings.append(_issue("dirty_build", paths=changes))
+    if goal == "flake-update" and "flake.lock" in changes:
+        blockers.append(_issue("lock_dirty", paths=["flake.lock"], resolutions=["commit", "open_terminal"]))
+
+    # Dotfiles (SPEC §7 rule 3).
+    dots_state = dots.get("state") or "unknown"
+    use_dots = goal in WITH_DOTS and dots_state != "unsupported"
+    if use_dots:
+        items = [i for i in (dots.get("items") or []) if isinstance(i, dict)]
+        conflicts = [i.get("name") for i in items if i.get("kind") == "conflict"]
+        local = [i.get("name") for i in items if i.get("kind") == "local"]
+        if dots_state == "conflict" or conflicts:
+            blockers.append(_issue("dots_conflict", paths=conflicts, resolutions=["review_dots", "open_terminal"]))
+        elif dots_state == "unknown":
+            blockers.append(_issue("dots_unknown", error=str(dots.get("error") or "?"),
+                                   resolutions=["review_dots", "open_terminal"]))
+        if local:
+            # Never import local dotfiles while the checkout is behind: they would be
+            # compared against an outdated repo copy (rule 2).
+            opts = ["keep"] if behind else ["keep", "import"]
+            plan_decisions.append({
+                "id": "dots_local",
+                "message": t("actions.decision.dots_local", n=len(local)),
+                "paths": local, "options": opts, "default": "keep",
+            })
+
+    # Steps.
+    steps: list[dict] = []
+    head = (repo.get("head") or {}).get("short")
+    newest = _newest(remote.get("incoming") or [])
+    if goal == "sync":
+        steps.append(_step("commit", "commit", t("actions.step.commit", n=len(changes))))
+    if goal in ("update", "sync", "receive", "publish"):
+        steps.append(_step("fetch", "fetch", t("actions.step.fetch")))
+    if goal == "sync":
+        steps.append(_step("rebase", "rebase", t("actions.step.rebase")))
+        steps.append(_step("push", "push", t("actions.step.push_sync")))
+    if goal in ("update", "receive"):
+        extra = {}
+        if behind:
+            extra = {"from": head, "to": (newest or {}).get("short")}
+        label = t("actions.step.receive", n=behind) if behind else t("actions.step.receive_new")
+        steps.append(_step("receive", "fast_forward", label, **extra))
+    if goal == "update":
+        steps.append(_step("reload", "reload", t("actions.step.reload")))
+    if use_dots:
+        steps.append(_step("dots", "dots_sync", t("actions.step.dots")))
+    if goal in ("update", "apply"):
+        steps.append(_step("build", "build", t("actions.step.build", host=host or "?"), target="system"))
+        steps.append(_step("switch", "switch", t("actions.step.switch")))
+        steps.append(_step("verify", "verify", t("actions.step.verify"), target="system"))
+    if goal == "apply-home":
+        steps.append(_step("build", "build", t("actions.step.build_home", host=host or "?"), target="home"))
+        steps.append(_step("activate", "activate", t("actions.step.activate")))
+        steps.append(_step("verify", "verify", t("actions.step.verify"), target="home"))
+    if goal == "publish":
+        steps.append(_step("push", "push", t("actions.step.push", n=ahead)))
+    if goal == "rollback":
+        steps.append(_step("rollback", "rollback", t("actions.step.rollback")))
+        steps.append(_step("verify", "verify", t("actions.step.verify"), target="system"))
+    if goal == "gc":
+        days = parse_days(options.get("older_than"), getattr(config, "gc_older_than_days", 14))
+        steps.append(_step("gc", "gc", t("actions.step.gc", days=days), days=days))
+    if goal == "optimise":
+        steps.append(_step("optimise", "optimise", t("actions.step.optimise")))
+    if goal == "flake-update":
+        steps.append(_step("flake_update", "flake_update", t("actions.step.flake_update")))
+
+    # Apply the caller's choices to the decisions (unknown ids/options are errors).
+    known = {d["id"]: d for d in plan_decisions}
+    for did, option in decisions.items():
+        if did not in known:
+            raise NixctlError("unknown_decision", t("actions.unknown_decision", id=did))
+        if option not in known[did]["options"]:
+            raise NixctlError("invalid_decision", t("actions.invalid_decision", id=did, option=option,
+                                                     options=", ".join(known[did]["options"])))
+        known[did]["chosen"] = option
+
+    return {
+        "schema": 1, "goal": goal, "host": host, "ok": not blockers,
+        "blockers": blockers, "decisions": plan_decisions, "steps": steps, "warnings": warnings,
+    }
+
+
+def chosen(plan: dict) -> dict:
+    """Decision id -> chosen option (explicit choice, else the default). Missing -> None."""
+    return {d["id"]: d.get("chosen", d.get("default")) for d in plan.get("decisions", [])}
+
+
+def collect_status(config, fetch: bool) -> dict:
+    """Status document from agent A's module (`collect(config, fetch)` if present,
+    else `status_document(do_fetch)`, which reads the same config itself)."""
+    try:
+        from . import status as status_mod
+    except ImportError as e:
+        raise NixctlError("status_unavailable", t("actions.status_unavailable", error=str(e)))
+    if hasattr(status_mod, "collect"):
+        return status_mod.collect(config, fetch=fetch)
+    if hasattr(status_mod, "status_document"):
+        return status_mod.status_document(do_fetch=fetch)
+    raise NixctlError("status_unavailable", t("actions.status_unavailable", error="no collect()"))
+
+
+def parse_decide(values: list[str] | None) -> dict:
+    out = {}
+    for item in values or []:
+        if "=" not in item:
+            raise NixctlError("invalid_decision", t("actions.decide_syntax", value=item))
+        k, v = item.split("=", 1)
+        out[k.strip()] = v.strip()
+    return out
+
+
+def print_plan(plan: dict, file=sys.stdout) -> None:
+    print(t("actions.plan_title", goal=plan["goal"], host=plan.get("host") or "?"), file=file)
+    for b in plan["blockers"]:
+        print(f"  ✗ {b['message']}", file=file)
+        for p in b.get("paths") or []:
+            print(f"      {p}", file=file)
+    for w in plan["warnings"]:
+        print(f"  ! {w['message']}", file=file)
+    for d in plan["decisions"]:
+        print(f"  ? {d['message']} [{'/'.join(d['options'])}] → {d.get('chosen', d['default'])}", file=file)
+        for p in d.get("paths") or []:
+            print(f"      {p}", file=file)
+    for i, s in enumerate(plan["steps"], 1):
+        mark = " 🔒" if s.get("privileged") else ""
+        print(f"  {i}. {s['label']}{mark}", file=file)
+
+
+def _plan_cmd(args) -> int:
+    config = load_config()
+    fetch = args.fetch if args.fetch is not None else args.goal in FETCH_GOALS
+    status = collect_status(config, fetch)
+    options = {"older_than": args.older_than} if args.older_than else {}
+    plan = make_plan(args.goal, status, config, parse_decide(args.decide), host=args.host, options=options)
+    if args.json:
+        emit(plan)
+    else:
+        print_plan(plan)
+    return 0 if plan["ok"] else 1
+
+
+def add_plan_args(p) -> None:
+    p.add_argument("goal", choices=GOALS)
+    p.add_argument("--json", action="store_true")
+    p.add_argument("--host")
+    p.add_argument("--decide", action="append", metavar="ID=OPTION")
+    p.add_argument("--older-than", metavar="DAYS", help=t("actions.opt_older_than"))
+    g = p.add_mutually_exclusive_group()
+    g.add_argument("--fetch", dest="fetch", action="store_true", default=None)
+    g.add_argument("--no-fetch", dest="fetch", action="store_false")
+
+
+def register(sub) -> None:
+    p = sub.add_parser("plan", help=t("actions.cmd_plan"))
+    add_plan_args(p)
+    p.set_defaults(func=_plan_cmd)

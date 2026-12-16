@@ -1,0 +1,92 @@
+# nixctl
+
+**English** · [Español](README.es.md)
+
+[![CI](https://github.com/ZeroCode0c/nixctl/actions/workflows/ci.yml/badge.svg)](https://github.com/ZeroCode0c/nixctl/actions/workflows/ci.yml)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)
+![NixOS](https://img.shields.io/badge/NixOS-flakes-5277C3?logo=nixos&logoColor=white)
+![dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+**A control plane for the NixOS machines you configure from one Git flake: it tells you how far each machine is from the repo and brings it back, safely, from the bar or the terminal.**
+
+- **One picture of the machine.** Remote commit, local checkout, applied generation (and the commit it came from), dotfiles, failed units, disks and the Nix store, all in one JSON document.
+- **Self-correcting updates.** `update` fetches, fast-forwards, re-plans with the code it just received, builds, and only then switches. If the build fails, the previous generation stays active.
+- **Several machines, one hub.** `sync` commits what changed on this machine, rebases it onto GitHub and pushes. Edits on different lines merge by themselves; the same line edited on two machines stops cleanly and tells you where.
+- **Nothing by surprise.** Every action shows its plan first. Publishing, rolling back, deleting generations and updating inputs only happen when you ask.
+- **Runs outlive the UI.** Each run is a `systemd --user` unit with a live event log you can follow from anywhere.
+- **Root only where needed.** Switching, rollback, garbage collection and store optimisation go through a tiny helper that polkit authorises; everything else runs as you.
+- **A Noctalia plugin** (bar widget, panel with status, live run, storage charts and history, control-center tile). The engine knows nothing about it: any interface can use the same JSON.
+
+## Install
+
+nixctl is a flake. Add it to your system flake and enable both modules:
+
+```nix
+# flake.nix
+inputs.nixctl = {
+  url = "github:ZeroCode0c/nixctl";
+  inputs.nixpkgs.follows = "nixpkgs";
+};
+
+# NixOS module list
+inputs.nixctl.nixosModules.default
+{ programs.nixctl.enable = true; }
+
+# Home Manager module list
+inputs.nixctl.homeModules.default
+{ programs.nixctl.enable = true; }
+```
+
+The NixOS module installs `nixctl` and the polkit-authorised `nixctl-helper` (members of `wheel` only). The Home Manager module adds the Noctalia plugin (if Noctalia's module is present) and a daily timer that measures the store.
+
+nixctl expects your flake checkout at `~/WS/concepts/NixOS-Hyprland`; set `repo = "…"` in `~/.config/nixctl/config.toml` or `NIXCTL_REPO` otherwise.
+
+## Usage
+
+| Command | What it does |
+|---|---|
+| `nixctl status [--fetch]` | Where this machine stands (`--json` for the full document) |
+| `nixctl sync` | Commit local changes, rebase onto GitHub, push |
+| `nixctl plan update` | Show what `update` would do, blockers and decisions included |
+| `nixctl run update --yes` | Receive, reload, build, switch and verify |
+| `nixctl run apply` / `apply-home` | Build and activate the system / Home Manager |
+| `nixctl run rollback` | Back to the previous system generation |
+| `nixctl run gc --older-than 14d` / `optimise` | Clean and deduplicate the store |
+| `nixctl watch --current` | Follow the running action (NDJSON events) |
+| `nixctl runs`, `stats`, `generations`, `hosts`, `host set NAME` | History, storage, generations, profiles |
+
+Every command takes `--json`. Exit codes: 0 ok, 1 the plan has blockers, 2 error.
+
+## Environment variables
+
+| Variable | Meaning |
+|---|---|
+| `NIXCTL_REPO` (or `NIX_MENU_REPO`) | Path of the flake checkout |
+| `NIXCTL_HOST` | `nixosConfigurations` attribute to use |
+| `NIXCTL_LANG` | Message language (`en`, `es`) |
+
+## Security
+
+- The helper accepts five fixed calls (`switch`/`boot <store path>`, `rollback`, `gc <days>`, `optimise`), validates that a path is a NixOS system closure in the store, runs with a fixed environment, and exits without doing anything for anything else.
+- polkit asks for an administrator password and keeps it for a few minutes (`auth_admin_keep`), like `sudo`. Anyone who controls your session during that window can switch to a system they built. That is the same trust `sudo` gives a `wheel` user.
+- Report vulnerabilities privately through GitHub's security advisories, not in issues.
+
+## Languages
+
+Messages follow `--lang`, `NIXCTL_LANG`, `lang` in `config.toml` (`nixctl lang es`), then the system locale. JSON `code` fields are always English.
+
+**Adding a language:** copy `nixctl_lib/i18n/en/` to `nixctl_lib/i18n/<code>/` and `plugin/nixctl/translations/en.json` to `<code>.json`, translate the values, and run the tests (they check that every catalog has the same keys and placeholders).
+
+## Development
+
+```sh
+nix shell nixpkgs#python3Packages.pytest -c pytest
+nix build                      # runs the tests in the sandbox
+```
+
+The contract between the engine and its interfaces is [docs/SPEC.md](docs/SPEC.md); `tests/fixtures/` has an example of every document, and `tools/fake-nixctl` serves them so the Noctalia plugin can be developed without touching the system.
+
+## License
+
+[MIT](LICENSE)

@@ -1,0 +1,348 @@
+#!/usr/bin/env python3
+"""A stand-in for nixctl that serves tests/fixtures, for developing the Noctalia plugin.
+
+It implements the subset of docs/SPEC.md §4 the plugin uses:
+  status / stats / plan / runs / generations / hosts --json, run, watch, cancel.
+
+Environment:
+  NIXCTL_FAKE_STATUS  fixture for `status`: up_to_date (default), behind, dots_conflict,
+                      running, failed, offline
+  NIXCTL_FAKE_RUN     events a new run replays: ok (default) or failed
+  NIXCTL_FAKE_DELAY   seconds between replayed events (default 0.4)
+  NIXCTL_FAKE_ERROR   when set, every command prints a {"error": …} document (exit 2)
+  NIXCTL_FAKE_MISSING when set, behaves like a missing program (exit 127, no output)
+  NIXCTL_FAKE_STATE   directory for the fake run state (default $XDG_RUNTIME_DIR/nixctl-fake)
+
+Nothing here touches the system: it only reads fixtures and writes its own state dir.
+"""
+
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+import os
+import sys
+import tempfile
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+FIXTURES = ROOT / "tests" / "fixtures"
+STATUS_NAMES = ("up_to_date", "behind", "dots_conflict", "running", "failed", "offline")
+GOALS = ("update", "sync", "receive", "apply", "apply-home", "publish", "rollback", "gc", "optimise", "flake-update")
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def emit(obj) -> None:
+    sys.stdout.write(json.dumps(obj, ensure_ascii=False) + "\n")
+    sys.stdout.flush()
+
+
+def fixture(name: str):
+    text = (FIXTURES / name).read_text(encoding="utf-8")
+    if name.endswith(".ndjson"):
+        return [json.loads(line) for line in text.splitlines() if line.strip()]
+    return json.loads(text)
+
+
+def state_dir() -> Path:
+    base = os.environ.get("NIXCTL_FAKE_STATE")
+    if not base:
+        runtime = os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()
+        base = os.path.join(runtime, "nixctl-fake")
+    path = Path(base)
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def delay() -> float:
+    try:
+        return max(0.0, float(os.environ.get("NIXCTL_FAKE_DELAY", "0.4")))
+    except ValueError:
+        return 0.4
+
+
+def load_run(run_id: str | None = None) -> dict | None:
+    path = state_dir() / "current.json"
+    try:
+        run = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if run_id and run.get("id") != run_id:
+        return None
+    return run
+
+
+def save_run(run: dict) -> None:
+    path = state_dir() / "current.json"
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(run), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def run_events(run: dict) -> list[dict]:
+    events = fixture(f"run-{run['kind']}.ndjson")
+    out = []
+    for ev in events:
+        ev = dict(ev)
+        if ev.get("type") == "start":
+            ev.update(id=run["id"], goal=run["goal"], host=run["host"])
+        out.append(ev)
+    return out
+
+
+def run_progress(run: dict) -> tuple[list[dict], bool]:
+    """Events emitted so far (time based) and whether the run is over."""
+    events = run_events(run)
+    if run.get("cancelled_at") is not None:
+        shown = max(1, int((run["cancelled_at"] - run["started"]) / max(delay(), 1e-6)) + 1)
+        shown = min(shown, len(events) - 1)
+        return events[:shown] + [{"t": now(), "type": "end", "ok": False, "code": "cancelled",
+                                  "message": "Cancelled.", "rollback_available": False}], True
+    if delay() == 0:
+        return events, True
+    shown = int((time.time() - run["started"]) / delay()) + 1
+    return events[:shown], shown >= len(events)
+
+
+def run_summary(run: dict) -> dict:
+    events, over = run_progress(run)
+    end = events[-1] if over and events and events[-1].get("type") == "end" else None
+    step = None
+    for ev in events:
+        if ev.get("type") == "step":
+            step = ev.get("step")
+    state = "running"
+    if end:
+        state = "ok" if end.get("ok") else ("cancelled" if end.get("code") == "cancelled" else "failed")
+    duration = int(len(events) * delay()) if end else None
+    return {
+        "id": run["id"], "goal": run["goal"], "host": run["host"], "state": state,
+        "started_at": run["started_at"], "ended_at": now() if end else None,
+        "duration_s": duration, "step": None if end else step,
+        "code": end.get("code") if end else None, "message": end.get("message") if end else None,
+        "rollback_available": bool(end and end.get("rollback_available")),
+    }
+
+
+def cmd_status(args) -> int:
+    name = os.environ.get("NIXCTL_FAKE_STATUS", "up_to_date")
+    if name not in STATUS_NAMES:
+        name = "up_to_date"
+    doc = fixture(f"status-{name}.json")
+    doc["generated_at"] = now()
+    if args.fetch and doc["repo"]["remote"]["state"] == "ok":
+        doc["repo"]["remote"]["checked_at"] = now()
+    run = load_run()
+    if run:
+        summary = run_summary(run)
+        if summary["state"] == "running":
+            doc["run"] = summary
+            doc["summary"] = {"level": "info", "code": "running",
+                              "message": f"{run['goal']}: {summary['step'] or '…'}",
+                              "badge": doc["summary"].get("badge")}
+        else:
+            doc["run"] = None
+            doc["last_run"] = summary
+            if summary["state"] == "failed":
+                doc["summary"] = {"level": "error", "code": "failed", "message": summary["message"], "badge": None}
+            elif summary["state"] == "ok" and doc["summary"]["code"] == "behind":
+                doc["repo"]["remote"].update(behind=0, incoming=[])
+                doc["summary"] = {"level": "ok", "code": "up_to_date", "message": "Up to date.", "badge": None}
+    emit(doc)
+    return 0
+
+
+def cmd_stats(args) -> int:
+    doc = fixture("stats.json")
+    run = load_run()
+    if run:
+        s = run_summary(run)
+        if s["state"] != "running":
+            doc["history"]["runs"].insert(0, {"id": s["id"], "goal": s["goal"], "ok": s["state"] == "ok",
+                                              "started_at": s["started_at"], "duration_s": s["duration_s"]})
+    emit(doc)
+    return 0
+
+
+def cmd_plan(args) -> int:
+    status = os.environ.get("NIXCTL_FAKE_STATUS", "up_to_date")
+    name = "plan-update-blocked.json" if status == "dots_conflict" else "plan-update-ok.json"
+    doc = fixture(name)
+    doc["goal"] = args.goal
+    if args.host:
+        doc["host"] = args.host
+    if args.goal != "update":
+        doc["decisions"] = [] if args.goal not in ("apply", "publish") else doc["decisions"]
+        keep = {"receive": {"fetch", "receive", "reload", "dots"},
+                "apply": {"dots", "build", "switch", "verify"},
+                "apply-home": {"dots", "build", "verify"},
+                "publish": {"fetch"}, "sync": {"fetch"},
+                "rollback": {"switch", "verify"},
+                "gc": set(), "optimise": set(), "flake-update": {"fetch"}}.get(args.goal, set())
+        steps = [s for s in doc["steps"] if s["id"] in keep]
+        if args.goal == "gc":
+            steps = [{"id": "gc", "kind": "gc", "label": "Delete generations older than 14 days", "privileged": True}]
+        elif args.goal == "optimise":
+            steps = [{"id": "optimise", "kind": "optimise", "label": "Deduplicate the store", "privileged": True}]
+        elif args.goal == "publish":
+            steps.append({"id": "push", "kind": "push", "label": "Send commits to GitHub"})
+        doc["steps"] = steps
+    if args.json:
+        emit(doc)
+    else:
+        print(f"plan {doc['goal']}: {'ok' if doc['ok'] else 'blocked'}")
+    return 0 if doc["ok"] else 1
+
+
+def cmd_run(args) -> int:
+    run = load_run()
+    if run and run_summary(run)["state"] == "running":
+        emit({"schema": 1, "error": {"code": "busy", "message": "Another run is in progress."}})
+        return 2
+    status = os.environ.get("NIXCTL_FAKE_STATUS", "up_to_date")
+    if status == "dots_conflict" and args.goal in ("update", "apply"):
+        emit({"schema": 1, "error": {"code": "plan_blocked", "message": "The plan has blockers."}})
+        return 2
+    if not args.yes:
+        emit({"schema": 1, "error": {"code": "confirmation_required", "message": "Pass --yes to start the run."}})
+        return 2
+    kind = os.environ.get("NIXCTL_FAKE_RUN", "ok")
+    kind = kind if kind in ("ok", "failed") else "ok"
+    run_id = datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + args.goal
+    run = {"id": run_id, "goal": args.goal, "host": args.host or "desktop", "kind": kind,
+           "started": time.time(), "started_at": now(), "decide": args.decide, "cancelled_at": None}
+    save_run(run)
+    emit({"schema": 1, "id": run_id, "unit": f"nixctl-run-{run_id}"})
+    return 0
+
+
+def cmd_watch(args) -> int:
+    run = load_run(None if args.current else args.id)
+    if run is None:
+        if args.current:
+            emit({"type": "idle"})
+            return 0
+        emit({"t": now(), "type": "end", "ok": False, "code": "failed", "message": "Unknown run."})
+        return 2
+    if args.current and run_summary(run)["state"] != "running":
+        emit({"type": "idle"})
+        return 0
+    printed = 0
+    while True:
+        run = load_run(run["id"]) or run
+        events, over = run_progress(run)
+        for ev in events[printed:]:
+            if printed >= args.from_:
+                emit(ev)
+            printed += 1
+        if over:
+            return 0
+        time.sleep(max(delay() / 2, 0.05))
+
+
+def cmd_runs(args) -> int:
+    items = []
+    run = load_run()
+    if run:
+        items.append(run_summary(run))
+    for r in fixture("stats.json")["history"]["runs"]:
+        items.append({"id": r["id"], "goal": r["goal"], "host": "desktop", "state": "ok" if r["ok"] else "failed",
+                      "started_at": r["started_at"], "ended_at": None, "duration_s": r["duration_s"],
+                      "step": None, "code": "ok" if r["ok"] else "failed", "message": None,
+                      "rollback_available": False})
+    emit({"schema": 1, "items": items[: args.limit]})
+    return 0
+
+
+def cmd_cancel(args) -> int:
+    run = load_run(args.id)
+    if run is None:
+        emit({"schema": 1, "error": {"code": "unknown_run", "message": "Unknown run."}})
+        return 2
+    if run.get("cancelled_at") is None:
+        run["cancelled_at"] = time.time()
+        save_run(run)
+    return 0
+
+
+def cmd_generations(args) -> int:
+    gens = fixture("stats.json")["generations"]
+    emit({"schema": 1, "profile": args.profile, "items": gens.get(args.profile, [])})
+    return 0
+
+
+def cmd_hosts(args) -> int:
+    emit({"schema": 1, "hosts": ["desktop", "laptop", "vm"], "current": "desktop", "hostname": "desktop"})
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    if os.environ.get("NIXCTL_FAKE_MISSING"):
+        print("nixctl: not found", file=sys.stderr)
+        return 127
+    p = argparse.ArgumentParser(prog="fake-nixctl")
+    p.add_argument("--lang")
+    sub = p.add_subparsers(dest="command", required=True)
+
+    s = sub.add_parser("status")
+    s.add_argument("--json", action="store_true")
+    g = s.add_mutually_exclusive_group()
+    g.add_argument("--fetch", action="store_true")
+    g.add_argument("--no-fetch", action="store_true")
+    s.set_defaults(func=cmd_status)
+
+    s = sub.add_parser("stats")
+    s.add_argument("--json", action="store_true")
+    s.add_argument("--refresh", action="store_true")
+    s.set_defaults(func=cmd_stats)
+
+    for name, func in (("plan", cmd_plan), ("run", cmd_run)):
+        s = sub.add_parser(name)
+        s.add_argument("goal", choices=GOALS)
+        s.add_argument("--json", action="store_true")
+        s.add_argument("--host")
+        s.add_argument("--older-than")
+        if name == "run":
+            s.add_argument("--yes", action="store_true")
+            s.add_argument("--decide", action="append", default=[])
+        s.set_defaults(func=func)
+
+    s = sub.add_parser("watch")
+    s.add_argument("id", nargs="?")
+    s.add_argument("--current", action="store_true")
+    s.add_argument("--from", dest="from_", type=int, default=0)
+    s.set_defaults(func=cmd_watch)
+
+    s = sub.add_parser("runs")
+    s.add_argument("--json", action="store_true")
+    s.add_argument("--limit", type=int, default=50)
+    s.set_defaults(func=cmd_runs)
+
+    s = sub.add_parser("cancel")
+    s.add_argument("id")
+    s.set_defaults(func=cmd_cancel)
+
+    s = sub.add_parser("generations")
+    s.add_argument("--json", action="store_true")
+    s.add_argument("--profile", choices=("system", "home"), default="system")
+    s.set_defaults(func=cmd_generations)
+
+    s = sub.add_parser("hosts")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(func=cmd_hosts)
+
+    args = p.parse_args(argv)
+    if os.environ.get("NIXCTL_FAKE_ERROR"):
+        emit({"schema": 1, "error": {"code": "fake_error", "message": "Simulated failure (NIXCTL_FAKE_ERROR)."}})
+        return 2
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,552 @@
+"""Run executor: `nixctl _exec <id>`, started by runs.start_unit inside a transient
+`systemd --user` unit. Executes the plan's steps in order, streaming every
+subprocess line into the run's events (SPEC §7, §9)."""
+
+from __future__ import annotations
+
+import argparse
+import getpass
+import json
+import os
+import signal
+import subprocess
+import threading
+import time
+from pathlib import Path
+
+from . import plan as planner
+from . import runs
+from .common import Lock, NixctlError, load_config, t
+
+PKEXEC = ("/run/wrappers/bin/pkexec", "pkexec")
+# The system copy first: its real path is the one the polkit policy names (SPEC §8).
+HELPER = ("/run/current-system/sw/bin/nixctl-helper", "nixctl-helper")
+GIT_ENV = {"GIT_TERMINAL_PROMPT": "0", "GIT_ASKPASS": "false", "SSH_ASKPASS": "false"}
+
+# Nix internal-json activity and result types (src/libutil/logging.hh).
+ACT_COPY_PATHS, ACT_BUILDS, ACT_BUILD, ACT_SUBSTITUTE = 103, 104, 105, 108
+RES_PROGRESS = 105
+
+
+class StepFailed(Exception):
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+class Cancelled(Exception):
+    pass
+
+
+class StepBlocked(StepFailed):
+    pass
+
+
+def helper_argv(*args: str) -> list[str]:
+    pkexec = runs.which_or(*PKEXEC)
+    helper = os.environ.get("NIXCTL_HELPER") or runs.which_or(*HELPER)
+    if not pkexec or not helper:
+        raise StepFailed("helper_missing", t("actions.helper_missing"))
+    return [pkexec, helper, *args]
+
+
+class Context:
+    def __init__(self, run_id: str, request: dict, config):
+        self.id = run_id
+        self.request = request
+        self.config = config
+        self.goal = request["goal"]
+        self.host = request.get("host")
+        self.plan = request["plan"]
+        self.decisions = dict(request.get("decisions") or {})
+        self.options = request.get("options") or {}
+        self.events = runs.EventLog(run_id)
+        self.repo = Path(config.repo)
+        self.offline = False
+        self.behind = 0
+        self.ahead = 0
+        self.received = False
+        self.out_path: str | None = None
+        self.switched = False
+        self.failed_before: set[str] | None = None
+        self.proc: subprocess.Popen | None = None
+        self.step: dict = {}
+
+    # ── subprocess streaming ─────────────────────────────────────────────────
+    def log(self, line: str, stream: str = "stdout") -> None:
+        self.events.write("log", step=self.step.get("id"), stream=stream, line=line.rstrip("\n"))
+
+    def stream(self, argv: list[str], *, cwd=None, env=None, on_stdout=None, on_stderr=None) -> tuple[int, list[str]]:
+        """Run argv; each line goes to on_stdout/on_stderr (default: log events).
+        Returns (exit code, stdout lines)."""
+        full_env = os.environ.copy()
+        full_env.update(env or {})
+        try:
+            proc = subprocess.Popen(argv, cwd=cwd, env=full_env, stdin=subprocess.DEVNULL,
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                    text=True, encoding="utf-8", errors="replace", bufsize=1)
+        except FileNotFoundError:
+            raise StepFailed("command_missing", t("actions.command_missing", cmd=argv[0]))
+        self.proc = proc
+        out_lines: list[str] = []
+
+        def pump(pipe, cb, name, keep):
+            for line in pipe:
+                if keep is not None:
+                    keep.append(line.rstrip("\n"))
+                (cb or (lambda l: self.log(l, name)))(line)
+
+        threads = [threading.Thread(target=pump, args=(proc.stdout, on_stdout, "stdout", out_lines), daemon=True),
+                   threading.Thread(target=pump, args=(proc.stderr, on_stderr, "stderr", None), daemon=True)]
+        for th in threads:
+            th.start()
+        try:
+            code = proc.wait()
+        finally:
+            for th in threads:
+                th.join(timeout=5)
+            self.proc = None
+        return code, out_lines
+
+    def git(self, *args, timeout=60):
+        from .common import run
+        return run(["git", "-C", str(self.repo), *args], timeout=timeout, env=GIT_ENV)
+
+
+# ── internal-json parsing ────────────────────────────────────────────────────
+
+class NixLog:
+    """Turns `nix … --log-format internal-json` stderr into log/progress events."""
+
+    def __init__(self, ctx: Context, min_interval: float = 0.5):
+        self.ctx = ctx
+        self.activities: dict[int, int] = {}  # id -> type
+        self.progress: dict[int, tuple[int, int]] = {}  # activity type -> (done, expected)
+        self.last = (None, 0.0)
+        self.min_interval = min_interval
+        self.errors: list[str] = []
+
+    def __call__(self, line: str) -> None:
+        if not line.startswith("@nix "):
+            if line.strip():
+                self.ctx.log(line, "stderr")
+            return
+        try:
+            msg = json.loads(line[5:])
+        except ValueError:
+            return
+        action = msg.get("action")
+        if action == "msg":
+            text = (msg.get("msg") or "").rstrip()
+            if text and msg.get("level", 0) <= 3:
+                self.ctx.log(_strip_ansi(text), "stderr")
+                if msg.get("level", 0) == 0:
+                    self.errors.append(_strip_ansi(text))
+        elif action == "start":
+            self.activities[msg.get("id")] = msg.get("type")
+            if msg.get("type") in (ACT_BUILD, ACT_SUBSTITUTE) and msg.get("text"):
+                self.ctx.log(msg["text"], "stderr")
+        elif action == "result" and msg.get("type") == RES_PROGRESS:
+            kind = self.activities.get(msg.get("id"))
+            fields = msg.get("fields") or []
+            if kind in (ACT_BUILDS, ACT_COPY_PATHS) and len(fields) >= 2:
+                self.progress[kind] = (int(fields[0]), int(fields[1]))
+                self.emit_progress()
+
+    def emit_progress(self, force: bool = False) -> None:
+        done = sum(d for d, _ in self.progress.values())
+        total = sum(e for _, e in self.progress.values())
+        now = time.monotonic()
+        if (done, total) != self.last[0] and (force or now - self.last[1] >= self.min_interval):
+            self.last = ((done, total), now)
+            self.ctx.events.write("progress", step=self.ctx.step.get("id"), done=done, total=total)
+
+
+def _strip_ansi(text: str) -> str:
+    import re
+    return re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", text)
+
+
+# ── steps ────────────────────────────────────────────────────────────────────
+
+def _upstream(ctx: Context) -> tuple[str, str, str] | None:
+    """(remote, ref, branch) of the current branch, or None."""
+    branch = ctx.git("symbolic-ref", "--quiet", "--short", "HEAD")
+    if not branch.ok:
+        return None
+    b = branch.stdout.strip()
+    remote = ctx.git("config", "--get", f"branch.{b}.remote")
+    ref = ctx.git("config", "--get", f"branch.{b}.merge")
+    if not remote.ok or not ref.ok or remote.stdout.strip() == ".":
+        return None
+    return remote.stdout.strip(), ref.stdout.strip(), b
+
+
+def _counts(ctx: Context) -> tuple[int, int]:
+    r = ctx.git("rev-list", "--left-right", "--count", "HEAD...@{upstream}")
+    if not r.ok:
+        return 0, 0
+    ahead, behind = (int(x) for x in r.stdout.split())
+    return ahead, behind
+
+
+def step_fetch(ctx: Context, step: dict) -> str:
+    up = _upstream(ctx)
+    tolerate = ctx.goal in ("update", "sync")  # offline: keep working locally (rule 4)
+    if not up:
+        if tolerate:
+            ctx.offline = True
+            return ("skipped", t("actions.msg.no_remote"))
+        raise StepFailed("no_remote", t("actions.issue.no_remote"))
+    remote, ref, _ = up
+    r = ctx.git("fetch", "--quiet", "--no-tags", "--no-recurse-submodules", remote, ref, timeout=120)
+    if not r.ok:
+        if tolerate:
+            ctx.offline = True
+            ctx.log((r.stderr.strip() or "timeout")[-300:], "stderr")
+            return ("skipped", t("actions.issue.offline"))
+        raise StepFailed("offline", t("actions.msg.fetch_failed", error=(r.stderr.strip() or "timeout")[-300:]))
+    ctx.ahead, ctx.behind = _counts(ctx)
+    return t("actions.msg.fetched", behind=ctx.behind, ahead=ctx.ahead)
+
+
+def step_fast_forward(ctx: Context, step: dict) -> str:
+    if ctx.offline or not ctx.behind:
+        return "skipped"
+    if ctx.ahead:
+        raise StepBlocked("diverged", t("actions.issue.diverged", ahead=ctx.ahead, behind=ctx.behind))
+    dirty = ctx.git("status", "--porcelain", "--untracked-files=no")
+    if dirty.stdout.strip():
+        raise StepBlocked("dirty_tree", t("actions.issue.dirty_tree"))
+    before = ctx.git("rev-parse", "--short", "HEAD").stdout.strip()
+    code, _ = ctx.stream(["git", "-C", str(ctx.repo), "merge", "--ff-only", "--no-autostash",
+                          "--no-overwrite-ignore", "@{upstream}"], env=GIT_ENV)
+    if code:
+        raise StepFailed("receive_failed", t("actions.msg.receive_failed"))
+    after = ctx.git("rev-parse", "--short", "HEAD").stdout.strip()
+    ctx.received = True
+    return f"{before} → {after}"
+
+
+def step_reload(ctx: Context, step: dict, steps: list[dict], index: int) -> str:
+    """Re-plan with the received checkout; replace the remaining steps in place."""
+    if not ctx.received:
+        return "skipped"
+    status = planner.collect_status(ctx.config, fetch=False)
+    status["run"] = None  # this run itself is not a blocker
+    explicit = {k: v for k, v in ctx.decisions.items() if v is not None}
+    try:
+        new = planner.make_plan(ctx.goal, status, ctx.config, {}, host=ctx.host, options=ctx.options)
+    except NixctlError as e:
+        raise StepFailed(e.code, e.message)
+    if not new["ok"]:
+        raise StepBlocked("blocked", "; ".join(b["message"] for b in new["blockers"]))
+    # Keep the caller's choices where they still apply; new decisions take their default.
+    for d in new["decisions"]:
+        if d["id"] in explicit and explicit[d["id"]] in d["options"]:
+            d["chosen"] = explicit[d["id"]]
+    ctx.plan = new
+    ctx.decisions = planner.chosen(new)
+    ids = [s["id"] for s in new["steps"]]
+    after = new["steps"][ids.index("reload") + 1:] if "reload" in ids else []
+    old = steps[index + 1:]
+    changed = [s["kind"] for s in old] != [s["kind"] for s in after] or \
+        [d["paths"] for d in new["decisions"]] != [d.get("paths") for d in ctx.request["plan"].get("decisions", [])]
+    steps[index + 1:] = after
+    return t("actions.msg.plan_changed") if changed else t("actions.msg.plan_unchanged")
+
+
+def step_dots(ctx: Context, step: dict) -> str:
+    try:
+        from .dots import dots_sync
+    except ImportError:
+        return "skipped"
+    imports: list[str] = []
+    for d in ctx.plan.get("decisions", []):
+        if d["id"] == "dots_local" and ctx.decisions.get("dots_local") == "import":
+            imports = list(d.get("paths") or [])
+    try:
+        result = dots_sync(ctx.config, imports)
+    except NixctlError as e:
+        if e.code == "dots_unsupported":
+            return "skipped"
+        raise StepBlocked(e.code, e.message) if e.code == "dots_conflict" else StepFailed(e.code, e.message)
+    if isinstance(result, dict) and result.get("error"):
+        err = result["error"]
+        code = err.get("code", "dots_failed") if isinstance(err, dict) else "dots_failed"
+        msg = err.get("message", str(err)) if isinstance(err, dict) else str(err)
+        if code == "dots_conflict":
+            raise StepBlocked(code, msg)
+        raise StepFailed(code, msg)
+    for name in result.get("applied", []):
+        ctx.log(t("actions.msg.dots_applied", name=name))
+    for name in result.get("imported", []):
+        ctx.log(t("actions.msg.dots_imported", name=name))
+    return t("actions.msg.dots_done", applied=len(result.get("applied", [])),
+             imported=len(result.get("imported", [])), skipped=len(result.get("skipped", [])))
+
+
+def installable(ctx: Context, target: str) -> str:
+    if target == "home":
+        attr = ctx.config.home_attr.format(user=getpass.getuser(), host=ctx.host)
+        return f"{ctx.repo}#homeConfigurations.\"{attr}\".activationPackage"
+    return f"{ctx.repo}#nixosConfigurations.{ctx.host}.config.system.build.toplevel"
+
+
+def step_build(ctx: Context, step: dict) -> str:
+    log = NixLog(ctx)
+    argv = ["nix", "build", "--no-link", "--print-out-paths", "--no-write-lock-file",
+            "--log-format", "internal-json", "-v", installable(ctx, step.get("target", "system"))]
+    code, out = ctx.stream(argv, cwd=str(ctx.repo), on_stderr=log)
+    log.emit_progress(force=True)
+    paths = [l.strip() for l in out if l.strip().startswith("/nix/store/")]
+    if code or not paths:
+        detail = log.errors[-1].splitlines()[0] if log.errors else ""
+        raise StepFailed("build_failed", t("actions.msg.build_failed", detail=detail))
+    ctx.out_path = paths[-1]
+    return t("actions.msg.built", path=ctx.out_path)
+
+
+def _failed_units(user: bool) -> set[str]:
+    from .common import run
+    argv = ["systemctl", "--failed", "--plain", "--no-legend", "--no-pager"]
+    if user:
+        argv.insert(1, "--user")
+    r = run(argv, timeout=20)
+    return {line.split()[0] for line in r.stdout.splitlines() if line.split()}
+
+
+def _privileged(ctx: Context, *args: str) -> int:
+    code, _ = ctx.stream(helper_argv(*args))
+    if code in (126, 127):  # pkexec: dialog dismissed / not authorised
+        raise StepFailed("not_authorized", t("actions.msg.not_authorized"))
+    return code
+
+
+def _current_system() -> str:
+    return os.path.realpath("/run/current-system")
+
+
+def step_switch(ctx: Context, step: dict) -> str:
+    if not ctx.out_path:
+        raise StepFailed("nothing_built", t("actions.msg.nothing_built"))
+    ctx.failed_before = _failed_units(False) | {f"user:{u}" for u in _failed_units(True)}
+    ctx.events.write("step", step=step["id"], state="running", message=t("actions.msg.authorise"))
+    code = _privileged(ctx, "switch", ctx.out_path)
+    ctx.switched = _current_system() == ctx.out_path
+    if code:
+        raise StepFailed("switch_failed", t("actions.msg.switch_failed", code=code))
+    return t("actions.msg.switched")
+
+
+def step_activate(ctx: Context, step: dict) -> str:
+    if not ctx.out_path:
+        raise StepFailed("nothing_built", t("actions.msg.nothing_built"))
+    ctx.failed_before = {f"user:{u}" for u in _failed_units(True)}
+    code, _ = ctx.stream([os.path.join(ctx.out_path, "activate")])
+    if code:
+        raise StepFailed("activate_failed", t("actions.msg.activate_failed", code=code))
+    ctx.switched = True
+    return t("actions.msg.activated")
+
+
+def step_verify(ctx: Context, step: dict) -> str:
+    settle = float(os.environ.get("NIXCTL_VERIFY_SETTLE", "3"))
+    time.sleep(settle)
+    if step.get("target") == "system" and ctx.out_path and _current_system() != ctx.out_path:
+        raise StepFailed("verify_failed", t("actions.msg.not_active"))
+    now_failed = {f"user:{u}" for u in _failed_units(True)}
+    if step.get("target") != "home":
+        now_failed |= _failed_units(False)
+    new = sorted(now_failed - (ctx.failed_before or set()))
+    for unit in new:
+        ctx.log(t("actions.msg.unit_failed", unit=unit))
+    if new:
+        raise StepFailed("verify_failed", t("actions.msg.verify_failed", units=", ".join(new)))
+    return t("actions.msg.verified")
+
+
+def _commit_message(ctx: Context, paths: list[str]) -> str:
+    host = os.uname().nodename
+    shown = ", ".join(paths[:3]) + (f" (+{len(paths) - 3})" if len(paths) > 3 else "")
+    return f"sync({host}): {shown}"
+
+
+def step_commit(ctx: Context, step: dict) -> str:
+    """Commit every change in the checkout, named after this machine."""
+    porcelain = ctx.git("status", "--porcelain", "--untracked-files=all")
+    paths = [line[3:] for line in porcelain.stdout.splitlines() if line.strip()]
+    if not paths:
+        return "skipped"
+    add = ctx.git("add", "--all")
+    if not add.ok:
+        raise StepFailed("commit_failed", t("actions.msg.commit_failed", error=add.stderr.strip()[-300:]))
+    code, _ = ctx.stream(["git", "-C", str(ctx.repo), "commit", "--quiet", "-m",
+                          _commit_message(ctx, paths)], env=GIT_ENV)
+    if code:
+        raise StepFailed("commit_failed", t("actions.msg.commit_failed", error=""))
+    return t("actions.msg.committed", n=len(paths))
+
+
+def step_rebase(ctx: Context, step: dict) -> str:
+    """Put this machine's commits on top of the remote. A real conflict aborts cleanly."""
+    if ctx.offline:
+        return "skipped"
+    ctx.ahead, ctx.behind = _counts(ctx)
+    if not ctx.behind:
+        return "skipped"
+    if not ctx.ahead:
+        code, _ = ctx.stream(["git", "-C", str(ctx.repo), "merge", "--ff-only", "--no-autostash",
+                              "@{upstream}"], env=GIT_ENV)
+        if code:
+            raise StepFailed("receive_failed", t("actions.msg.receive_failed"))
+    else:
+        code, _ = ctx.stream(["git", "-C", str(ctx.repo), "rebase", "--no-autostash", "@{upstream}"], env=GIT_ENV)
+        if code:
+            clash = ctx.git("diff", "--name-only", "--diff-filter=U").stdout.split()
+            ctx.git("rebase", "--abort")
+            raise StepBlocked("rebase_conflict", t("actions.issue.rebase_conflict",
+                                                   paths=", ".join(clash) or "?"))
+    ctx.received = True
+    ctx.ahead, ctx.behind = _counts(ctx)
+    return t("actions.msg.rebased", behind=0, ahead=ctx.ahead)
+
+
+def step_push(ctx: Context, step: dict) -> str:
+    up = _upstream(ctx)
+    if not up:
+        raise StepFailed("no_remote", t("actions.issue.no_remote"))
+    remote, ref, _ = up
+    if ctx.goal == "sync":
+        if ctx.offline:
+            return "skipped"
+        ctx.ahead, ctx.behind = _counts(ctx)
+        if not ctx.ahead:
+            return "skipped"
+    if ctx.behind:
+        raise StepBlocked("behind", t("actions.issue.behind", n=ctx.behind))
+    code, _ = ctx.stream(["git", "-C", str(ctx.repo), "push", "--no-follow-tags", remote, f"HEAD:{ref}"], env=GIT_ENV)
+    if code:
+        raise StepFailed("push_failed", t("actions.msg.push_failed"))
+    return t("actions.msg.pushed", remote=remote)
+
+
+def step_rollback(ctx: Context, step: dict) -> str:
+    ctx.failed_before = _failed_units(False) | {f"user:{u}" for u in _failed_units(True)}
+    ctx.events.write("step", step=step["id"], state="running", message=t("actions.msg.authorise"))
+    code = _privileged(ctx, "rollback")
+    if code:
+        raise StepFailed("rollback_failed", t("actions.msg.rollback_failed", code=code))
+    ctx.out_path = _current_system()
+    return t("actions.msg.rolled_back")
+
+
+def step_gc(ctx: Context, step: dict) -> str:
+    ctx.events.write("step", step=step["id"], state="running", message=t("actions.msg.authorise"))
+    days = int(step.get("days") or ctx.config.gc_older_than_days)
+    if _privileged(ctx, "gc", str(days)):
+        raise StepFailed("gc_failed", t("actions.msg.gc_failed"))
+    return t("actions.msg.gc_done")
+
+
+def step_optimise(ctx: Context, step: dict) -> str:
+    ctx.events.write("step", step=step["id"], state="running", message=t("actions.msg.authorise"))
+    if _privileged(ctx, "optimise"):
+        raise StepFailed("optimise_failed", t("actions.msg.optimise_failed"))
+    return t("actions.msg.optimise_done")
+
+
+def step_flake_update(ctx: Context, step: dict) -> str:
+    code, _ = ctx.stream(["nix", "flake", "update", "--commit-lock-file"], cwd=str(ctx.repo), env=GIT_ENV)
+    if code:
+        raise StepFailed("flake_update_failed", t("actions.msg.flake_update_failed"))
+    return t("actions.msg.flake_updated")
+
+
+HANDLERS = {
+    "fetch": step_fetch, "fast_forward": step_fast_forward, "dots_sync": step_dots,
+    "build": step_build, "switch": step_switch, "activate": step_activate, "verify": step_verify,
+    "push": step_push, "commit": step_commit, "rebase": step_rebase, "rollback": step_rollback, "gc": step_gc, "optimise": step_optimise,
+    "flake_update": step_flake_update,
+}
+
+
+# ── executor ─────────────────────────────────────────────────────────────────
+
+def execute(run_id: str, *, handlers=None) -> int:
+    handlers = handlers or HANDLERS
+    lock = Lock("run")
+    if not lock.try_acquire():
+        runs.finish(run_id, False, "blocked", t("actions.issue.run_in_progress", id=""))
+        return 1
+    ctx = None
+    try:
+        request = runs.load_request(run_id)
+        ctx = Context(run_id, request, load_config())
+
+        def on_term(signum, frame):
+            if ctx.proc and ctx.proc.poll() is None:
+                ctx.proc.terminate()
+            raise Cancelled()
+
+        signal.signal(signal.SIGTERM, on_term)
+        runs.update_summary(run_id, state="running")
+        steps = list(ctx.plan["steps"])
+        i = 0
+        while i < len(steps):
+            step = steps[i]
+            ctx.step = step
+            runs.update_summary(run_id, step=step["id"])
+            ctx.events.write("step", step=step["id"], state="running", message=step.get("label"))
+            if step["kind"] == "reload":
+                message = step_reload(ctx, step, steps, i)
+            else:
+                handler = handlers.get(step["kind"])
+                if handler is None:
+                    raise StepFailed("unknown_step", t("actions.msg.unknown_step", kind=step["kind"]))
+                message = handler(ctx, step)
+            if isinstance(message, tuple):
+                ctx.events.write("step", step=step["id"], state="skipped", message=message[1])
+            elif message == "skipped":
+                ctx.events.write("step", step=step["id"], state="skipped", message=t("actions.msg.skipped"))
+            else:
+                ctx.events.write("step", step=step["id"], state="ok", message=message)
+            i += 1
+        runs.finish(run_id, True, "ok", t(f"actions.done.{ctx.goal}", host=ctx.host or ""),
+                    rollback_available=ctx.switched)
+        return 0
+    except Cancelled:
+        if ctx:
+            ctx.events.write("step", step=ctx.step.get("id"), state="failed", message=t("actions.cancelled"))
+        runs.finish(run_id, False, "cancelled", t("actions.cancelled"),
+                    rollback_available=bool(ctx and ctx.switched))
+        return 1
+    except StepFailed as e:
+        blocked = isinstance(e, StepBlocked)
+        if ctx:
+            ctx.events.write("step", step=ctx.step.get("id"), state="failed", message=e.message)
+        switched = bool(ctx and ctx.switched)
+        message = e.message
+        if not switched and ctx and ctx.step.get("kind") in ("build", "switch"):
+            message = f"{message} {t('actions.msg.previous_kept')}"
+        runs.finish(run_id, False, "blocked" if blocked else "failed", message, rollback_available=switched)
+        return 1
+    except Exception as e:  # never leave a run without an end event
+        if ctx:
+            ctx.events.write("log", step=ctx.step.get("id"), stream="stderr", line=f"{type(e).__name__}: {e}")
+        runs.finish(run_id, False, "failed", t("actions.msg.internal_error", error=str(e)),
+                    rollback_available=bool(ctx and ctx.switched))
+        return 1
+    finally:
+        lock.release()
+
+
+def _exec_cmd(args) -> int:
+    return execute(args.id)
+
+
+def register(sub) -> None:
+    p = sub.add_parser("_exec")  # hidden: no help, and the metavar hides the choice list
+    p.add_argument("id")
+    p.set_defaults(func=_exec_cmd)

@@ -17,7 +17,10 @@
           src = self;
           build-system = [ pkgs.python3Packages.setuptools ];
           nativeCheckInputs = [ pkgs.python3Packages.pytestCheckHook pkgs.git ];
-          preCheck = "export HOME=$TMPDIR";
+          preCheck = ''
+            export HOME=$TMPDIR
+            patchShebangs tools tests bin
+          '';
           # The Noctalia plugin travels with the package so both stay in sync.
           postInstall = ''
             mkdir -p $out/share/nixctl

@@ -273,11 +273,13 @@ Events: `runs_dir/<id>.ndjson`, one JSON object per line, append-only:
 The config repo's `nix-dots` gains two non-interactive subcommands:
 
 - `nix-dots status --json` → read-only:
-  `{"schema":1,"items":[{"name":"dots/hypr/x.conf","kind":"local|incoming|conflict","change":"added|modified|deleted|type","here":"/abs","there":"/abs","reason":"…|null"}]}`
+  `{"schema":1,"items":[{"name":"dots/hypr/x.conf","kind":"local|incoming|conflict","change":"added|modified|deleted|type","here":"/abs","there":"/abs","reason":"both_changed|no_baseline|type_clash|null"}],"notes":["…"]}`
+  (`reason` is a stable code; `dots.py` adds a localized `message` to every item)
 - `nix-dots sync --json [--import NAME]…` → applies `incoming` items whose
   local copy still matches the baseline, copies the named `local` items into
-  the repo, refuses (exit 1, nothing written) if any listed item is now a
-  conflict. Prints `{"schema":1,"applied":[…],"imported":[…],"skipped":[…]}`.
+  the repo, refuses (exit 1, nothing written, `{"schema":1,"error":{"code":"dots_conflict","paths":[…]}}`)
+  if any listed item is now a conflict. Incoming files are taken from the
+  working-tree clone, so `dots_sync` runs after the fast-forward and **before** the build. Prints `{"schema":1,"applied":[…],"imported":[…],"skipped":[…]}`.
 
 `nixctl_lib/dots.py` exposes `dots_status(config) -> dict` returning:
 `{"state":"clean|review|conflict|unknown|unsupported","counts":{"local":0,"incoming":0,"conflict":0},"items":[…],"error":null}`
@@ -317,3 +319,20 @@ list replaces the defaults), and adds `nixctl` to
 `stats.json`, `plan-update-*.json`, `run-*.ndjson`. They are the contract in
 executable form: every part's tests must accept them, and the plugin is
 developed against them.
+
+## 13. Interpretations settled during phase 1
+
+- `not_applied` fires only when the system revision is known and differs from
+  `head`; an unknown revision never warns (`matches_head` is still false).
+- With `--no-fetch` and no recorded check, `remote.checked_at` falls back to
+  the age of `FETCH_HEAD`; with neither, `remote.state` is `unknown` (→ `offline`).
+- `host_source`: `env` overrides report as `config`; when nothing is configured
+  and the hostname is a known host, `host = hostname`, `host_source = "hostname"`.
+- `home.generation` may be `null`: with Home Manager as a NixOS module the live
+  generation is only the gcroot `~/.local/state/home-manager/gcroots/current-home`.
+  Interfaces must handle a null number.
+- `gc_roots` as a normal user counts `nix-store --gc --print-roots` lines,
+  runtime roots included.
+- `failed` fires when the newest finished run (any goal) failed.
+- Shared catalog keys for interfaces: `state.goal.<goal>`, `state.goal_running.<goal>`,
+  `state.step.<step>`, `state.step_running.<step>`.

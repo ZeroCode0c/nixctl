@@ -1,0 +1,208 @@
+{
+  "settings": {
+    "command": {
+      "label": "nixctl command",
+      "description": "Program the plugin runs. A name on PATH or an absolute path (~ is expanded)."
+    },
+    "poll_seconds": {
+      "label": "Refresh every (seconds)",
+      "description": "How often the local status is read. It does not contact GitHub."
+    },
+    "fetch_minutes": {
+      "label": "Check GitHub every (minutes)",
+      "description": "0 turns the background check off."
+    },
+    "notify_remote": {
+      "label": "Notify about new commits on GitHub"
+    },
+    "notify_runs": {
+      "label": "Notify when a run ends"
+    },
+    "terminal_command": {
+      "label": "Terminal command",
+      "description": "What “Open terminal” runs."
+    }
+  },
+  "level": {
+    "ok": "Up to date",
+    "info": "Information",
+    "warn": "Needs attention",
+    "error": "Problem",
+    "unknown": "Unknown"
+  },
+  "error": {
+    "missing": "nixctl was not found",
+    "missing_body": "Install nixctl or set its path in the plugin settings.",
+    "invalid": "nixctl returned something unexpected",
+    "failed": "nixctl failed",
+    "busy": "Another run is in progress"
+  },
+  "tabs": {
+    "status": "Status",
+    "run": "Run",
+    "storage": "Storage",
+    "history": "History"
+  },
+  "panel": {
+    "title": "NixOS",
+    "loading": "Loading…",
+    "refresh": "Check GitHub",
+    "terminal": "Open terminal",
+    "close": "Close"
+  },
+  "status": {
+    "machine": "Machine",
+    "profile": "Profile",
+    "no_profile": "no profile selected",
+    "repo": "Repository",
+    "branch": "Branch",
+    "head": "Commit",
+    "dirty": "Uncommitted changes",
+    "dirty_count": {
+      "one": "{count} uncommitted change",
+      "other": "{count} uncommitted changes"
+    },
+    "clean": "Clean",
+    "remote": "GitHub",
+    "remote_ok": "In sync",
+    "remote_unknown": "Unknown (offline?)",
+    "remote_none": "No remote branch",
+    "behind": {
+      "one": "{count} commit to receive",
+      "other": "{count} commits to receive"
+    },
+    "ahead": {
+      "one": "{count} commit to send",
+      "other": "{count} commits to send"
+    },
+    "checked": "checked {when}",
+    "incoming": "Incoming",
+    "system": "System",
+    "generation": "Generation {n}",
+    "applied": "Applied commit",
+    "matches": "matches the repository",
+    "not_applied": "differs from the repository",
+    "revision_unknown": "unknown revision",
+    "booted_differs": "Reboot pending: the booted system is older",
+    "dots": "Dotfiles",
+    "dots_clean": "Nothing to review",
+    "dots_unsupported": "Not configured",
+    "dots_counts": "{local} local · {incoming} incoming · {conflict} conflicts",
+    "health": "Services",
+    "health_ok": "No failed units",
+    "failed_units": "Failed: {units}",
+    "last_run": "Last run",
+    "actions": "Actions"
+  },
+  "goal": {
+    "update": "Update",
+    "receive": "Receive",
+    "apply": "Apply system",
+    "apply-home": "Apply Home Manager",
+    "publish": "Send to GitHub",
+    "rollback": "Roll back",
+    "gc": "Clean generations",
+    "optimise": "Optimise store",
+    "flake-update": "Update inputs",
+    "sync": "Sync"
+  },
+  "goal_hint": {
+    "update": "Receive from GitHub, then build and apply",
+    "receive": "Fast-forward to GitHub, without applying",
+    "apply": "Build and activate the current repository",
+    "apply-home": "Build and activate Home Manager",
+    "publish": "Push local commits",
+    "rollback": "Go back to the previous generation",
+    "gc": "Delete old generations",
+    "optimise": "Deduplicate the Nix store",
+    "flake-update": "Refresh flake.lock",
+    "sync": "Commit this machine's changes, put them on top of GitHub and send them"
+  },
+  "plan": {
+    "title": "{goal} on {host}",
+    "loading": "Preparing the plan…",
+    "steps": "Steps",
+    "privileged": "asks for your password",
+    "blockers": "Cannot start",
+    "decisions": "Your decision",
+    "warnings": "Warnings",
+    "confirm": "Start",
+    "cancel": "Cancel",
+    "blocked": "Resolve the problems above first.",
+    "option": {
+      "keep": "Keep here",
+      "import": "Import into the repo"
+    },
+    "resolution": {
+      "commit": "commit your changes",
+      "review_dots": "review the dotfiles",
+      "open_terminal": "open a terminal",
+      "sync": "Sync first"
+    }
+  },
+  "run": {
+    "idle": "Nothing is running.",
+    "running": "Running",
+    "started": "Started {goal}",
+    "cancel": "Cancel run",
+    "log": "Log",
+    "ok": "Finished",
+    "failed": "Failed",
+    "cancelled": "Cancelled",
+    "rollback_available": "You can roll back to the previous generation.",
+    "progress": "{done} of {total}"
+  },
+  "storage": {
+    "disks": "Disks",
+    "disk_line": "{used} of {size} · {free} free",
+    "store": "Nix store",
+    "store_size": "{size} in {paths} paths",
+    "store_stale": "measured {when}, out of date",
+    "store_never": "Not measured yet",
+    "store_history": "Store size, last {count} measurements",
+    "generations": "Generations",
+    "system_gens": "System",
+    "home_gens": "Home Manager",
+    "gc_roots": {
+      "one": "{count} GC root",
+      "other": "{count} GC roots"
+    },
+    "current": "current",
+    "booted": "booted",
+    "size_unknown": "size not measured"
+  },
+  "history": {
+    "empty": "No runs yet.",
+    "durations": "Duration of the last {count} runs"
+  },
+  "notify": {
+    "remote_title": "New commits on GitHub",
+    "remote_body": {
+      "one": "{count} commit to receive: {subject}",
+      "other": "{count} commits to receive, latest: {subject}"
+    },
+    "update_now": "Update now",
+    "show": "Show",
+    "run_ok": "{goal} finished",
+    "run_failed": "{goal} failed",
+    "run_cancelled": "{goal} cancelled"
+  },
+  "time": {
+    "now": "just now",
+    "minutes": {
+      "one": "{count} minute ago",
+      "other": "{count} minutes ago"
+    },
+    "hours": {
+      "one": "{count} hour ago",
+      "other": "{count} hours ago"
+    },
+    "days": {
+      "one": "{count} day ago",
+      "other": "{count} days ago"
+    }
+  },
+  "shortcut": {
+    "label": "NixOS"
+  }
+}
