@@ -154,8 +154,11 @@ in
               enabled = true;
             }];
         };
-      } // lib.optionalAttrs (cfg.noctalia.settings != { }) {
-        plugin_settings.${pluginId} = cfg.noctalia.settings;
+        # The plugin runs this exact nixctl, not whatever `nixctl` is on Noctalia's PATH:
+        # that PATH is fixed when Noctalia starts, while the plugin files reload in place
+        # on every switch, so after an update the new plugin would talk to the old engine
+        # until Noctalia restarts. A `command` in `settings` still wins.
+        plugin_settings.${pluginId} = { command = lib.getExe finalPackage; } // cfg.noctalia.settings;
       };
 
     }))
