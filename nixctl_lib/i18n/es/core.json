@@ -1,0 +1,11 @@
+{
+  "_meta": {"name": "Español"},
+  "core.description": "Gestiona equipos NixOS configurados desde un único flake en Git.",
+  "core.opt_lang": "idioma de los mensajes (en, es)",
+  "core.cmd_lang": "muestra, cambia u olvida el idioma de los mensajes",
+  "core.lang_set": "Idioma cambiado a {code}.",
+  "core.lang_reset": "Idioma guardado olvidado.",
+  "core.lang_unknown": "Idioma desconocido: {code}. Disponibles: {available}.",
+  "core.config_invalid": "No se puede leer {path}: {error}",
+  "core.command_failed": "{cmd} falló: {error}"
+}

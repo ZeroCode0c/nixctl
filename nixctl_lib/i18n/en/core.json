@@ -1,0 +1,11 @@
+{
+  "_meta": {"name": "English"},
+  "core.description": "Manage NixOS machines configured from one Git flake.",
+  "core.opt_lang": "language for messages (en, es)",
+  "core.cmd_lang": "show, set or forget the message language",
+  "core.lang_set": "Language set to {code}.",
+  "core.lang_reset": "Saved language forgotten.",
+  "core.lang_unknown": "Unknown language {code}. Available: {available}.",
+  "core.config_invalid": "Cannot read {path}: {error}",
+  "core.command_failed": "{cmd} failed: {error}"
+}

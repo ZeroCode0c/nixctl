@@ -1,0 +1,159 @@
+{
+  "schema": 1,
+  "disks": [
+    {
+      "mount": "/",
+      "source": "/dev/nvme0n1p2",
+      "size": 499963174912,
+      "used": 301211234304,
+      "free": 198751940608
+    },
+    {
+      "mount": "/home",
+      "source": "/dev/nvme1n1p1",
+      "size": 1000204886016,
+      "used": 612100000000,
+      "free": 388104886016
+    }
+  ],
+  "store": {
+    "bytes": 96400000000,
+    "paths": 61234,
+    "measured_at": "2026-12-15T04:00:00Z",
+    "stale": false
+  },
+  "generations": {
+    "system": [
+      {
+        "number": 412,
+        "date": "2026-12-15T21:19:12Z",
+        "current": true,
+        "booted": true,
+        "store_path": "/nix/store/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-nixos-system-desktop-412",
+        "nixos_version": "26.11.20261121.2786a2a",
+        "revision": "c6697d2a1b3c4d5e6f708192a3b4c5d6e7f80910",
+        "closure_bytes": 18200000000
+      },
+      {
+        "number": 411,
+        "date": "2026-12-15T16:40:00Z",
+        "current": false,
+        "booted": false,
+        "store_path": "/nix/store/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-nixos-system-desktop-411",
+        "nixos_version": "26.11.20261121.2786a2a",
+        "revision": "2c14e21f00000000000000000000000000000000",
+        "closure_bytes": 18150000000
+      },
+      {
+        "number": 410,
+        "date": "2026-12-14T16:57:00Z",
+        "current": false,
+        "booted": false,
+        "store_path": "/nix/store/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-nixos-system-desktop-410",
+        "nixos_version": "26.11.20261121.2786a2a",
+        "revision": null,
+        "closure_bytes": 17900000000
+      }
+    ],
+    "home": [
+      {
+        "number": 210,
+        "date": "2026-12-15T21:19:12Z",
+        "current": true,
+        "booted": false,
+        "store_path": "/nix/store/imdnva3szczl6m7v5cv3lf4gs0z23n4l-home-manager-generation",
+        "nixos_version": null,
+        "revision": null,
+        "closure_bytes": 3100000000
+      }
+    ]
+  },
+  "gc_roots": 37,
+  "history": {
+    "store": [
+      {
+        "t": "2026-12-01T04:00:00Z",
+        "bytes": 81100000000
+      },
+      {
+        "t": "2026-12-02T04:00:00Z",
+        "bytes": 82200000000
+      },
+      {
+        "t": "2026-12-03T04:00:00Z",
+        "bytes": 83300000000
+      },
+      {
+        "t": "2026-12-04T04:00:00Z",
+        "bytes": 84400000000
+      },
+      {
+        "t": "2026-12-05T04:00:00Z",
+        "bytes": 85500000000
+      },
+      {
+        "t": "2026-12-06T04:00:00Z",
+        "bytes": 86600000000
+      },
+      {
+        "t": "2026-12-07T04:00:00Z",
+        "bytes": 87700000000
+      },
+      {
+        "t": "2026-12-08T04:00:00Z",
+        "bytes": 88800000000
+      },
+      {
+        "t": "2026-12-09T04:00:00Z",
+        "bytes": 89900000000
+      },
+      {
+        "t": "2026-12-10T04:00:00Z",
+        "bytes": 91000000000
+      },
+      {
+        "t": "2026-12-11T04:00:00Z",
+        "bytes": 92100000000
+      },
+      {
+        "t": "2026-12-12T04:00:00Z",
+        "bytes": 93200000000
+      },
+      {
+        "t": "2026-12-13T04:00:00Z",
+        "bytes": 94300000000
+      },
+      {
+        "t": "2026-12-14T04:00:00Z",
+        "bytes": 95400000000
+      },
+      {
+        "t": "2026-12-15T04:00:00Z",
+        "bytes": 96500000000
+      }
+    ],
+    "runs": [
+      {
+        "id": "20261215-211500-apply",
+        "goal": "apply",
+        "ok": true,
+        "started_at": "2026-12-15T21:15:00Z",
+        "duration_s": 252
+      },
+      {
+        "id": "20261215-163500-update",
+        "goal": "update",
+        "ok": true,
+        "started_at": "2026-12-15T16:35:00Z",
+        "duration_s": 610
+      },
+      {
+        "id": "20261214-165700-gc",
+        "goal": "gc",
+        "ok": true,
+        "started_at": "2026-12-14T16:57:00Z",
+        "duration_s": 44
+      }
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{"t": "2026-12-16T10:05:00Z", "type": "start", "id": "20261216-100500-update", "goal": "update", "host": "desktop", "plan": {"steps": [{"id": "fetch", "kind": "fetch", "label": "Check GitHub"}, {"id": "receive", "kind": "fast_forward", "label": "Receive 2 commits", "from": "c6697d2", "to": "e2f3a4b"}, {"id": "reload", "kind": "reload", "label": "Reload with the received code"}, {"id": "dots", "kind": "dots_sync", "label": "Apply incoming dotfiles"}, {"id": "build", "kind": "build", "label": "Build desktop", "target": "system"}, {"id": "switch", "kind": "switch", "label": "Activate the new generation", "privileged": true}, {"id": "verify", "kind": "verify", "label": "Check services"}]}}
+{"t": "2026-12-16T10:05:00Z", "type": "step", "step": "fetch", "state": "running", "message": "Checking GitHub"}
+{"t": "2026-12-16T10:05:02Z", "type": "step", "step": "fetch", "state": "ok", "message": "2 commits to receive"}
+{"t": "2026-12-16T10:05:02Z", "type": "step", "step": "receive", "state": "ok", "message": "c6697d2 → e2f3a4b"}
+{"t": "2026-12-16T10:05:03Z", "type": "step", "step": "reload", "state": "ok", "message": "Plan unchanged"}
+{"t": "2026-12-16T10:05:03Z", "type": "step", "step": "dots", "state": "ok", "message": "1 kept, 0 imported"}
+{"t": "2026-12-16T10:05:03Z", "type": "step", "step": "build", "state": "running", "message": "Building desktop"}
+{"t": "2026-12-16T10:05:10Z", "type": "log", "step": "build", "stream": "stderr", "line": "building '/nix/store/…-etc.drv'..."}
+{"t": "2026-12-16T10:05:40Z", "type": "progress", "step": "build", "done": 12, "total": 40}
+{"t": "2026-12-16T10:08:00Z", "type": "step", "step": "build", "state": "ok", "message": "Built"}
+{"t": "2026-12-16T10:08:01Z", "type": "step", "step": "switch", "state": "running", "message": "Waiting for authorisation"}
+{"t": "2026-12-16T10:08:30Z", "type": "step", "step": "switch", "state": "ok", "message": "Generation 413 active"}
+{"t": "2026-12-16T10:08:35Z", "type": "step", "step": "verify", "state": "ok", "message": "No new failed units"}
+{"t": "2026-12-16T10:08:35Z", "type": "end", "ok": true, "code": "ok", "message": "desktop updated to e2f3a4b.", "rollback_available": true}

@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "version": "0.1.0",
+  "generated_at": "2026-12-15T21:30:00Z",
+  "machine": {
+    "hostname": "desktop",
+    "host": "desktop",
+    "host_source": "config"
+  },
+  "repo": {
+    "path": "/home/demo/WS/concepts/NixOS-Hyprland",
+    "branch": "main",
+    "head": {
+      "sha": "c6697d2a1b3c4d5e6f708192a3b4c5d6e7f80910",
+      "short": "c6697d2",
+      "subject": "chore: tidy the repo to shipshape conventions",
+      "date": "2026-12-15T21:10:00Z"
+    },
+    "dirty": false,
+    "changes": [],
+    "remote": {
+      "name": "origin",
+      "ref": "refs/heads/main",
+      "state": "ok",
+      "checked_at": "2026-12-15T21:25:00Z",
+      "error": null,
+      "ahead": 0,
+      "behind": 0,
+      "incoming": []
+    }
+  },
+  "system": {
+    "generation": 412,
+    "store_path": "/nix/store/if8sn31wpxy721a931zvgg56r9d2kcz1-nixos-system-desktop-26.11.20261121.2786a2a",
+    "nixos_version": "26.11.20261121.2786a2a",
+    "kernel": "7.3.5-zen1",
+    "revision": "c6697d2a1b3c4d5e6f708192a3b4c5d6e7f80910",
+    "revision_dirty": false,
+    "matches_head": true,
+    "booted_differs": false
+  },
+  "home": {
+    "generation": 210,
+    "store_path": "/nix/store/imdnva3szczl6m7v5cv3lf4gs0z23n4l-home-manager-generation"
+  },
+  "dots": {
+    "state": "clean",
+    "counts": {
+      "local": 0,
+      "incoming": 0,
+      "conflict": 0
+    },
+    "items": [],
+    "error": null
+  },
+  "run": null,
+  "last_run": {
+    "id": "20261215-211500-apply",
+    "goal": "apply",
+    "host": "desktop",
+    "state": "ok",
+    "started_at": "2026-12-15T21:15:00Z",
+    "ended_at": "2026-12-15T21:19:12Z",
+    "duration_s": 252,
+    "step": null,
+    "code": "ok",
+    "message": "System applied.",
+    "rollback_available": false
+  },
+  "health": {
+    "failed_units": [],
+    "failed_user_units": [],
+    "level": "ok"
+  },
+  "summary": {
+    "level": "ok",
+    "code": "up_to_date",
+    "message": "desktop is up to date with GitHub.",
+    "badge": null
+  }
+}

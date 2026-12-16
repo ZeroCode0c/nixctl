@@ -1,0 +1,9 @@
+#!/usr/bin/env python3
+"""Run nixctl from a checkout without installing it."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from nixctl_lib.cli import main  # noqa: E402
+
+sys.exit(main())

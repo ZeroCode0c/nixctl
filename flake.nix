@@ -1,0 +1,40 @@
+{
+  description = "nixctl: manage NixOS machines configured from one Git flake";
+
+  inputs.nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
+
+  outputs = { self, nixpkgs }:
+    let
+      systems = [ "x86_64-linux" "aarch64-linux" ];
+      forAll = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+    in
+    {
+      packages = forAll (pkgs: rec {
+        nixctl = pkgs.python3Packages.buildPythonApplication {
+          pname = "nixctl";
+          version = "0.1.0";
+          pyproject = true;
+          src = self;
+          build-system = [ pkgs.python3Packages.setuptools ];
+          nativeCheckInputs = [ pkgs.python3Packages.pytestCheckHook pkgs.git ];
+          preCheck = "export HOME=$TMPDIR";
+          # The Noctalia plugin travels with the package so both stay in sync.
+          postInstall = ''
+            mkdir -p $out/share/nixctl
+            cp -r plugin $out/share/nixctl/
+          '';
+          meta = {
+            description = "Manage NixOS machines configured from one Git flake";
+            homepage = "https://github.com/ZeroCode0c/nixctl";
+            license = pkgs.lib.licenses.mit;
+            mainProgram = "nixctl";
+            platforms = pkgs.lib.platforms.linux;
+          };
+        };
+        default = nixctl;
+      });
+
+      nixosModules.default = import ./nix/nixos.nix self;
+      homeModules.default = import ./nix/home.nix self;
+    };
+}

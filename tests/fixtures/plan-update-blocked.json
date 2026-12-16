@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "goal": "update",
+  "host": "laptop",
+  "ok": false,
+  "blockers": [
+    {
+      "code": "dots_conflict",
+      "message": "A dotfile changed on both sides.",
+      "paths": [
+        "dots/hypr/UserConfigs/UserKeybinds.conf"
+      ],
+      "resolutions": [
+        "review_dots",
+        "open_terminal"
+      ]
+    }
+  ],
+  "decisions": [],
+  "steps": [
+    {
+      "id": "fetch",
+      "kind": "fetch",
+      "label": "Check GitHub"
+    },
+    {
+      "id": "receive",
+      "kind": "fast_forward",
+      "label": "Receive 2 commits",
+      "from": "c6697d2",
+      "to": "e2f3a4b"
+    },
+    {
+      "id": "reload",
+      "kind": "reload",
+      "label": "Reload with the received code"
+    },
+    {
+      "id": "dots",
+      "kind": "dots_sync",
+      "label": "Apply incoming dotfiles"
+    },
+    {
+      "id": "build",
+      "kind": "build",
+      "label": "Build desktop",
+      "target": "system"
+    },
+    {
+      "id": "switch",
+      "kind": "switch",
+      "label": "Activate the new generation",
+      "privileged": true
+    },
+    {
+      "id": "verify",
+      "kind": "verify",
+      "label": "Check services"
+    }
+  ],
+  "warnings": []
+}

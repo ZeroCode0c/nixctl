@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nixctl"
+version = "0.1.0"
+description = "Manage NixOS machines configured from one Git flake: status, self-correcting updates, runs, storage."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.11"
+authors = [{name = "ZeroCode0c"}]
+
+[project.scripts]
+nixctl = "nixctl_lib.cli:main"
+nixctl-helper = "nixctl_lib.helper:main"
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[tool.setuptools]
+packages = ["nixctl_lib"]
+
+[tool.setuptools.package-data]
+nixctl_lib = ["i18n/*/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
