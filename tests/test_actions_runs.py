@@ -160,3 +160,80 @@ def test_exec_argv_points_at_this_package():
     assert argv[1:] == ["-m", "nixctl_lib", "_exec", "x"]
     from pathlib import Path
     assert (Path(env["PYTHONPATH"]) / "nixctl_lib" / "actions.py").is_file()
+
+
+def test_report_is_the_whole_run_as_text():
+    rid = "20261216-100500-update"
+    runs.save_summary({"id": rid, "goal": "update", "host": "desktop", "state": "failed", "code": "failed",
+                       "started_at": "2026-12-16T10:05:00Z"})
+    path = runs.events_path(rid)
+    extra = [json.dumps({"type": "log", "step": "build", "stream": "stdout", "line": f"building {i}"})
+             for i in range(5000)]
+    lines = json_lines("run-failed.ndjson")
+    path.write_text("".join(l + "\n" for l in lines[:-3] + extra + lines[-3:]))
+    text = runs.report_text(rid)
+    assert "✗ Build desktop — Build failed" in text
+    assert "[build] error: attribute 'bluetooth-applet' missing" in text
+    assert "[build] building 4999" in text, "every log line, not a window of them"
+    assert "failed" in text and "The build failed" in text
+
+
+def test_report_of_a_running_run_and_of_an_unknown_one():
+    rid = "20261216-101000-apply"
+    runs.save_summary({"id": rid, "goal": "apply", "state": "running", "started_at": "2999-01-01T00:00:00Z"})
+    runs.EventLog(rid).write("log", step="build", stream="stdout", line="so far")
+    assert "[build] so far" in runs.report_text(rid)
+    with pytest.raises(NixctlError):
+        runs.report_text("19990101-000000-gc")
+
+
+def _fake_wl_copy(tmp_path, monkeypatch, code=0):
+    out = tmp_path / "clipboard.txt"
+    exe = tmp_path / "wl-copy"
+    exe.write_text(f"#!/bin/sh\ncat > {out}\nexit {code}\n")
+    exe.chmod(0o755)
+    monkeypatch.setenv("NIXCTL_WL_COPY", str(exe))
+    monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-test")
+    return out
+
+
+def test_report_copy_puts_the_whole_text_on_the_clipboard(tmp_path, monkeypatch, capsys):
+    out = _fake_wl_copy(tmp_path, monkeypatch)
+    rid = "20261216-100500-update"
+    runs.save_summary({"id": rid, "goal": "update", "state": "failed", "started_at": "2026-12-16T10:05:00Z"})
+    big = [json.dumps({"type": "log", "step": "build", "line": "x" * 200}) for _ in range(10000)]
+    runs.events_path(rid).write_text("".join(l + "\n" for l in big + json_lines("run-failed.ndjson")[-3:]))
+    args = SimpleNamespace(id=rid, copy=True, json=True)
+    assert runs._report_cmd(args) == 0
+    doc = json.loads(capsys.readouterr().out)
+    assert doc["copied"] is True and doc["bytes"] > 1024 * 1024, "more than Noctalia's 1 MiB cap"
+    copied = out.read_text()
+    assert copied == runs.report_text(rid)
+    assert "bluetooth-applet" in copied, "the end of the log survives"
+
+
+def test_report_copy_errors_are_reported(tmp_path, monkeypatch):
+    rid = "20261216-100500-update"
+    runs.save_summary({"id": rid, "goal": "update", "state": "ok"})
+    _fake_wl_copy(tmp_path, monkeypatch, code=1)
+    with pytest.raises(NixctlError) as e:
+        runs.copy_text("hi")
+    assert e.value.code == "copy_failed"
+    monkeypatch.delenv("WAYLAND_DISPLAY")
+    with pytest.raises(NixctlError) as e:
+        runs.copy_text("hi")
+    assert e.value.code == "copy_unavailable"
+
+
+def test_report_copy_does_not_wait_for_a_forked_wl_copy(tmp_path, monkeypatch):
+    """Real wl-copy forks a server that keeps running: copying must return anyway."""
+    out = tmp_path / "clipboard.txt"
+    exe = tmp_path / "wl-copy"
+    exe.write_text(f"#!/bin/sh\ncat > {out}\n( sleep 30 ) &\nexit 0\n")
+    exe.chmod(0o755)
+    monkeypatch.setenv("NIXCTL_WL_COPY", str(exe))
+    monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-test")
+    started = time.monotonic()
+    runs.copy_text("hello")
+    assert time.monotonic() - started < 5
+    assert out.read_text() == "hello"

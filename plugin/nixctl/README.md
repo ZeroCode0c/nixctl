@@ -17,6 +17,9 @@ starts what you confirm, nothing more.
 - **Notifications** when new commits reach GitHub (with *Update now*, which opens the plan)
   and when a run ends.
 - **Control-center tile** mirroring the state.
+- **Copy what failed.** Error cards, plan blockers, the Run tab and every failed entry in
+  History have a copy button. A run is copied whole (steps and the full log, not only the
+  lines on screen); the failed-run notification has *Copy log* too.
 
 Settings: the `nixctl` command, how often to read the local state and to check GitHub,
 which notifications to show, and the terminal command.

@@ -2,7 +2,7 @@
 """A stand-in for nixctl that serves tests/fixtures, for developing the Noctalia plugin.
 
 It implements the subset of docs/SPEC.md §4 the plugin uses:
-  status / stats / plan / runs / generations / hosts --json, run, watch, cancel.
+  status / stats / plan / runs / generations / hosts --json, run, watch, report, cancel.
 
 Environment:
   NIXCTL_FAKE_STATUS  fixture for `status`: up_to_date (default), behind, dots_conflict,
@@ -247,6 +247,26 @@ def cmd_watch(args) -> int:
         time.sleep(max(delay() / 2, 0.05))
 
 
+def cmd_report(args) -> int:
+    """Plain text of a run, like `nixctl report` (untranslated: it is a dev stand-in)."""
+    run = load_run(args.id)
+    if run is None:
+        print("Unknown run.", file=sys.stderr)
+        return 2
+    events, _ = run_progress(run)
+    out = [f"nixctl · {run.get('goal', '?')} · fake", f"Run: {run.get('id')}", "", "Log:"]
+    for ev in events:
+        if ev.get("type") == "log":
+            out.append(f"[{ev.get('step')}] {ev.get('line')}")
+        elif ev.get("type") == "end":
+            out.insert(2, f"State: {ev.get('code')} — {ev.get('message')}")
+    if args.copy:  # the stand-in never touches the real clipboard
+        emit({"schema": 1, "copied": True, "id": run.get("id"), "lines": len(out), "bytes": len("\n".join(out))})
+        return 0
+    print("\n".join(out))
+    return 0
+
+
 def cmd_runs(args) -> int:
     items = []
     run = load_run()
@@ -319,6 +339,12 @@ def main(argv: list[str]) -> int:
     s.add_argument("--current", action="store_true")
     s.add_argument("--from", dest="from_", type=int, default=0)
     s.set_defaults(func=cmd_watch)
+
+    s = sub.add_parser("report")
+    s.add_argument("id")
+    s.add_argument("--copy", action="store_true")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(func=cmd_report)
 
     s = sub.add_parser("runs")
     s.add_argument("--json", action="store_true")

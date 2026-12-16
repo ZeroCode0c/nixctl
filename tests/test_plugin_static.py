@@ -182,6 +182,14 @@ def test_no_run_without_confirmation():
             assert not hits, path.name
 
 
+def test_run_logs_are_never_decoded_in_the_plugin():
+    """Decoding a whole build log in one callback exceeds Noctalia's 25 ms CPU budget and
+    gets the entry disabled: the text of a run comes ready-made from `nixctl report`."""
+    text = (PLUGIN / "lib" / "report.luau").read_text(encoding="utf-8")
+    assert "json.decode" not in text and "gmatch" not in text
+    assert '"report"' in text and '"--copy"' in text
+
+
 def test_glyph_names_exist():
     src = os.environ.get("NOCTALIA_SRC")
     table = Path(src) / "lib" / "assets" / "fonts" / "tabler.json" if src else None

@@ -88,6 +88,7 @@ problem (e.g. plan has blockers), 2 error.
 | `generations [--json] [--profile system\|home]` | A | `{"schema":1,"profile":"system","items":[Generation…]}` (§6) |
 | `plan <goal> [--json] [--host H]` | B | §7 plan document |
 | `run <goal> [--json] [--host H] [--yes] [--decide ID=OPTION]…` | B | starts a run (§9), prints `{"schema":1,"id":…,"unit":…}` |
+| `report ID [--copy] [--json]` | B | the run as plain text: header, steps and every log line (works while it runs too). `--copy` puts it on the clipboard with wl-copy and prints `{"copied":true,"lines","bytes"}` with `--json`. The plugin uses `--copy`: a plugin call has 25 ms of CPU and its command output is capped at 1 MiB (keeping the start), so a log never goes through it |
 | `watch [ID\|--current] [--from N]` | B | prints the run's events (§9) as NDJSON, follows until `end`; with `--current` and no run, prints one `{"type":"idle"}` line and exits 0 |
 | `runs [--json] [--limit N]` | B | `{"schema":1,"items":[RunSummary…]}` newest first |
 | `cancel <ID>` | B | stops the run's unit; the run ends with `code:"cancelled"` |

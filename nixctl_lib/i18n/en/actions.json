@@ -136,5 +136,20 @@
   "actions.msg.rebased": "Up to date with GitHub ({ahead} to send)",
   "actions.issue.rebase_conflict": "Another machine changed the same lines in: {paths}. Nothing was changed; resolve it in a terminal.",
   "actions.issue.nothing_to_sync": "Nothing to sync: no local changes and up to date with GitHub.",
-  "actions.done.sync": "Synced with GitHub."
+  "actions.done.sync": "Synced with GitHub.",
+  "actions.cmd_report": "prints a run as plain text (steps and the full log), to paste it somewhere",
+  "actions.report_title": "nixctl · {goal} · {host}",
+  "actions.report_id": "Run: {id}",
+  "actions.report_state": "State: {state}",
+  "actions.report_started": "Started: {when}",
+  "actions.report_steps": "Steps:",
+  "actions.report_log": "Log:",
+  "actions.report_log_empty": "(no log lines)",
+  "actions.opt_copy": "put it on the clipboard (wl-copy) instead of printing it",
+  "actions.copied": "Copied {lines} lines to the clipboard.",
+  "actions.copy_unavailable": "wl-copy (wl-clipboard) was not found.",
+  "actions.copy_no_wayland": "No Wayland session (WAYLAND_DISPLAY is not set).",
+  "actions.copy_failed": "Could not copy: {detail}",
+  "actions.msg.no_polkit_agent": "No polkit authentication agent answered, even after restarting it, so nobody could be asked for the password. Start one in the graphical session (for example `systemctl --user start hyprpolkitagent`) and try again.",
+  "actions.msg.agent_restarted": "polkit was restarted after the authentication agent; restarting {unit} so it can ask for the password."
 }

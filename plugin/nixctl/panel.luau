@@ -8,6 +8,7 @@
 
 local cli = require("./lib/cli.luau")
 local fmt = require("./lib/format.luau")
+local report = require("./lib/report.luau")
 
 local TABS = { "status", "run", "storage", "history" }
 local LOG_SHOWN = 160
@@ -22,6 +23,8 @@ local plan = nil -- { goal, loading, doc, error, choices = {id -> option}, start
 local closeButton = true
 local lastRunSeen = nil
 local lastRequestNonce = nil
+local copied = nil -- key of the last thing copied, shown as "Copied" on its button
+local copyError = nil -- why the last copy failed (engine message), shown under the button
 local render -- forward declaration
 
 -- ── small builders ───────────────────────────────────────────────────────────
@@ -55,6 +58,60 @@ local function glyphLine(glyph, color, text, textColor)
   return ui.row({ gap = 8, align = "center" }, {
     ui.glyph({ name = glyph, color = color, size = 16 }),
     ui.label({ text = text, color = textColor or "on_surface", flexGrow = 1, maxLines = 3 }),
+  })
+end
+
+-- ── copying (to paste a failure somewhere: an issue, a chat, a note) ─────────
+
+local function markCopied(key, ok, err)
+  copied = ok and key or ("failed:" .. key)
+  copyError = (not ok and err) and report.errorText(err) or nil
+  render()
+end
+
+-- The reason of a failed copy, under the button that failed.
+local function copyFailure(key)
+  if copied == ("failed:" .. key) and copyError then
+    return muted(copyError, { maxLines = 4, color = "error" })
+  end
+  return nil
+end
+
+-- A button that copies getText() when pressed. getText may be a string or a function.
+local function copyButton(key, getText, label)
+  local done = copied == key
+  local failed = copied == ("failed:" .. key)
+  return ui.button({
+    key = "copy-" .. key,
+    text = done and noctalia.tr("copy.done") or (failed and noctalia.tr("copy.failed") or label),
+    glyph = done and "check" or "copy",
+    tooltip = noctalia.tr("copy.hint"),
+    variant = "ghost",
+    controlSize = "sm",
+    onClick = function()
+      local text = type(getText) == "function" and getText() or getText
+      markCopied(key, report.copy(text))
+    end,
+  })
+end
+
+-- Same, for a run: the full report is read from the engine first.
+local function copyRunButton(id, label)
+  local key = "run-" .. tostring(id)
+  local done = copied == key
+  local failed = copied == ("failed:" .. key)
+  return ui.button({
+    key = "copy-" .. key,
+    text = done and noctalia.tr("copy.done") or (failed and noctalia.tr("copy.failed") or label),
+    glyph = done and "check" or "copy",
+    tooltip = noctalia.tr("copy.log_hint"),
+    variant = "ghost",
+    controlSize = "sm",
+    onClick = function()
+      report.copyRun(id, function(ok, err)
+        markCopied(key, ok, err)
+      end)
+    end,
   })
 end
 
@@ -175,11 +232,16 @@ end
 
 -- ── Status tab ───────────────────────────────────────────────────────────────
 
-local function errorCard(err)
+local function errorCard(err, key)
   local rows = { glyphLine("alert-circle", "error", err.message or noctalia.tr("error.failed"), "error") }
   if err.detail and err.detail ~= "" then
     table.insert(rows, muted(err.detail, { maxLines = 6 }))
   end
+  table.insert(rows, ui.row({ justify = "end" }, {
+    copyButton("error-" .. (key or "x"), function()
+      return report.errorText(err)
+    end, noctalia.tr("copy.error")),
+  }))
   return card(rows, "error_container/0.35")
 end
 
@@ -220,7 +282,7 @@ end
 local function statusTab()
   local out = {}
   if type(status) == "table" and status.error then
-    table.insert(out, errorCard(status.error))
+    table.insert(out, errorCard(status.error, "status"))
     table.insert(out, ui.row({ gap = 8 }, {
       ui.button({ text = noctalia.tr("panel.terminal"), glyph = "terminal-2", controlSize = "sm", onClick = "onTerminal" }),
     }))
@@ -387,7 +449,7 @@ local function planView()
   if plan.loading then
     table.insert(out, glyphLine("loader-2", "primary", noctalia.tr("plan.loading")))
   elseif plan.error then
-    table.insert(out, errorCard(plan.error))
+    table.insert(out, errorCard(plan.error, "plan"))
   elseif p then
     if #(p.blockers or {}) > 0 then
       local rows = { heading(noctalia.tr("plan.blockers")) }
@@ -407,6 +469,18 @@ local function planView()
           table.insert(rows, muted("→ " .. table.concat(res, " · ")))
         end
       end
+      table.insert(rows, ui.row({ justify = "end" }, {
+        copyButton("blockers-" .. tostring(plan.goal), function()
+          local lines = { noctalia.tr("plan.title", { goal = fmt.goalLabel(plan.goal), host = host }) }
+          for _, b in ipairs(p.blockers) do
+            table.insert(lines, `- {b.message or b.code} ({b.code or "?"})`)
+            for _, path in ipairs(b.paths or {}) do
+              table.insert(lines, "    " .. tostring(path))
+            end
+          end
+          return table.concat(lines, "\n")
+        end, noctalia.tr("copy.error")),
+      }))
       table.insert(out, card(rows, "error_container/0.35"))
     end
     if #(p.decisions or {}) > 0 then
@@ -465,7 +539,7 @@ local function planView()
     end
   end
   if plan.startError then
-    table.insert(out, errorCard(plan.startError))
+    table.insert(out, errorCard(plan.startError, "start"))
   end
   table.insert(out, ui.row({ gap = 8, justify = "end" }, {
     ui.button({ text = noctalia.tr("plan.cancel"), variant = "ghost", onClick = function()
@@ -517,6 +591,13 @@ local function runTab()
   if run.message then
     table.insert(header, ui.label({ text = run.message, color = run.ok and "on_surface" or stateColor, maxLines = 4 }))
   end
+  if run.ended and not run.ok then
+    table.insert(header, ui.row({ justify = "end" }, { copyRunButton(run.id, noctalia.tr("copy.log")) }))
+    local why = copyFailure("run-" .. tostring(run.id))
+    if why then
+      table.insert(header, why)
+    end
+  end
   if run.ended and run.rollback_available then
     table.insert(header, ui.row({ gap = 8, align = "center" }, {
       muted(noctalia.tr("run.rollback_available"), { flexGrow = 1 }),
@@ -564,7 +645,16 @@ local function runTab()
       maxLines = 3,
     }))
   end
-  table.insert(out, heading(noctalia.tr("run.log")))
+  table.insert(out, ui.row({ gap = 8, align = "center" }, {
+    ui.label({ text = noctalia.tr("run.log"), fontWeight = "bold", color = "on_surface", flexGrow = 1 }),
+    copyRunButton(run.id, noctalia.tr("copy.button")),
+  }))
+  if run.ok or not run.ended then
+    local why = copyFailure("run-" .. tostring(run.id))
+    if why then
+      table.insert(out, why)
+    end
+  end
   table.insert(out, ui.scroll({
     height = 200, gap = 2, padding = 8, radius = 8, fill = "surface_container_low",
     stickToBottom = true,
@@ -615,7 +705,7 @@ end
 local function storageTab()
   local out = {}
   if statsError then
-    table.insert(out, errorCard(statsError))
+    table.insert(out, errorCard(statsError, "stats"))
     return out
   end
   if stats == nil then
@@ -692,7 +782,7 @@ end
 local function historyTab()
   local out = {}
   if runsError then
-    table.insert(out, errorCard(runsError))
+    table.insert(out, errorCard(runsError, "runs"))
     return out
   end
   if runs == nil then
@@ -736,6 +826,13 @@ local function historyTab()
     if st ~= "ok" and r.message then
       table.insert(children, muted(tostring(r.message), { maxLines = 2 }))
     end
+    if st ~= "ok" and st ~= "running" and r.id then
+      table.insert(children, ui.row({ justify = "end" }, { copyRunButton(r.id, noctalia.tr("copy.log")) }))
+      local why = copyFailure("run-" .. tostring(r.id))
+      if why then
+        table.insert(children, why)
+      end
+    end
     table.insert(rows, ui.column({ key = "run-" .. tostring(r.id), gap = 2 }, children))
   end
   table.insert(out, card(rows))
@@ -759,6 +856,8 @@ local function tabButton(id)
     onClick = function()
       tab = id
       plan = nil
+      copied = nil
+      copyError = nil
       if id == "storage" then
         loadStats()
       elseif id == "history" then
@@ -870,6 +969,8 @@ end)
 
 function onOpen(_context)
   isOpen = true
+  copied = nil
+  copyError = nil
   closeButton = noctalia.getSetting("shell.show_close_buttons") ~= false
   status = noctalia.state.get("status")
   run = noctalia.state.get("run")

@@ -16,6 +16,8 @@
           pyproject = true;
           src = self;
           build-system = [ pkgs.python3Packages.setuptools ];
+          # `report --copy` needs wl-copy; suffixed, so the user's own wl-clipboard wins.
+          makeWrapperArgs = [ "--suffix" "PATH" ":" (pkgs.lib.makeBinPath [ pkgs.wl-clipboard ]) ];
           nativeCheckInputs = [ pkgs.python3Packages.pytestCheckHook pkgs.git ];
           preCheck = ''
             export HOME=$TMPDIR

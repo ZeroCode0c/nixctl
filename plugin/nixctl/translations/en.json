@@ -204,5 +204,14 @@
   },
   "shortcut": {
     "label": "NixOS"
+  },
+  "copy": {
+    "button": "Copy",
+    "done": "Copied",
+    "failed": "Could not copy",
+    "hint": "Copy to the clipboard",
+    "log": "Copy log",
+    "log_hint": "Copy the whole run (steps and full log) to the clipboard",
+    "error": "Copy error"
   }
 }

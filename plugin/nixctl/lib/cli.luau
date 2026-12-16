@@ -61,7 +61,24 @@ local function tail(text, n)
   return text
 end
 
--- Classify a finished process into (doc, err). err = { code, message, detail }.
+-- What is kept of a failed command for "Copy": its whole output, up to RAW_LIMIT.
+local RAW_LIMIT = 20000
+
+local function raw(result)
+  local parts = {}
+  local stderr = noctalia.string.trim(result.stderr or "")
+  local stdout = noctalia.string.trim(result.stdout or "")
+  if stdout ~= "" then
+    table.insert(parts, stdout)
+  end
+  if stderr ~= "" then
+    table.insert(parts, stderr)
+  end
+  return tail(table.concat(parts, "\n"), RAW_LIMIT)
+end
+
+-- Classify a finished process into (doc, err). err = { code, message, detail, raw }:
+-- detail is a short tail for the card, raw the whole output for the clipboard.
 function M.parse(result)
   if result == nil then
     return nil, { code = "failed", message = noctalia.tr("error.failed") }
@@ -76,7 +93,7 @@ function M.parse(result)
     if result.timedOut then
       detail = "timeout"
     end
-    return nil, { code = "failed", message = noctalia.tr("error.failed"), detail = detail }
+    return nil, { code = "failed", message = noctalia.tr("error.failed"), detail = detail, raw = raw(result) }
   end
   -- One JSON document is expected; tolerate stray lines before it.
   local doc = noctalia.json.decode(stdout)
@@ -85,12 +102,13 @@ function M.parse(result)
     doc = last and noctalia.json.decode(last) or nil
   end
   if type(doc) ~= "table" then
-    return nil, { code = "invalid", message = noctalia.tr("error.invalid"), detail = tail(stdout, 200) }
+    return nil, { code = "invalid", message = noctalia.tr("error.invalid"), detail = tail(stdout, 200), raw = raw(result) }
   end
   if type(doc.error) == "table" then
     return nil, {
       code = tostring(doc.error.code or "failed"),
       message = tostring(doc.error.message or noctalia.tr("error.failed")),
+      raw = raw(result),
     }
   end
   return doc, nil

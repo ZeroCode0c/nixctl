@@ -318,3 +318,113 @@ def test_widget_and_shortcut(tmp_path):
       expect(OBS.shortcutActive == true, "tile active when behind")
       expect(OBS.shortcutLabel == "2 commits por recibir", "tile label")
     """)
+
+
+# ── copying failures ─────────────────────────────────────────────────────────
+
+FAILED_ID = "20261216-100500-update"
+
+
+def _press(label):
+    """Lua snippet: click the first button whose text is `label` in the last tree."""
+    return f"""
+      local function find(node)
+        if node.__ui == "button" and node.props.text == {lua_str(label)} then return node end
+        for _, c in ipairs(node.children) do
+          local hit = find(c)
+          if hit then return hit end
+        end
+      end
+      local btn = find(OBS.tree)
+      expect(btn ~= nil, "button " .. {lua_str(label)} .. " is shown")
+      btn.props.onClick(); drain()
+    """
+
+
+def _canned_report(run_id, ok=True):
+    if ok:
+        doc = '{"schema": 1, "copied": true, "id": "%s", "lines": 4, "bytes": 120}' % run_id
+        code = 0
+    else:
+        doc = '{"schema": 1, "error": {"code": "copy_unavailable", "message": "No se encontró wl-copy (wl-clipboard)."}}'
+        code = 2
+    return f'RESPONSES["--lang es report {run_id} --copy --json"] = {{ exitCode = {code}, stdout = {lua_str(doc)}, stderr = "" }}'
+
+
+def _asked_engine_to_copy(run_id):
+    return f"""
+      local asked = false
+      for _, c in ipairs(CALLS) do
+        local line = table.concat(c, " ")
+        if string.find(line, "report {run_id} --copy --json", 1, true) then asked = true end
+        expect(c[4] ~= "watch", "never `watch` from a callback: it would follow the run")
+      end
+      expect(asked, "the engine was asked to copy the run")
+      expect(#CLIPBOARD == 0, "the run text never goes through the plugin (1 MiB output cap)")
+    """
+
+
+def test_panel_copy_of_a_failed_run_is_done_by_the_engine(tmp_path):
+    run_entry(tmp_path, "panel.luau", _canned_report(FAILED_ID) + f"""
+      noctalia.state.set("run", {{ id = "{FAILED_ID}", goal = "update", host = "desktop", steps = {{}}, log = {{}},
+        ended = true, ok = false, code = "failed", message = "The build failed" }})
+      onOpen(nil); drain()
+      onIpc("tab", "run"); drain()
+      {_press("Copiar registro")}
+      {_asked_engine_to_copy(FAILED_ID)}
+      expect(hasText("Copiado"), "button confirms the copy")
+    """)
+
+
+def test_panel_copy_of_a_running_run_also_asks_the_engine(tmp_path):
+    run_entry(tmp_path, "panel.luau", _canned_report("r1") + """
+      noctalia.state.set("run", { id = "r1", goal = "apply", host = "desktop", steps = {}, log = {}, ended = false })
+      onOpen(nil); drain()
+      onIpc("tab", "run"); drain()
+    """ + _press("Copiar") + _asked_engine_to_copy("r1"))
+
+
+def test_panel_copy_failure_shows_the_reason(tmp_path):
+    run_entry(tmp_path, "panel.luau", _canned_report("gone", ok=False) + """
+      noctalia.state.set("run", { id = "gone", goal = "apply", steps = {}, log = {}, ended = true, ok = false, code = "failed" })
+      onOpen(nil); drain()
+      onIpc("tab", "run"); drain()
+    """ + _press("Copiar registro") + """
+      expect(hasText("No se pudo copiar"), "the button says so")
+      expect(hasText("No se encontró wl-copy"), "and why, from the engine")
+    """)
+
+
+def test_panel_copy_with_an_outdated_engine_explains_it(tmp_path):
+    run_entry(tmp_path, "panel.luau", """
+      RESPONSES["--lang es report old --copy --json"] = { exitCode = 2, stdout = "",
+        stderr = "nixctl: error: argument <command>: invalid choice: 'report'" }
+      noctalia.state.set("run", { id = "old", goal = "apply", steps = {}, log = {}, ended = true, ok = false, code = "failed" })
+      onOpen(nil); drain()
+      onIpc("tab", "run"); drain()
+    """ + _press("Copiar registro") + """
+      expect(hasText("invalid choice: 'report'"), "the engine's own error is shown")
+    """)
+
+
+@pytest.mark.parametrize("kind", ["error", "missing"])
+def test_panel_error_cards_can_be_copied(tmp_path, kind):
+    run_entry(tmp_path, "panel.luau", """
+      onOpen(nil); drain()
+      onIpc("tab", "storage"); drain()
+    """ + _press("Copiar error") + """
+      expect(#CLIPBOARD == 1, "error copied")
+      expect(#CLIPBOARD[1].text > 0, "with its text")
+    """, error=kind == "error", missing=kind == "missing")
+
+
+def test_failed_run_notification_offers_copy(tmp_path):
+    run_entry(tmp_path, "service.luau", _canned_report("x") + """
+      noctalia.state.set("command", { action = "watch", id = "x", nonce = 1 }); drain()
+      local n = NOTIFICATIONS[#NOTIFICATIONS]
+      expect(n.error and n.opts.actions[1].id == "copy", "failure toast offers Copy log first")
+      local before = #NOTIFICATIONS
+      onNotifyAction("copy", "run"); drain()
+    """ + _asked_engine_to_copy("x") + """
+      expect(#NOTIFICATIONS == before, "no error toast when the copy worked")
+    """, stream_fixture="run-failed.ndjson")

@@ -17,7 +17,9 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import subprocess
 import sys
+import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -398,6 +400,115 @@ def _watch_cmd(args) -> int:
     return watch(run_id, args.from_line)
 
 
+# ── plain-text report (for pasting a run somewhere) ─────────────────────────
+
+REPORT_MARK = {"ok": "✓", "failed": "✗", "running": "…", "skipped": "–", "pending": "·"}
+
+
+def report_text(run_id: str) -> str:
+    """The whole run as text: header, steps and every log line.
+
+    Built here and not in the Noctalia plugin: a long build log is thousands of
+    events, far more than a plugin call may spend decoding (25 ms of CPU). Reads the
+    file as it is now, so it also works while the run is still going on.
+    """
+    summary = _read_json(summary_path(run_id)) or {}
+    path = events_path(run_id)
+    if not summary and not path.exists():
+        raise NixctlError("run_not_found", t("actions.run_not_found", id=run_id))
+    steps: dict[str, dict] = {}
+    log: list[str] = []
+    goal, host, end = summary.get("goal"), summary.get("host"), None
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except FileNotFoundError:
+        lines = []
+    for raw in lines:
+        try:
+            ev = json.loads(raw)
+        except ValueError:
+            continue
+        kind = ev.get("type")
+        if kind == "start":
+            goal, host = ev.get("goal") or goal, ev.get("host") or host
+            for st in (ev.get("plan") or {}).get("steps") or []:
+                steps.setdefault(st.get("id"), {"label": st.get("label") or st.get("id"), "state": "pending"})
+        elif kind == "step":
+            st = steps.setdefault(ev.get("step"), {"label": ev.get("step"), "state": "pending"})
+            st["state"] = ev.get("state") or st["state"]
+            st["message"] = ev.get("message")
+        elif kind == "log":
+            prefix = f"[{ev['step']}] " if ev.get("step") else ""
+            log.append(prefix + str(ev.get("line", "")))
+        elif kind == "end":
+            end = ev
+
+    state = summary.get("state") or ("running" if end is None else ("ok" if end.get("ok") else "failed"))
+    code = (end or {}).get("code") or summary.get("code")
+    message = (end or {}).get("message") or summary.get("message")
+    goal_label = t(f"state.goal.{goal}") if goal else "?"
+    out = [
+        t("actions.report_title", goal=goal_label, host=host or "?"),
+        t("actions.report_id", id=run_id),
+        t("actions.report_state", state=state if not code or code == state else f"{state} ({code})"),
+    ]
+    if summary.get("started_at"):
+        out.append(t("actions.report_started", when=summary["started_at"]))
+    if message:
+        out.append(str(message))
+    if steps:
+        out += ["", t("actions.report_steps")]
+        for st in steps.values():
+            line = f"  {REPORT_MARK.get(st['state'], '·')} {st['label']}"
+            if st.get("message"):
+                line += f" — {st['message']}"
+            out.append(line)
+    out += ["", t("actions.report_log")]
+    out += log or [t("actions.report_log_empty")]
+    return "\n".join(out) + "\n"
+
+
+def copy_text(text: str) -> None:
+    """Put text on the Wayland clipboard with wl-copy.
+
+    This is how the Noctalia plugin copies a run: its command output is capped at
+    1 MiB (keeping the start, so a long build would lose its end, where the error is),
+    so the text never goes through it. wl-copy forks a process that serves the
+    selection, which must not keep any of our pipes (or the caller's) open.
+    """
+    exe = which_or(os.environ.get("NIXCTL_WL_COPY"), "wl-copy")
+    if not exe:
+        raise NixctlError("copy_unavailable", t("actions.copy_unavailable"))
+    if not os.environ.get("WAYLAND_DISPLAY"):
+        raise NixctlError("copy_unavailable", t("actions.copy_no_wayland"))
+    # stderr goes to a file, not a pipe: the forked server inherits it and would keep a
+    # pipe open forever, so waiting for its EOF would hang.
+    with tempfile.TemporaryFile() as err:
+        try:
+            r = subprocess.run([exe, "--type", "text/plain;charset=utf-8"], input=text.encode("utf-8"),
+                               stdout=subprocess.DEVNULL, stderr=err, timeout=10)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            raise NixctlError("copy_failed", t("actions.copy_failed", detail=str(e)))
+        if r.returncode != 0:
+            err.seek(0)
+            detail = err.read().decode("utf-8", "replace").strip() or f"exit {r.returncode}"
+            raise NixctlError("copy_failed", t("actions.copy_failed", detail=detail))
+
+
+def _report_cmd(args) -> int:
+    text = report_text(args.id)
+    if not args.copy:
+        sys.stdout.write(text)
+        return 0
+    copy_text(text)
+    lines = text.count("\n")
+    if args.json:
+        emit({"schema": 1, "copied": True, "id": args.id, "lines": lines, "bytes": len(text.encode("utf-8"))})
+    else:
+        print(t("actions.copied", lines=lines))
+    return 0
+
+
 def _runs_cmd(args) -> int:
     items = list_summaries(limit=args.limit)
     if args.json:
@@ -433,6 +544,12 @@ def register(sub) -> None:
     p.add_argument("--json", action="store_true")
     p.add_argument("--limit", type=int, default=20)
     p.set_defaults(func=_runs_cmd)
+
+    p = sub.add_parser("report", help=t("actions.cmd_report"))
+    p.add_argument("id")
+    p.add_argument("--copy", action="store_true", help=t("actions.opt_copy"))
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=_report_cmd)
 
     p = sub.add_parser("cancel", help=t("actions.cmd_cancel"))
     p.add_argument("id")

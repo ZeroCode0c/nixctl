@@ -14,6 +14,7 @@
 
 local cli = require("./lib/cli.luau")
 local fmt = require("./lib/format.luau")
+local report = require("./lib/report.luau")
 
 local LOG_LIMIT = 400
 
@@ -111,12 +112,20 @@ local function notifyRunEnd()
   elseif run.code == "cancelled" then
     noctalia.notify(noctalia.tr("notify.run_cancelled", { goal = goal }), run.message or "", opts)
   else
+    -- A failure is what you want to paste somewhere: offer the full log right in the toast.
+    table.insert(opts.actions, 1, { id = "copy", label = noctalia.tr("copy.log") })
     noctalia.notifyError(noctalia.tr("notify.run_failed", { goal = goal }), run.message or "", opts)
   end
 end
 
 function onNotifyAction(id, context)
-  if id == "update" then
+  if id == "copy" and run and run.id then
+    report.copyRun(run.id, function(ok, err)
+      if not ok then
+        noctalia.notifyError(noctalia.tr("copy.failed"), err and report.errorText(err) or "")
+      end
+    end)
+  elseif id == "update" then
     -- Never start a run from a toast: open the panel on the plan, which asks first.
     noctalia.state.set("panel_request", { goal = "update", nonce = noctalia.nowMs() })
     noctalia.togglePanel("zerocode0c/nixctl:panel")

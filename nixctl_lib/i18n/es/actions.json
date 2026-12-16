@@ -136,5 +136,20 @@
   "actions.msg.rebased": "Al día con GitHub ({ahead} por enviar)",
   "actions.issue.rebase_conflict": "Otro equipo cambió las mismas líneas en: {paths}. No se cambió nada; resuélvelo en una terminal.",
   "actions.issue.nothing_to_sync": "Nada que sincronizar: sin cambios locales y al día con GitHub.",
-  "actions.done.sync": "Sincronizado con GitHub."
+  "actions.done.sync": "Sincronizado con GitHub.",
+  "actions.cmd_report": "muestra una ejecución como texto (pasos y registro completo) para pegarla en otro sitio",
+  "actions.report_title": "nixctl · {goal} · {host}",
+  "actions.report_id": "Ejecución: {id}",
+  "actions.report_state": "Estado: {state}",
+  "actions.report_started": "Inicio: {when}",
+  "actions.report_steps": "Pasos:",
+  "actions.report_log": "Registro:",
+  "actions.report_log_empty": "(sin líneas de registro)",
+  "actions.opt_copy": "lo copia al portapapeles (wl-copy) en vez de mostrarlo",
+  "actions.copied": "{lines} líneas copiadas al portapapeles.",
+  "actions.copy_unavailable": "No se encontró wl-copy (wl-clipboard).",
+  "actions.copy_no_wayland": "No hay sesión Wayland (WAYLAND_DISPLAY no está definida).",
+  "actions.copy_failed": "No se pudo copiar: {detail}",
+  "actions.msg.no_polkit_agent": "Ningún agente de autenticación de polkit respondió, ni tras reiniciarlo, así que no se pudo pedir la contraseña. Arranca uno en la sesión gráfica (por ejemplo `systemctl --user start hyprpolkitagent`) y vuelve a intentarlo.",
+  "actions.msg.agent_restarted": "polkit se reinició después del agente de autenticación; reiniciando {unit} para que pueda pedir la contraseña."
 }

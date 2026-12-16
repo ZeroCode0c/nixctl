@@ -228,6 +228,13 @@ noctalia = {
     end
     return true
   end,
+  copyToClipboard = function(text, mime)
+    if type(text) ~= "string" or text == "" or type(mime) ~= "string" then
+      return false
+    end
+    table.insert(CLIPBOARD, { text = text, mime = mime })
+    return true
+  end,
   runInTerminal = function(cmd)
     table.insert(CALLS, { "TERMINAL", cmd })
     return true
@@ -414,4 +421,5 @@ end
 encodeJson = encode
 decodeJson = decode
 PENDING = {}
+CLIPBOARD = {}
 STREAM_LINES = STREAM_LINES or {}
