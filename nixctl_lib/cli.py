@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import importlib
+import os
 import sys
 
 from . import __version__, i18n
@@ -16,9 +17,15 @@ AREAS = ("status", "stats", "system", "plan", "runs", "actions", "dots")
 
 
 def _lang_cmd(args) -> int:
+    if args.json and not (args.reset or args.code):
+        code, origin = i18n.resolve()
+        emit({"schema": 1, "lang": code, "origin": origin, "available": i18n.available()})
+        return 0
     if args.reset:
         save_config(lang=None)
         print(t("core.lang_reset"))
+        if os.environ.get("NIXCTL_LANG"):
+            print(t("core.lang_env_wins"))
     elif args.code:
         code = i18n.match(args.code)
         if not code:
@@ -28,7 +35,8 @@ def _lang_cmd(args) -> int:
         i18n.set_lang(code)
         print(t("core.lang_set", code=code))
     else:
-        print(i18n.current())
+        code, origin = i18n.resolve()
+        print(t("core.lang_current", name=i18n.catalog_meta(code), code=code, origin=t(f"core.origin.{origin}")))
     return 0
 
 
@@ -36,11 +44,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="nixctl", description=t("core.description"))
     parser.add_argument("--version", action="version", version=f"nixctl {__version__}")
     parser.add_argument("--lang", help=t("core.opt_lang"))
+    parser.add_argument("--no-lang-prompt", action="store_true", help=t("core.opt_no_lang_prompt"))
     sub = parser.add_subparsers(dest="command", metavar="<command>")
 
     lang = sub.add_parser("lang", help=t("core.cmd_lang"))
     lang.add_argument("code", nargs="?")
     lang.add_argument("--reset", action="store_true")
+    lang.add_argument("--json", action="store_true")
     lang.set_defaults(func=_lang_cmd)
 
     for area in AREAS:
@@ -64,6 +74,11 @@ def main(argv: list[str] | None = None) -> int:
             i18n.set_lang(argv[i + 1])
         elif a.startswith("--lang="):
             i18n.set_lang(a.split("=", 1)[1])
+    if ("--no-lang-prompt" not in argv and "--json" not in argv and not any(a.startswith("--lang") for a in argv)
+            and i18n.resolve()[1] in ("system", "default")
+            and sys.stdin.isatty() and sys.stderr.isatty()):
+        i18n.first_run_prompt()
+    argv = [a for a in argv if a != "--no-lang-prompt"]  # accepted in any position
     parser = build_parser()
     args = parser.parse_args(argv)
     if not getattr(args, "func", None):

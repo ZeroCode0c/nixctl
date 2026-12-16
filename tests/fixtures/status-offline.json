@@ -8,12 +8,12 @@
     "host_source": "config"
   },
   "repo": {
-    "path": "/home/demo/WS/concepts/NixOS-Hyprland",
+    "path": "/home/demo/nixos-config",
     "branch": "main",
     "head": {
       "sha": "c6697d2a1b3c4d5e6f708192a3b4c5d6e7f80910",
       "short": "c6697d2",
-      "subject": "chore: tidy the repo to shipshape conventions",
+      "subject": "feat: add tmux and a dark GTK theme",
       "date": "2026-12-15T21:10:00Z"
     },
     "dirty": false,

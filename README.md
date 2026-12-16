@@ -40,7 +40,7 @@ inputs.nixctl.homeModules.default
 
 The NixOS module installs `nixctl` and the polkit-authorised `nixctl-helper` (members of `wheel` only). The Home Manager module adds the Noctalia plugin (if Noctalia's module is present) and a daily timer that measures the store.
 
-nixctl expects your flake checkout at `~/WS/concepts/NixOS-Hyprland`; set `repo = "…"` in `~/.config/nixctl/config.toml` or `NIXCTL_REPO` otherwise.
+nixctl manages the flake checkout given by `programs.nixctl.repo` (Home Manager), `NIXCTL_REPO`, or `repo = "…"` in `~/.config/nixctl/config.toml`; without any of them it uses `/etc/nixos`.
 
 ## Usage
 

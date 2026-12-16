@@ -190,7 +190,7 @@ def test_panel_status_tab(tmp_path):
       onOpen(nil); drain()
       expect(hasText("Repositorio"), "status tab shows the repository card")
       expect(hasText("2 commits por recibir"), "behind count, pluralised")
-      expect(hasText("fix: restore engram snippets"), "incoming commits listed")
+      expect(hasText("fix: keep the dock on the left monitor"), "incoming commits listed")
     """)
 
 

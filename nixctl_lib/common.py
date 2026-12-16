@@ -20,7 +20,7 @@ __all__ = [
 ]
 
 SCHEMA = 1
-DEFAULT_REPO = "~/WS/concepts/NixOS-Hyprland"
+DEFAULT_REPO = "/etc/nixos"
 
 
 class NixctlError(Exception):

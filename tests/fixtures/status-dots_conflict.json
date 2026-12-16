@@ -8,12 +8,12 @@
     "host_source": "config"
   },
   "repo": {
-    "path": "/home/demo/WS/concepts/NixOS-Hyprland",
+    "path": "/home/demo/nixos-config",
     "branch": "main",
     "head": {
       "sha": "c6697d2a1b3c4d5e6f708192a3b4c5d6e7f80910",
       "short": "c6697d2",
-      "subject": "chore: tidy the repo to shipshape conventions",
+      "subject": "feat: add tmux and a dark GTK theme",
       "date": "2026-12-15T21:10:00Z"
     },
     "dirty": false,
@@ -30,14 +30,14 @@
         {
           "sha": "d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0",
           "short": "d1e2f3a",
-          "subject": "fix: restore engram snippets",
+          "subject": "fix: keep the dock on the left monitor",
           "author": "ZeroCode0c",
           "date": "2026-12-16T09:02:00Z"
         },
         {
           "sha": "e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1",
           "short": "e2f3a4b",
-          "subject": "feat: add syncplay to laptop",
+          "subject": "feat: enable bluetooth on the laptop",
           "author": "ZeroCode0c",
           "date": "2026-12-16T09:40:00Z"
         }
@@ -71,7 +71,7 @@
         "kind": "conflict",
         "change": "modified",
         "here": "/home/demo/.config/hypr/UserConfigs/UserKeybinds.conf",
-        "there": "/home/demo/WS/concepts/NixOS-Hyprland/dots/hypr/UserConfigs/UserKeybinds.conf",
+        "there": "/home/demo/nixos-config/dots/hypr/UserConfigs/UserKeybinds.conf",
         "reason": "both_changed",
         "message": "Changed here and in the repo since the last sync."
       },
@@ -80,7 +80,7 @@
         "kind": "local",
         "change": "modified",
         "here": "/home/demo/.config/kitty/kitty.conf",
-        "there": "/home/demo/WS/concepts/NixOS-Hyprland/dots/kitty/kitty.conf",
+        "there": "/home/demo/nixos-config/dots/kitty/kitty.conf",
         "reason": null,
         "message": null
       }

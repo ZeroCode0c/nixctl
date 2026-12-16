@@ -10,8 +10,10 @@ Which language (first match wins):
   3. the system's        LC_ALL, LC_MESSAGES, LANG
   4. English
 
-nixctl never asks for a language: it is mostly run by other programs (the Noctalia
-plugin). Machine-readable fields (`code`) are always English.
+The first time nixctl runs in a terminal (stdin and stderr are TTYs) with nothing saved,
+it asks for the language and saves it. It never asks without a terminal, with --json
+(other programs, like the Noctalia plugin) or with --no-lang-prompt.
+Machine-readable fields (`code`) are always English.
 """
 
 from __future__ import annotations
@@ -52,13 +54,70 @@ def _saved_lang() -> str | None:
         return None
 
 
-def detect() -> str:
-    for cand in (os.environ.get("NIXCTL_LANG"), _saved_lang(),
-                 os.environ.get("LC_ALL"), os.environ.get("LC_MESSAGES"), os.environ.get("LANG")):
-        code = match(cand)
+def system_lang() -> str | None:
+    for name in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        value = os.environ.get(name)
+        if value:  # the first non-empty one decides, as in POSIX
+            return match(value)
+    return None
+
+
+def resolve() -> tuple[str, str]:
+    """(code, origin) with origin env | config | system | default."""
+    for code, origin in ((match(os.environ.get("NIXCTL_LANG")), "env"),
+                         (match(_saved_lang()), "config"),
+                         (system_lang(), "system")):
         if code:
-            return code
-    return "en"
+            return code, origin
+    return "en", "default"
+
+
+def detect() -> str:
+    return resolve()[0]
+
+
+def first_run_prompt() -> str:
+    """Ask once in a terminal; save the answer. EOF or 3 bad answers: the suggestion, unsaved."""
+    import sys
+    from .common import save_config
+
+    langs = available()
+    suggested = system_lang() or "en"
+    global _lang
+    _lang = suggested  # ask in the system's language
+    names = {c: catalog_meta(c) for c in langs}
+    print(t("core.first_run", app="nixctl"), file=sys.stderr)
+    for i, c in enumerate(langs, 1):
+        mark = "  ←" if c == suggested else ""
+        print(f"  {i}) {names[c]} ({c}){mark}", file=sys.stderr)
+    for _ in range(3):
+        print(t("core.first_run_choose", n=len(langs), name=names[suggested]), end=" ", file=sys.stderr, flush=True)
+        line = sys.stdin.readline()
+        if not line:
+            break
+        answer = line.strip().lower()
+        if not answer:
+            choice = suggested
+        elif answer.isdigit() and 1 <= int(answer) <= len(langs):
+            choice = langs[int(answer) - 1]
+        else:
+            choice = match(answer) or next((c for c in langs if names[c].lower() == answer), None)
+        if choice:
+            save_config(lang=choice)
+            _lang = choice
+            print(t("core.first_run_saved", name=names[choice]), file=sys.stderr)
+            return choice
+    _lang = None
+    print(file=sys.stderr)
+    return suggested
+
+
+def catalog_meta(code: str) -> str:
+    try:
+        data = json.loads((I18N_DIR / code / "core.json").read_text(encoding="utf-8"))
+        return data.get("_meta", {}).get("name") or code
+    except (OSError, ValueError):
+        return code
 
 
 def set_lang(code: str | None) -> None:

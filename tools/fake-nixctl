@@ -11,6 +11,7 @@ Environment:
   NIXCTL_FAKE_DELAY   seconds between replayed events (default 0.4)
   NIXCTL_FAKE_ERROR   when set, every command prints a {"error": …} document (exit 2)
   NIXCTL_FAKE_MISSING when set, behaves like a missing program (exit 127, no output)
+  NIXCTL_FAKE_FIXTURES directory to serve instead of tests/fixtures (localized demo data)
   NIXCTL_FAKE_STATE   directory for the fake run state (default $XDG_RUNTIME_DIR/nixctl-fake)
 
 Nothing here touches the system: it only reads fixtures and writes its own state dir.
@@ -29,7 +30,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FIXTURES = ROOT / "tests" / "fixtures"
+FIXTURES = Path(os.environ.get("NIXCTL_FAKE_FIXTURES") or ROOT / "tests" / "fixtures")
 STATUS_NAMES = ("up_to_date", "behind", "dots_conflict", "running", "failed", "offline")
 GOALS = ("update", "sync", "receive", "apply", "apply-home", "publish", "rollback", "gc", "optimise", "flake-update")
 

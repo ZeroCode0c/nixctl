@@ -1,5 +1,7 @@
 {
-  "_meta": {"name": "English"},
+  "_meta": {
+    "name": "English"
+  },
   "core.description": "Manage NixOS machines configured from one Git flake.",
   "core.opt_lang": "language for messages (en, es)",
   "core.cmd_lang": "show, set or forget the message language",
@@ -7,5 +9,15 @@
   "core.lang_reset": "Saved language forgotten.",
   "core.lang_unknown": "Unknown language {code}. Available: {available}.",
   "core.config_invalid": "Cannot read {path}: {error}",
-  "core.command_failed": "{cmd} failed: {error}"
+  "core.command_failed": "{cmd} failed: {error}",
+  "core.opt_no_lang_prompt": "do not ask for the language on the first run",
+  "core.first_run": "Welcome to {app}! Which language do you want to use?",
+  "core.first_run_choose": "Choose [1-{n}, Enter = {name}]:",
+  "core.first_run_saved": "✓ Saved: {name}. Change it any time with: nixctl lang",
+  "core.lang_current": "{name} ({code}), from {origin}",
+  "core.lang_env_wins": "NIXCTL_LANG is set and still decides the language.",
+  "core.origin.env": "NIXCTL_LANG",
+  "core.origin.config": "the saved setting",
+  "core.origin.system": "the system locale",
+  "core.origin.default": "the default"
 }

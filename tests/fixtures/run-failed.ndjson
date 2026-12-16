@@ -5,6 +5,6 @@
 {"t": "2026-12-16T10:05:03Z", "type": "step", "step": "reload", "state": "ok", "message": "Plan unchanged"}
 {"t": "2026-12-16T10:05:03Z", "type": "step", "step": "dots", "state": "ok", "message": "1 kept, 0 imported"}
 {"t": "2026-12-16T10:05:03Z", "type": "step", "step": "build", "state": "running", "message": "Building desktop"}
-{"t": "2026-12-16T10:06:00Z", "type": "log", "step": "build", "stream": "stderr", "line": "error: attribute 'syncplay' missing"}
+{"t": "2026-12-16T10:06:00Z", "type": "log", "step": "build", "stream": "stderr", "line": "error: attribute 'bluetooth-applet' missing"}
 {"t": "2026-12-16T10:06:00Z", "type": "step", "step": "build", "state": "failed", "message": "Build failed"}
 {"t": "2026-12-16T10:06:00Z", "type": "end", "ok": false, "code": "failed", "message": "The build failed: the previous generation stays active.", "rollback_available": false}

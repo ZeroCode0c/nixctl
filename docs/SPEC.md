@@ -107,7 +107,7 @@ Goals: `update` (receive + apply system; the self-correcting path),
   "generated_at": "2026-12-15T20:00:00Z",
   "machine": {"hostname": "desktop", "host": "desktop", "host_source": "config|legacy|hostname|none"},
   "repo": {
-    "path": "/home/u/WS/concepts/NixOS-Hyprland",
+    "path": "/home/u/nixos-config",
     "branch": "main",
     "head": {"sha": "c6697d2…", "short": "c6697d2", "subject": "…", "date": "…"},
     "dirty": false,

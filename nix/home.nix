@@ -18,6 +18,19 @@ let
   # Decided from the declared options (not config) so it cannot recurse.
   hasNoctalia = options.programs ? noctalia;
   noctalia = if hasNoctalia then config.programs.noctalia else { };
+  # With `repo` set, every nixctl on this user's PATH (the shell, Noctalia's plugin, the
+  # timer) knows where the flake checkout is without extra configuration.
+  finalPackage =
+    if cfg.repo == null then cfg.package
+    else pkgs.symlinkJoin {
+      name = "nixctl-${cfg.package.version or "wrapped"}";
+      paths = [ cfg.package ];
+      nativeBuildInputs = [ pkgs.makeWrapper ];
+      postBuild = ''
+        wrapProgram $out/bin/nixctl --set-default NIXCTL_REPO ${lib.escapeShellArg cfg.repo}
+      '';
+      meta.mainProgram = "nixctl";
+    };
 in
 {
   options.programs.nixctl = {
@@ -28,6 +41,16 @@ in
       default = self.packages.${system}.default;
       defaultText = lib.literalExpression "inputs.nixctl.packages.\${system}.default";
       description = "The nixctl package. Its share/nixctl/plugin holds the Noctalia plugin.";
+    };
+
+    repo = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = lib.literalExpression ''"''${config.home.homeDirectory}/nixos-config"'';
+      description = ''
+        Path of the flake checkout nixctl manages. When null, nixctl uses NIXCTL_REPO,
+        `repo` in ~/.config/nixctl/config.toml, or /etc/nixos.
+      '';
     };
 
     noctalia = {
@@ -76,7 +99,7 @@ in
 
   config = lib.mkIf cfg.enable (lib.mkMerge [
     {
-      home.packages = [ cfg.package ];
+      home.packages = [ finalPackage ];
     }
 
     (lib.mkIf cfg.statsTimer.enable {
@@ -84,7 +107,7 @@ in
         Unit.Description = "Measure the Nix store for nixctl";
         Service = {
           Type = "oneshot";
-          ExecStart = "${lib.getExe cfg.package} stats --refresh";
+          ExecStart = "${lib.getExe finalPackage} stats --refresh";
           Nice = 19;
           IOSchedulingClass = "idle";
         };
@@ -140,7 +163,7 @@ in
     # The plugin runs `nixctl` from Noctalia's PATH (also under systemd / the launcher).
     # Only Noctalia's own module has extraPackages; Home Manager's built-in one does not.
     (lib.mkIf cfg.noctalia.enable (lib.optionalAttrs (hasNoctalia && options.programs.noctalia ? extraPackages) {
-      programs.noctalia.extraPackages = lib.mkIf ((noctalia.package or null) != null) [ cfg.package ];
+      programs.noctalia.extraPackages = lib.mkIf ((noctalia.package or null) != null) [ finalPackage ];
     }))
   ]);
 }

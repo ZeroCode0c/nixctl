@@ -135,5 +135,6 @@
   },
   "actions.msg.rebased": "Al día con GitHub ({ahead} por enviar)",
   "actions.issue.rebase_conflict": "Otro equipo cambió las mismas líneas en: {paths}. No se cambió nada; resuélvelo en una terminal.",
-  "actions.issue.nothing_to_sync": "Nada que sincronizar: sin cambios locales y al día con GitHub."
+  "actions.issue.nothing_to_sync": "Nada que sincronizar: sin cambios locales y al día con GitHub.",
+  "actions.done.sync": "Sincronizado con GitHub."
 }

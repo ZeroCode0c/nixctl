@@ -40,7 +40,7 @@ inputs.nixctl.homeModules.default
 
 El módulo de NixOS instala `nixctl` y el `nixctl-helper` autorizado por polkit (solo para miembros de `wheel`). El de Home Manager añade el plugin de Noctalia (si está el módulo de Noctalia) y un temporizador diario que mide el almacén.
 
-nixctl espera el clon de tu flake en `~/WS/concepts/NixOS-Hyprland`; si no, pon `repo = "…"` en `~/.config/nixctl/config.toml` o usa `NIXCTL_REPO`.
+nixctl gestiona el clon del flake que indiquen `programs.nixctl.repo` (Home Manager), `NIXCTL_REPO` o `repo = "…"` en `~/.config/nixctl/config.toml`; sin ninguno usa `/etc/nixos`.
 
 ## Uso
 
