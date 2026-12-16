@@ -95,28 +95,28 @@
     "actions": "Actions"
   },
   "goal": {
-    "update": "Update",
-    "receive": "Receive",
+    "update": "Get from GitHub and apply",
+    "receive": "Get changes from GitHub",
     "apply": "Apply system",
-    "apply-home": "Apply Home Manager",
-    "publish": "Send to GitHub",
-    "rollback": "Roll back",
-    "gc": "Clean generations",
+    "apply-home": "Apply Home Manager only",
+    "publish": "Push commits to GitHub",
+    "rollback": "Roll back to the previous generation",
+    "gc": "Clean old generations",
     "optimise": "Optimise store",
-    "flake-update": "Update inputs",
-    "sync": "Sync"
+    "flake-update": "Update versions (flake.lock)",
+    "sync": "Commit and push to GitHub"
   },
   "goal_hint": {
-    "update": "Receive from GitHub, then build and apply",
-    "receive": "Fast-forward to GitHub, without applying",
-    "apply": "Build and activate the current repository",
-    "apply-home": "Build and activate Home Manager",
-    "publish": "Push local commits",
-    "rollback": "Go back to the previous generation",
-    "gc": "Delete old generations",
+    "update": "Get the new commits from GitHub, then build and activate the system",
+    "receive": "Only bring the repository up to date with GitHub; nothing is applied",
+    "apply": "Build and activate what is in this machine's repository now",
+    "apply-home": "Only your user configuration; the system does not change",
+    "publish": "Push the local commits to GitHub",
+    "rollback": "Activate the previous system generation right away",
+    "gc": "Delete old system generations",
     "optimise": "Deduplicate the Nix store",
-    "flake-update": "Refresh flake.lock",
-    "sync": "Commit this machine's changes, put them on top of GitHub and send them"
+    "flake-update": "Refresh nixpkgs and the other inputs; nothing is applied, but the next “Apply” brings many changes",
+    "sync": "Commit everything pending on this machine, put it on top of GitHub and push it: it reaches the other machines"
   },
   "plan": {
     "title": "{goal} on {host}",
@@ -213,5 +213,19 @@
     "log": "Copy log",
     "log_hint": "Copy the whole run (steps and full log) to the clipboard",
     "error": "Copy error"
+  },
+  "risk": {
+    "heading": "More actions · from least to most risky",
+    "low": "Low risk",
+    "medium": "Medium risk",
+    "high": "High risk",
+    "new": {
+      "one": "{count} new",
+      "other": "{count} new"
+    },
+    "pending": {
+      "one": "{count} pending",
+      "other": "{count} pending"
+    }
   }
 }

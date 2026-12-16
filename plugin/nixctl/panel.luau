@@ -259,6 +259,38 @@ local function goalButton(goal, variant, enabled)
   })
 end
 
+-- One action of the list: risk glyph, name and what it does, a badge, the risk level.
+local function actionRow(action)
+  local goal = action.goal
+  local risk = fmt.GOAL_RISK[goal] or "medium"
+  local color = fmt.RISK_COLOR[risk]
+  local enabled = action.enabled ~= false and not runActive()
+  local title = { ui.label({ text = fmt.goalLabel(goal), fontWeight = "bold", color = "on_surface" }) }
+  if action.badge then
+    table.insert(title, ui.label({ text = action.badge, fontSize = 11, color = "primary" }))
+  end
+  return ui.row({
+    key = "act-" .. goal,
+    gap = 10,
+    align = "center",
+    padding = 8,
+    radius = 10,
+    fill = "surface_container_high/0.55",
+    opacity = enabled and 1 or 0.45,
+    tooltip = noctalia.tr("goal_hint." .. goal),
+    onClick = enabled and function()
+      openPlan(goal)
+    end or nil,
+  }, {
+    ui.glyph({ name = fmt.RISK_GLYPH[risk], color = color, size = 18 }),
+    ui.column({ gap = 2, flexGrow = 1 }, {
+      ui.row({ gap = 8, align = "center" }, title),
+      muted(noctalia.tr("goal_hint." .. goal), { maxLines = 2 }),
+    }),
+    ui.label({ text = noctalia.tr("risk." .. risk), fontSize = 11, color = color }),
+  })
+end
+
 local function remoteLine(remote)
   if type(remote) ~= "table" or remote.state == "none" then
     return noctalia.tr("status.remote_none"), "on_surface_variant"
@@ -415,23 +447,40 @@ local function statusTab()
   end
   table.insert(out, card(healthRows))
 
-  -- Actions
-  local behind = (remote.behind or 0) > 0
-  local pending = repo.dirty or (remote.ahead or 0) > 0
+  -- Actions. The main one is always "Apply system"; the rest are ordered from the least
+  -- to the most risky (fmt.GOAL_RISK), each saying what it does, so the dangerous ones
+  -- (push to the other machines, roll back at once) are never the first thing you see.
+  local behind = remote.behind or 0
+  local pendingCount = #(repo.changes or {}) + (remote.ahead or 0)
   table.insert(out, heading(noctalia.tr("status.actions")))
-  table.insert(out, ui.row({ gap = 8 }, {
-    goalButton("sync", pending and "primary" or "default"),
-    goalButton("update", (behind and not pending) and "primary" or "default"),
-    goalButton("apply"),
+  table.insert(out, ui.row({ gap = 10, align = "center" }, {
+    ui.button({
+      key = "goal-apply",
+      text = fmt.goalLabel("apply"),
+      glyph = "player-play",
+      tooltip = noctalia.tr("goal_hint.apply"),
+      variant = "primary",
+      enabled = not runActive(),
+      onClick = function()
+        openPlan("apply")
+      end,
+    }),
+    muted(noctalia.tr("goal_hint.apply"), { flexGrow = 1, maxLines = 2 }),
   }))
-  table.insert(out, ui.row({ gap = 8 }, {
-    goalButton("apply-home"),
-    goalButton("receive", "default", behind),
-    goalButton("rollback", "outline"),
-  }))
-  table.insert(out, ui.row({ gap = 8 }, {
-    goalButton("flake-update", "outline"),
-  }))
+
+  table.insert(out, muted(noctalia.tr("risk.heading")))
+  local rows = {}
+  for _, action in ipairs({
+    { goal = "apply-home" },
+    { goal = "receive", enabled = behind > 0, badge = behind > 0 and noctalia.trp("risk.new", behind) or nil },
+    { goal = "update", badge = behind > 0 and noctalia.trp("risk.new", behind) or nil },
+    { goal = "flake-update" },
+    { goal = "sync", badge = pendingCount > 0 and noctalia.trp("risk.pending", pendingCount) or nil },
+    { goal = "rollback" },
+  }) do
+    table.insert(rows, actionRow(action))
+  end
+  table.insert(out, card(rows))
   return out
 end
 

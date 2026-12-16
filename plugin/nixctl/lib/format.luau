@@ -141,6 +141,25 @@ function M.normalize(values)
   return out
 end
 
+-- How much a goal can change, for ordering and colouring the actions (see the panel).
+--   low     only your user, or only the repository (nothing is applied)
+--   medium  builds and activates the system, or brings big changes to the next apply
+--   high    reaches the other machines (push) or switches the system at once (rollback)
+M.GOAL_RISK = {
+  ["apply-home"] = "low",
+  receive = "low",
+  apply = "medium",
+  update = "medium",
+  ["flake-update"] = "medium",
+  sync = "high",
+  publish = "high",
+  rollback = "high",
+  gc = "high",
+  optimise = "low",
+}
+M.RISK_COLOR = { low = "primary", medium = "tertiary", high = "error" }
+M.RISK_GLYPH = { low = "shield-check", medium = "alert-triangle", high = "alert-octagon" }
+
 function M.goalLabel(goal)
   if type(goal) ~= "string" then
     return "—"

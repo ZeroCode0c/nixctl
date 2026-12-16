@@ -428,3 +428,29 @@ def test_failed_run_notification_offers_copy(tmp_path):
     """ + _asked_engine_to_copy("x") + """
       expect(#NOTIFICATIONS == before, "no error toast when the copy worked")
     """, stream_fixture="run-failed.ndjson")
+
+
+def test_actions_start_with_apply_and_go_from_least_to_most_risky(tmp_path):
+    run_entry(tmp_path, "panel.luau", """
+      noctalia.state.set("status", { doc = decodeJson(RESPONSES["--lang es status --json --no-fetch"].stdout) })
+      onOpen(nil); drain()
+      local order, primary = {}, nil
+      local function walk(node)
+        local key = node.props.key
+        if type(key) == "string" then
+          if key == "goal-apply" then
+            primary = node.props.variant
+            table.insert(order, "apply")
+          elseif string.sub(key, 1, 4) == "act-" then
+            table.insert(order, string.sub(key, 5))
+          end
+        end
+        for _, c in ipairs(node.children) do walk(c) end
+      end
+      walk(OBS.tree)
+      expect(primary == "primary", "Apply system is the highlighted action")
+      expect(table.concat(order, ",") == "apply,apply-home,receive,update,flake-update,sync,rollback",
+        "order: " .. table.concat(order, ","))
+      expect(hasText("Guardar y subir a GitHub"), "sync says it commits and pushes")
+      expect(hasText("Riesgo alto"), "risk shown")
+    """)

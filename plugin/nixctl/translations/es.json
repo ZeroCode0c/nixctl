@@ -95,28 +95,28 @@
     "actions": "Acciones"
   },
   "goal": {
-    "update": "Actualizar",
-    "receive": "Recibir",
+    "update": "Traer de GitHub y aplicar",
+    "receive": "Traer cambios de GitHub",
     "apply": "Aplicar sistema",
-    "apply-home": "Aplicar Home Manager",
-    "publish": "Enviar a GitHub",
-    "rollback": "Volver atrás",
-    "gc": "Limpiar generaciones",
+    "apply-home": "Aplicar solo Home Manager",
+    "publish": "Subir commits a GitHub",
+    "rollback": "Volver a la generación anterior",
+    "gc": "Limpiar generaciones antiguas",
     "optimise": "Optimizar el almacén",
-    "flake-update": "Actualizar inputs",
-    "sync": "Sincronizar"
+    "flake-update": "Actualizar versiones (flake.lock)",
+    "sync": "Guardar y subir a GitHub"
   },
   "goal_hint": {
-    "update": "Recibe de GitHub, luego construye y aplica",
-    "receive": "Avance rápido a GitHub, sin aplicar",
-    "apply": "Construye y activa el repositorio actual",
-    "apply-home": "Construye y activa Home Manager",
-    "publish": "Envía los commits locales",
-    "rollback": "Vuelve a la generación anterior",
-    "gc": "Borra generaciones antiguas",
+    "update": "Trae los commits nuevos de GitHub y luego construye y activa el sistema",
+    "receive": "Solo pone el repositorio al día con GitHub; no aplica nada",
+    "apply": "Construye y activa lo que hay ahora en el repositorio de este equipo",
+    "apply-home": "Solo tu configuración de usuario; el sistema no cambia",
+    "publish": "Envía los commits locales a GitHub",
+    "rollback": "Activa ahora mismo la generación anterior del sistema",
+    "gc": "Borra generaciones antiguas del sistema",
     "optimise": "Deduplica el almacén de Nix",
-    "flake-update": "Renueva flake.lock",
-    "sync": "Guarda los cambios de este equipo, los pone sobre GitHub y los envía"
+    "flake-update": "Renueva nixpkgs y el resto de inputs; no aplica nada, pero el próximo «Aplicar» traerá muchos cambios",
+    "sync": "Hace commit de todo lo pendiente en este equipo, lo pone sobre GitHub y lo envía: llega a los demás equipos"
   },
   "plan": {
     "title": "{goal} en {host}",
@@ -213,5 +213,19 @@
     "log": "Copiar registro",
     "log_hint": "Copiar la ejecución entera (pasos y registro completo) al portapapeles",
     "error": "Copiar error"
+  },
+  "risk": {
+    "heading": "Más acciones · de menos a más riesgo",
+    "low": "Riesgo bajo",
+    "medium": "Riesgo medio",
+    "high": "Riesgo alto",
+    "new": {
+      "one": "{count} nuevo",
+      "other": "{count} nuevos"
+    },
+    "pending": {
+      "one": "{count} pendiente",
+      "other": "{count} pendientes"
+    }
   }
 }
