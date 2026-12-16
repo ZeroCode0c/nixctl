@@ -16,6 +16,24 @@ let
   helper = "${cfg.package}/bin/nixctl-helper";
   actionId = "dev.zerocode0c.nixctl.helper";
 
+  # NixOS restarts polkit.service whenever the system path changes (restartTriggers =
+  # [ config.system.path ]), i.e. on almost every switch. An authentication agent only
+  # registers with polkitd when it starts, so after that restart no session has an
+  # agent: the next nixctl step that needs root fails with pkexec's "Error creating
+  # textual authentication agent … /dev/tty". Restart the agents of the open sessions
+  # once polkitd is back, so they register again.
+  restartAgents = pkgs.writeShellScript "nixctl-restart-polkit-agents" ''
+    for uid in $(${pkgs.systemd}/bin/loginctl list-users --no-legend | ${pkgs.gawk}/bin/awk '{print $1}'); do
+      user=$(${pkgs.coreutils}/bin/id -nu "$uid") || continue
+      for unit in ${lib.escapeShellArgs cfg.polkitAgentUnits}; do
+        if ${pkgs.systemd}/bin/systemctl --user --machine="$user@.host" is-active --quiet "$unit"; then
+          ${pkgs.systemd}/bin/systemctl --user --machine="$user@.host" --no-block restart "$unit" \
+            && echo "nixctl: restarted $unit for $user so it registers with the new polkitd"
+        fi
+      done
+    done
+  '';
+
   policy = pkgs.writeTextDir "share/polkit-1/actions/${actionId}.policy" ''
     <?xml version="1.0" encoding="UTF-8"?>
     <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
@@ -50,6 +68,23 @@ in
       description = "The nixctl package. Its helper is the only program the polkit action allows.";
     };
 
+    polkitAgentUnits = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [
+        "hyprpolkitagent.service"
+        "polkit-gnome-authentication-agent-1.service"
+        "plasma-polkit-agent.service"
+        "lxqt-policykit-agent.service"
+      ];
+      description = ''
+        Polkit authentication agents that run as systemd user units. When polkitd
+        restarts (NixOS does it on most switches), the ones running in an open session
+        are restarted so they register again; otherwise the next privileged step has
+        no agent to ask for the password. Units that are not running are left alone.
+        An empty list turns this off.
+      '';
+    };
+
     allowedGroup = lib.mkOption {
       type = lib.types.str;
       default = "wheel";
@@ -65,6 +100,13 @@ in
   config = lib.mkIf cfg.enable {
     security.polkit.enable = true;
     environment.systemPackages = [ cfg.package policy ];
+
+    # "-": a failure here must never keep polkit from starting.
+    # "+": polkit.service runs as polkituser in a sandbox (ProtectSystem=strict,
+    # PrivateNetwork); reaching another user's systemd manager needs root, so this one
+    # command runs with full privileges.
+    systemd.services.polkit.serviceConfig.ExecStartPost =
+      lib.mkIf (cfg.polkitAgentUnits != [ ]) [ "+-${restartAgents}" ];
 
     security.polkit.extraConfig = ''
       // nixctl: only ${cfg.allowedGroup} may run nixctl-helper.

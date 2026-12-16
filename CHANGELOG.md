@@ -13,3 +13,9 @@ All notable changes are documented here. The format follows
 - `nixctl-helper`, authorised by polkit, for the steps that need root.
 - Noctalia plugin: bar widget, panel (status, run, storage, history), control-center tile and background service.
 - NixOS and Home Manager modules; English and Spanish messages.
+- `nixctl report ID [--copy]`: a run as plain text (steps and the full log), printed or put on the clipboard with wl-copy (the package brings wl-clipboard as a fallback).
+- Noctalia plugin: copy buttons for failures — the whole run (copied by the engine with `report --copy`, so neither the 25 ms CPU budget nor the 1 MiB output cap of a plugin call applies), error cards with the full engine output and plan blockers; a failed copy says why; the failed-run notification offers *Copy log*.
+
+### Fixed
+- NixOS module: NixOS restarts polkit on almost every switch and the session's authentication agent lost its registration, so the next privileged step failed ("Error creating textual authentication agent"). Two layers now: polkit.service restarts the active agents of open sessions when it starts (`programs.nixctl.polkitAgentUnits`; runs as root with `+`, since polkit.service itself runs as polkituser in a sandbox), and before every privileged step the engine restarts the user's agent if polkitd started after it, retrying once if pkexec still finds none. A missing agent is reported as such (`no_polkit_agent`) instead of "authorisation cancelled or denied".
+- Home Manager module: the plugin runs the exact `nixctl` of its package (`command` setting). Before, after a switch the reloaded plugin kept talking to the old `nixctl` on Noctalia's PATH until Noctalia restarted.

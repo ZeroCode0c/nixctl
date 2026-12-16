@@ -48,6 +48,14 @@ def ok_handlers(**override):
 
 
 @pytest.fixture(autouse=True)
+def no_real_polkit_agent(monkeypatch, request):
+    """Tests never touch the real session's agent (they would restart it)."""
+    if "real_agent_check" not in request.keywords:
+        monkeypatch.setattr(actions, "ensure_polkit_agent", lambda ctx=None, force=False: False)
+    monkeypatch.setenv("NIXCTL_AGENT_SETTLE", "0")
+
+
+@pytest.fixture(autouse=True)
 def status_for_reload(monkeypatch):
     up = load_fixture("status-up_to_date.json")
     monkeypatch.setattr("nixctl_lib.plan.collect_status", lambda config, fetch: copy.deepcopy(up))
@@ -230,6 +238,58 @@ def test_not_authorized_maps_pkexec_codes(monkeypatch):
     with pytest.raises(actions.StepFailed) as e:
         actions.step_gc(ctx, {"id": "gc", "days": 14})
     assert e.value.code == "not_authorized"
+
+
+def test_missing_polkit_agent_is_told_apart(monkeypatch):
+    rid = prepare()
+    ctx = actions.Context(rid, runs.load_request(rid), SimpleNamespace(repo="/r", home_attr="", gc_older_than_days=14))
+    ctx.step = {"id": "gc"}
+    msg = "Error creating textual authentication agent: Error opening current controlling terminal for the process (`/dev/tty'): No such device or address"
+    monkeypatch.setattr(actions, "helper_argv", lambda *a: ["sh", "-c", 'printf "%s\\n" "$1" >&2; exit 127', "sh", msg])
+    with pytest.raises(actions.StepFailed) as e:
+        actions.step_gc(ctx, {"id": "gc", "days": 14})
+    assert e.value.code == "no_polkit_agent"
+    logged = [ev["line"] for ev in runs.read_events(rid) if ev["type"] == "log"]
+    assert any("textual authentication agent" in l for l in logged), "stderr still reaches the log"
+
+
+def test_privileged_retries_once_after_restarting_the_agent(monkeypatch, tmp_path):
+    rid = prepare()
+    ctx = actions.Context(rid, runs.load_request(rid), SimpleNamespace(repo="/r", home_attr="", gc_older_than_days=14))
+    ctx.step = {"id": "gc"}
+    marker = tmp_path / "second"
+    script = ('if [ -e "$1" ]; then exit 0; fi; touch "$1"; '
+              'echo "Error creating textual authentication agent: no tty" >&2; exit 127')
+    monkeypatch.setattr(actions, "helper_argv", lambda *a: ["sh", "-c", script, "sh", str(marker)])
+    calls = []
+    monkeypatch.setattr(actions, "ensure_polkit_agent",
+                        lambda ctx=None, force=False: calls.append(force) or force)
+    assert actions._privileged(ctx, "gc", "14") == 0
+    assert calls == [False, True], "checked before asking, forced once after the failure"
+
+
+def _fake_units(monkeypatch, starts):
+    monkeypatch.setattr(actions, "_monotonic_start", lambda unit, user: starts.get(unit, -1))
+    restarted = []
+    from nixctl_lib import common
+    monkeypatch.setattr(common, "run", lambda argv, **kw: restarted.append(argv) or SimpleNamespace(ok=True, stdout=""))
+    return restarted
+
+
+@pytest.mark.real_agent_check
+def test_stale_agent_is_restarted_before_asking(monkeypatch):
+    restarted = _fake_units(monkeypatch, {"polkit.service": 5000, "hyprpolkitagent.service": 3000})
+    assert actions.ensure_polkit_agent() is True
+    assert restarted == [["systemctl", "--user", "restart", "hyprpolkitagent.service"]]
+
+
+@pytest.mark.real_agent_check
+def test_fresh_or_missing_agents_are_left_alone(monkeypatch):
+    restarted = _fake_units(monkeypatch, {"polkit.service": 5000, "hyprpolkitagent.service": 6000})
+    assert actions.ensure_polkit_agent() is False and restarted == []
+    restarted = _fake_units(monkeypatch, {"polkit.service": 5000})
+    assert actions.ensure_polkit_agent() is False and restarted == []
+    assert actions.ensure_polkit_agent(force=True) is False, "nothing to restart: no agent unit runs"
 
 
 def test_verify_detects_new_failed_units(monkeypatch):

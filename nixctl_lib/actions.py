@@ -317,11 +317,91 @@ def _failed_units(user: bool) -> set[str]:
     return {line.split()[0] for line in r.stdout.splitlines() if line.split()}
 
 
+# ── polkit authentication agent ──────────────────────────────────────────────
+#
+# How the password prompt is found (polkit 127, polkitbackendsessionmonitor-systemd.c):
+# pkexec asks polkitd, which maps the caller to a logind session with
+# sd_pid_get_session(); a process of the user's systemd manager (our runs, and the
+# agent itself) has none, so both fall back to sd_uid_get_display(), the graphical
+# session. polkitd then uses the agent registered for that session. An agent registers
+# once, when it starts, and polkitd forgets every agent when it exits. NixOS restarts
+# polkit.service whenever the system path changes, i.e. on almost every switch, so the
+# agent that was running is no longer registered and pkexec falls back to a terminal
+# agent, which fails in a background run ("Error creating textual authentication
+# agent"). The NixOS module restarts the agents when polkitd starts (nix/nixos.nix);
+# this is the same repair from the user's side, done right before asking, so a run
+# never depends on that having happened.
+NO_AGENT_MARKERS = ("textual authentication agent", "No authentication agent found")
+AGENT_UNITS = ("hyprpolkitagent.service", "polkit-gnome-authentication-agent-1.service",
+               "plasma-polkit-agent.service", "lxqt-policykit-agent.service")
+
+
+def _monotonic_start(unit: str, user: bool) -> int:
+    from .common import run
+    argv = ["systemctl", "show", unit, "-p", "ActiveState", "-p", "ActiveEnterTimestampMonotonic"]
+    if user:
+        argv.insert(1, "--user")
+    r = run(argv, timeout=10)
+    props = dict(line.split("=", 1) for line in r.stdout.splitlines() if "=" in line)
+    if props.get("ActiveState") != "active":
+        return -1
+    try:
+        return int(props.get("ActiveEnterTimestampMonotonic") or -1)
+    except ValueError:
+        return -1
+
+
+def _agent_units() -> list[str]:
+    extra = os.environ.get("NIXCTL_POLKIT_AGENTS", "")
+    return [u for u in extra.split()] or list(AGENT_UNITS)
+
+
+def ensure_polkit_agent(ctx: Context | None = None, force: bool = False) -> bool:
+    """Restart the session's polkit agent if polkitd started after it (or if `force`).
+
+    Returns True when an agent was restarted. Never raises: without systemd or without
+    an agent unit it does nothing and pkexec reports what it finds.
+    """
+    try:
+        polkitd = _monotonic_start("polkit.service", user=False)
+        restarted = False
+        for unit in _agent_units():
+            agent = _monotonic_start(unit, user=True)
+            if agent < 0:
+                continue
+            if force or (polkitd > 0 and agent < polkitd):
+                from .common import run
+                run(["systemctl", "--user", "restart", unit], timeout=20)
+                restarted = True
+                if ctx:
+                    ctx.log(t("actions.msg.agent_restarted", unit=unit), "stderr")
+        if restarted:
+            time.sleep(float(os.environ.get("NIXCTL_AGENT_SETTLE", "1.0")))  # let it register
+        return restarted
+    except Exception:  # noqa: BLE001 - best effort, pkexec has the last word
+        return False
+
+
 def _privileged(ctx: Context, *args: str) -> int:
-    code, _ = ctx.stream(helper_argv(*args))
-    if code in (126, 127):  # pkexec: dialog dismissed / not authorised
-        raise StepFailed("not_authorized", t("actions.msg.not_authorized"))
-    return code
+    ensure_polkit_agent(ctx)
+    for attempt in (1, 2):
+        no_agent = False
+
+        def on_stderr(line: str) -> None:
+            nonlocal no_agent
+            no_agent = no_agent or any(m in line for m in NO_AGENT_MARKERS)
+            ctx.log(line, "stderr")
+
+        code, _ = ctx.stream(helper_argv(*args), on_stderr=on_stderr)
+        if code not in (126, 127):
+            return code
+        if not no_agent:  # pkexec: dialog dismissed / not authorised
+            raise StepFailed("not_authorized", t("actions.msg.not_authorized"))
+        # No agent answered: register it again and ask once more.
+        if attempt == 1 and ensure_polkit_agent(ctx, force=True):
+            continue
+        raise StepFailed("no_polkit_agent", t("actions.msg.no_polkit_agent"))
+    raise StepFailed("no_polkit_agent", t("actions.msg.no_polkit_agent"))
 
 
 def _current_system() -> str:

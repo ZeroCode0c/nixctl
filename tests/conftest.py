@@ -30,3 +30,7 @@ def load_fixture(name):
     if name.endswith(".ndjson"):
         return [json.loads(line) for line in text.splitlines() if line.strip()]
     return json.loads(text)
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "real_agent_check: run ensure_polkit_agent itself (with mocked systemctl)")
