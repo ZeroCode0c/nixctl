@@ -128,6 +128,8 @@
   },
   "actions.step.rebase": "Poner los commits de este equipo sobre GitHub",
   "actions.step.push_sync": "Enviar a GitHub",
+  "actions.msg.git_busy": "Git está ocupado (otro proceso tiene .git/index.lock); reintentando…",
+  "actions.msg.index_locked": "git sigue ocupado tras 5 s (existe {path}). Si no hay ningún programa de git en marcha, borra ese archivo y vuelve a intentarlo.",
   "actions.msg.commit_failed": "No se pudo hacer commit: {error}",
   "actions.msg.committed": {
     "one": "1 archivo guardado",

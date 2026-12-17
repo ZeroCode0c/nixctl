@@ -128,6 +128,8 @@
   },
   "actions.step.rebase": "Put this machine's commits on top of GitHub",
   "actions.step.push_sync": "Send to GitHub",
+  "actions.msg.git_busy": "Git is busy (another process holds .git/index.lock); retrying…",
+  "actions.msg.index_locked": "git is still busy after 5 s ({path} exists). If no git program is running, delete that file and try again.",
   "actions.msg.commit_failed": "Could not commit: {error}",
   "actions.msg.committed": {
     "one": "1 file committed",

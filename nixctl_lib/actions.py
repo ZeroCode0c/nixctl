@@ -21,7 +21,10 @@ from .common import Lock, NixctlError, load_config, t
 PKEXEC = ("/run/wrappers/bin/pkexec", "pkexec")
 # The system copy first: its real path is the one the polkit policy names (SPEC §8).
 HELPER = ("/run/current-system/sw/bin/nixctl-helper", "nixctl-helper")
-GIT_ENV = {"GIT_TERMINAL_PROMPT": "0", "GIT_ASKPASS": "false", "SSH_ASKPASS": "false"}
+GIT_ENV = {"GIT_TERMINAL_PROMPT": "0", "GIT_ASKPASS": "false", "SSH_ASKPASS": "false",
+           "GIT_OPTIONAL_LOCKS": "0"}
+# Waits before retrying a git command that found .git/index.lock held (~5 s in all).
+LOCK_RETRIES = (0.25, 0.5, 1.0, 1.25, 2.0)
 
 # Nix internal-json activity and result types (src/libutil/logging.hh).
 ACT_COPY_PATHS, ACT_BUILDS, ACT_BUILD, ACT_SUBSTITUTE = 103, 104, 105, 108
@@ -453,19 +456,59 @@ def _commit_message(ctx: Context, paths: list[str]) -> str:
     return f"sync({host}): {shown}"
 
 
+def _index_locked(lines: list[str]) -> bool:
+    text = "\n".join(lines)
+    return "index.lock" in text and "File exists" in text
+
+
+def _git_index(ctx: Context, *args) -> tuple[int, list[str]]:
+    """Run a git command that writes the index. Another git process (an editor, a status
+    poll) may hold .git/index.lock for a moment: wait it out instead of failing."""
+    for delay in (*LOCK_RETRIES, None):
+        err: list[str] = []
+
+        def on_stderr(line: str) -> None:
+            err.append(line.rstrip("\n"))
+            ctx.log(line, "stderr")
+
+        code, _ = ctx.stream(["git", "-C", str(ctx.repo), *args], env=GIT_ENV, on_stderr=on_stderr)
+        if code == 0 or delay is None or not _index_locked(err):
+            return code, err
+        ctx.log(t("actions.msg.git_busy"), "stderr")
+        time.sleep(delay)
+    raise AssertionError("unreachable")
+
+
+def _commit_error(ctx: Context, err: list[str]) -> StepFailed:
+    if _index_locked(err):
+        detail = t("actions.msg.index_locked", path=str(Path(ctx.repo) / ".git" / "index.lock"))
+    else:
+        detail = " ".join(line.strip() for line in err if line.strip())[-300:]
+    return StepFailed("commit_failed", t("actions.msg.commit_failed", error=detail))
+
+
+def _changed_paths(porcelain: str) -> list[str]:
+    """Paths from `git status --porcelain -z` (unquoted; a rename's origin is skipped)."""
+    paths, fields = [], iter(porcelain.split("\0"))
+    for entry in fields:
+        if len(entry) < 4:
+            continue
+        paths.append(entry[3:])
+        if "R" in entry[:2] or "C" in entry[:2]:
+            next(fields, None)
+    return paths
+
+
 def step_commit(ctx: Context, step: dict) -> str:
     """Commit every change in the checkout, named after this machine."""
-    porcelain = ctx.git("status", "--porcelain", "--untracked-files=all")
-    paths = [line[3:] for line in porcelain.stdout.splitlines() if line.strip()]
+    porcelain = ctx.git("status", "--porcelain", "-z", "--untracked-files=all")
+    paths = _changed_paths(porcelain.stdout)
     if not paths:
         return "skipped"
-    add = ctx.git("add", "--all")
-    if not add.ok:
-        raise StepFailed("commit_failed", t("actions.msg.commit_failed", error=add.stderr.strip()[-300:]))
-    code, _ = ctx.stream(["git", "-C", str(ctx.repo), "commit", "--quiet", "-m",
-                          _commit_message(ctx, paths)], env=GIT_ENV)
-    if code:
-        raise StepFailed("commit_failed", t("actions.msg.commit_failed", error=""))
+    for args in (("add", "--all"), ("commit", "--quiet", "-m", _commit_message(ctx, paths))):
+        code, err = _git_index(ctx, *args)
+        if code:
+            raise _commit_error(ctx, err)
     return t("actions.msg.committed", n=len(paths))
 
 

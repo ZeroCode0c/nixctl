@@ -15,8 +15,10 @@ from pathlib import Path
 
 from .common import load_config, now, paths, run
 
+# GIT_OPTIONAL_LOCKS=0: these are read-only queries, so `git status` must not take
+# .git/index.lock to refresh the index; the panel polls while a run commits.
 NO_PROMPT = {"GIT_TERMINAL_PROMPT": "0", "GIT_ASKPASS": "false", "SSH_ASKPASS": "false",
-             "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"}
+             "GIT_SSH_COMMAND": "ssh -o BatchMode=yes", "GIT_OPTIONAL_LOCKS": "0"}
 INCOMING_LIMIT = 50
 SEP = "\x1f"
 

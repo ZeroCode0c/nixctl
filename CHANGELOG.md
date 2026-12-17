@@ -13,6 +13,11 @@ All notable changes are documented here. The format follows
 - `nixctl-helper`, authorised by polkit, for the steps that need root.
 - Noctalia plugin: bar widget, panel (status, run, storage, history), control-center tile and background service.
 - NixOS and Home Manager modules; English and Spanish messages.
+
+### Fixed
+- `sync` no longer fails with "Could not commit:" when another git process holds `.git/index.lock`: read-only queries (the panel's status poll) no longer take optional locks, and `add`/`commit` wait up to ~5 s for a busy index.
+- A failed commit now says why (git's own error), and a lock that never goes away names the file to remove.
+- Commit messages name paths with spaces or accents unquoted.
 - `nixctl report ID [--copy]`: a run as plain text (steps and the full log), printed or put on the clipboard with wl-copy (the package brings wl-clipboard as a fallback).
 - Noctalia plugin: copy buttons for failures — the whole run (copied by the engine with `report --copy`, so neither the 25 ms CPU budget nor the 1 MiB output cap of a plugin call applies), error cards with the full engine output and plan blockers; a failed copy says why; the failed-run notification offers *Copy log*.
 

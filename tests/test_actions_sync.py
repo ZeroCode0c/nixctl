@@ -1,6 +1,8 @@
 """The sync goal against real git repositories (a bare remote and two clones)."""
 
 import subprocess
+
+import pytest
 from types import SimpleNamespace
 
 from nixctl_lib import actions
@@ -32,15 +34,20 @@ def machines(tmp_path):
 
 
 def ctx_for(repo):
-    ctx = SimpleNamespace(repo=repo, goal="sync", offline=False, ahead=0, behind=0, received=False, logs=[])
+    ctx = SimpleNamespace(repo=repo, goal="sync", offline=False, ahead=0, behind=0, received=False, logs=[],
+                          before_stream=None)
 
     def g(*args, timeout=60):
         r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
         return SimpleNamespace(ok=r.returncode == 0, stdout=r.stdout, stderr=r.stderr, code=r.returncode)
 
-    def stream(argv, cwd=None, env=None, **_):
+    def stream(argv, cwd=None, env=None, on_stderr=None, **_):
+        if ctx.before_stream:
+            ctx.before_stream(argv)
         r = subprocess.run(argv, cwd=cwd, capture_output=True, text=True)
-        ctx.logs.append(r.stdout + r.stderr)
+        ctx.logs.append(r.stdout)
+        for line in r.stderr.splitlines(keepends=True):
+            (on_stderr or ctx.logs.append)(line)
         return r.returncode, []
 
     ctx.git = g
@@ -110,3 +117,60 @@ def test_plan_sync_steps_and_dirty_update_points_to_sync():
     upd = make_plan("update", status, cfg, {})
     blocker = next(b for b in upd["blockers"] if b["code"] == "dirty_tree")
     assert "sync" in blocker["resolutions"]
+
+
+# ── .git/index.lock held by another git process (20261217-004601-sync) ─────────
+
+def _dirty_clone(tmp_path):
+    _, a, _ = machines(tmp_path)
+    (a / "hypr.conf").write_text("one\ntwo\nthree\nfour\n")
+    return a
+
+
+def test_commit_waits_out_a_briefly_held_index_lock(tmp_path, monkeypatch):
+    monkeypatch.setattr(actions, "LOCK_RETRIES", (0, 0, 0))
+    monkeypatch.setattr(actions.time, "sleep", lambda s: None)
+    a = _dirty_clone(tmp_path)
+    lock = a / ".git" / "index.lock"
+    ctx = ctx_for(a)
+    held = {"n": 0}
+
+    def other_git(argv):  # a status poll grabs the lock right before `commit`, twice
+        if "commit" in argv and held["n"] < 2:
+            held["n"] += 1
+            lock.write_text("")
+        elif lock.exists():
+            lock.unlink()
+
+    ctx.before_stream = other_git
+    assert actions.step_commit(ctx, {}) == actions.t("actions.msg.committed", n=1)
+    assert git(a, "status", "--porcelain") == ""
+    assert sum(actions.t("actions.msg.git_busy") in l for l in ctx.logs) == 2
+
+
+def test_commit_lock_that_never_goes_away_explains_itself(tmp_path, monkeypatch):
+    monkeypatch.setattr(actions, "LOCK_RETRIES", (0, 0))
+    monkeypatch.setattr(actions.time, "sleep", lambda s: None)
+    a = _dirty_clone(tmp_path)
+    (a / ".git" / "index.lock").write_text("")
+    with pytest.raises(actions.StepFailed) as e:
+        actions.step_commit(ctx_for(a), {})
+    assert e.value.code == "commit_failed"
+    assert "index.lock" in str(e.value) and str(e.value).strip() != actions.t("actions.msg.commit_failed", error="").strip()
+
+
+def test_commit_failure_message_carries_git_stderr(tmp_path):
+    a = _dirty_clone(tmp_path)
+    hook = a / ".git" / "hooks" / "pre-commit"
+    hook.write_text("#!/bin/sh\necho 'hook says no' >&2\nexit 1\n")
+    hook.chmod(0o755)
+    with pytest.raises(actions.StepFailed) as e:
+        actions.step_commit(ctx_for(a), {})
+    assert "hook says no" in str(e.value)
+
+
+def test_commit_message_names_paths_unquoted(tmp_path):
+    a = _dirty_clone(tmp_path)
+    (a / "fondo de pantalla ñ.conf").write_text("x\n")
+    actions.step_commit(ctx_for(a), {})
+    assert "fondo de pantalla ñ.conf" in git(a, "log", "-1", "--format=%s")

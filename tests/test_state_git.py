@@ -102,3 +102,19 @@ def test_missing_flake(tmp_path, monkeypatch):
     monkeypatch.setenv("NIXCTL_REPO", str(tmp_path))
     with pytest.raises(FileNotFoundError):
         G.repo_state(load_config())
+
+
+def test_changes_never_writes_the_index(tmp_path):
+    """A status poll must not take .git/index.lock: a sync run may be committing."""
+    import os, subprocess, time
+    from nixctl_lib import git as gitmod
+    repo = tmp_path / "r"
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    (repo / "f").write_text("a\n")
+    subprocess.run(["git", "-C", str(repo), "add", "f"], check=True)
+    index = repo / ".git" / "index"
+    stamp = time.time() + 5
+    os.utime(repo / "f", (stamp, stamp))  # stale stat info: a plain `git status` would refresh the index
+    before = index.stat().st_mtime_ns
+    gitmod.changes(repo)
+    assert index.stat().st_mtime_ns == before
