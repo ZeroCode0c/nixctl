@@ -108,7 +108,8 @@
     "gc": "Limpiar generaciones antiguas",
     "optimise": "Optimizar el almacén",
     "flake-update": "Actualizar versiones (flake.lock)",
-    "sync": "Guardar y subir a GitHub"
+    "sync": "Guardar y subir a GitHub",
+    "clean": "Limpieza a medida"
   },
   "goal_hint": {
     "update": "Trae los commits nuevos de GitHub y luego construye y activa el sistema",
@@ -120,7 +121,8 @@
     "gc": "Borra generaciones antiguas del sistema",
     "optimise": "Deduplica el almacén de Nix",
     "flake-update": "Renueva nixpkgs y el resto de inputs; no aplica nada, pero el próximo «Aplicar» traerá muchos cambios",
-    "sync": "Hace commit de todo lo pendiente en este equipo, lo pone sobre GitHub y lo envía: llega a los demás equipos"
+    "sync": "Hace commit de todo lo pendiente en este equipo, lo pone sobre GitHub y lo envía: llega a los demás equipos",
+    "clean": "Borra las generaciones que elijas, recolecta la basura y deduplica, paso a paso"
   },
   "plan": {
     "title": "{goal} en {host}",

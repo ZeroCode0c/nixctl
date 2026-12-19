@@ -156,6 +156,7 @@ M.GOAL_RISK = {
   rollback = "high",
   gc = "high",
   optimise = "low",
+  clean = "high",
 }
 M.RISK_COLOR = { low = "primary", medium = "tertiary", high = "error" }
 M.RISK_GLYPH = { low = "shield-check", medium = "alert-triangle", high = "alert-octagon" }

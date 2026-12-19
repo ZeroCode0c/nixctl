@@ -9,6 +9,9 @@ pkexec clears the environment and the programs it runs have absolute paths.
   nixctl-helper boot <store-path>
   nixctl-helper rollback
   nixctl-helper gc <days>
+  nixctl-helper generations current | keep <N> [days <D>] | days <D>
+  nixctl-helper collect
+  nixctl-helper bootloader
   nixctl-helper optimise
 """
 
@@ -26,6 +29,9 @@ PROFILES_DIR = "/nix/var/nix/profiles"
 BIN_DIRS = ("/run/current-system/sw/bin", "/nix/var/nix/profiles/default/bin")
 STORE_NAME = re.compile(r"^[0-9a-df-np-sv-z]{32}-[A-Za-z0-9+\-._?=]+$")
 SAFE_PATH = "/run/current-system/sw/bin:/run/wrappers/bin"
+BOOTED_SYSTEM = "/run/booted-system"
+MAX_KEEP = 999
+MAX_DAYS = 3650
 
 
 class Refused(Exception):
@@ -85,6 +91,111 @@ def current_generation() -> int:
     return int(m.group(1))
 
 
+# ── generations: which ones go (pure, shared with the planner) ──────────────
+# A retention is {"current": True} or {"keep": N|None, "days": D|None}. A
+# generation stays when it is the current one, a protected one (the booted
+# system), among the newest `keep`, or younger than `days`; with both limits it
+# stays if either keeps it. Everything else is deleted.
+
+def parse_retention(args: list[str]) -> dict:
+    """`current` | `keep N [days D]` | `days D` (strict: anything else is refused)."""
+    if args == ["current"]:
+        return {"current": True}
+    out: dict = {}
+    rest = list(args)
+    while rest:
+        if len(rest) < 2 or rest[0] not in ("keep", "days") or rest[0] in out:
+            raise Refused("generations takes: current | keep <N> [days <D>] | days <D>")
+        key, value = rest[0], rest[1]
+        limit = MAX_KEEP if key == "keep" else MAX_DAYS
+        if not re.fullmatch(r"[0-9]{1,4}", value) or not 1 <= int(value) <= limit:
+            raise Refused(f"{key} takes a number between 1 and {limit}")
+        out[key] = int(value)
+        rest = rest[2:]
+    if list(out) not in (["keep"], ["days"], ["keep", "days"]):
+        raise Refused("generations takes: current | keep <N> [days <D>] | days <D>")
+    return out
+
+
+def doomed(gens: dict[int, float], current: int | None, retention: dict, now: float,
+           protect: frozenset[int] = frozenset()) -> list[int]:
+    """Generation numbers to delete. `gens` maps number -> link mtime (what Nix
+    itself uses for --delete-older-than)."""
+    keep = set(protect)
+    if current is not None:
+        keep.add(current)
+    if not retention.get("current"):
+        n, days = retention.get("keep"), retention.get("days")
+        if n:
+            keep.update(sorted(gens, reverse=True)[:n])
+        if days:
+            keep.update(g for g, t in gens.items() if now - t < days * 86400)
+    return sorted(g for g in gens if g not in keep)
+
+
+def profile_generations(directory: str) -> list[dict]:
+    """The profiles directly in `directory`: [{name, path, current, gens: {n: mtime}}].
+    A profile is a symlink `X` -> `X-<n>-link`; its generations are `X-<n>-link`."""
+    try:
+        names = os.listdir(directory)
+    except OSError:
+        return []
+    out = []
+    for name in sorted(names):
+        path = os.path.join(directory, name)
+        if not os.path.islink(path):
+            continue
+        m = re.fullmatch(re.escape(name) + r"-(\d+)-link", os.readlink(path))
+        if not m:
+            continue
+        gens = {}
+        for other in names:
+            g = re.fullmatch(re.escape(name) + r"-(\d+)-link", other)
+            if g:
+                try:
+                    gens[int(g.group(1))] = os.lstat(os.path.join(directory, other)).st_mtime
+                except OSError:
+                    pass
+        out.append({"name": name, "path": path, "current": int(m.group(1)), "gens": gens})
+    return out
+
+
+def all_profiles(root: str) -> list[dict]:
+    """Every profile under `root`, like nix-collect-garbage walks it (no symlinked dirs)."""
+    out = []
+    for directory, dirs, _files in os.walk(root, followlinks=False):
+        dirs.sort()
+        for p in profile_generations(directory):
+            p["name"] = os.path.relpath(p["path"], root)
+            out.append(p)
+    return out
+
+
+def booted_generation(profile: dict) -> frozenset[int]:
+    """The generation the machine booted from, so a broken switch can still be undone."""
+    if not os.path.exists(BOOTED_SYSTEM):
+        return frozenset()
+    booted = os.path.realpath(BOOTED_SYSTEM)
+    base, name = os.path.split(profile["path"])
+    return frozenset(n for n in profile["gens"]
+                     if os.path.realpath(os.path.join(base, f"{name}-{n}-link")) == booted)
+
+
+def delete_generations(retention: dict, now: float | None = None) -> int:
+    import time
+    now = time.time() if now is None else now
+    code = 0
+    for p in all_profiles(PROFILES_DIR):
+        protect = booted_generation(p) if p["path"] == SYSTEM_PROFILE else frozenset()
+        gone = doomed(p["gens"], p["current"], retention, now, protect)
+        if not gone:
+            print(f"{p['name']}: nothing to delete")
+            continue
+        print(f"{p['name']}: deleting generations {' '.join(map(str, gone))}")
+        code = code or execute([tool("nix-env"), "-p", p["path"], "--delete-generations", *map(str, gone)])
+    return code
+
+
 def switch_to(path: str, action: str) -> int:
     """Install `path` as the system profile and activate it (as nixos-rebuild does)."""
     code = execute([tool("nix-env"), "-p", SYSTEM_PROFILE, "--set", path])
@@ -129,6 +240,18 @@ def dispatch(args: list[str], *, check_validity=True) -> int:
         if len(rest) != 1 or not re.fullmatch(r"[0-9]{1,4}", rest[0]) or not 1 <= int(rest[0]) <= 3650:
             raise Refused("gc takes a number of days (1-3650)")
         return execute([tool("nix-collect-garbage"), "--delete-older-than", f"{int(rest[0])}d"])
+    if cmd == "generations":
+        return delete_generations(parse_retention(rest))
+    if cmd == "collect":
+        if rest:
+            raise Refused("collect takes no arguments")
+        return execute([tool("nix-store"), "--gc"])
+    if cmd == "bootloader":
+        if rest:
+            raise Refused("bootloader takes no arguments")
+        # Rewrite the boot menu from the generations that are left (as
+        # `nixos-rebuild boot` would) without creating a new generation.
+        return activate(validate_system(os.path.realpath(SYSTEM_PROFILE), check_validity=check_validity), "boot")
     if cmd == "optimise":
         if rest:
             raise Refused("optimise takes no arguments")

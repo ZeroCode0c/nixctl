@@ -7,7 +7,7 @@
   "actions.cmd_watch": "follow a run's events (NDJSON)",
   "actions.cmd_runs": "list recent runs",
   "actions.cmd_cancel": "stop a run",
-  "actions.opt_older_than": "for gc: delete generations older than DAYS (e.g. 14d)",
+  "actions.opt_older_than": "for gc/clean: delete generations older than DAYS (e.g. 14d)",
   "actions.opt_yes": "do not ask for confirmation (the caller already confirmed)",
   "actions.plan_title": "Plan: {goal} on {host}",
   "actions.confirm_prompt": "Continue? [y/N] ",
@@ -154,5 +154,34 @@
   "actions.copy_no_wayland": "No Wayland session (WAYLAND_DISPLAY is not set).",
   "actions.copy_failed": "Could not copy: {detail}",
   "actions.msg.no_polkit_agent": "No polkit authentication agent answered, even after restarting it, so nobody could be asked for the password. Start one in the graphical session (for example `systemctl --user start hyprpolkitagent`) and try again.",
-  "actions.msg.agent_restarted": "polkit was restarted after the authentication agent; restarting {unit} so it can ask for the password."
+  "actions.msg.agent_restarted": "polkit was restarted after the authentication agent; restarting {unit} so it can ask for the password.",
+  "actions.invalid_keep": "{value} is not a number of generations between 1 and 999.",
+  "actions.invalid_retention": "--keep-current cannot be combined with --keep or --older-than.",
+  "actions.opt_keep": "for gc/clean: keep the newest N generations of each profile (with --older-than, a generation stays if either keeps it)",
+  "actions.opt_collect": "for clean: delete what nothing uses any more (nix-store --gc)",
+  "actions.opt_optimise": "for clean: hard-link identical files (nix-store --optimise)",
+  "actions.opt_boot_entries": "for clean: rewrite the boot menu without the deleted generations",
+  "actions.step.generations_keep": {
+    "one": "Keep only the newest generation of each profile",
+    "other": "Keep the newest {n} generations of each profile"
+  },
+  "actions.step.generations_both": {
+    "one": "Keep the newest generation of each profile and any younger than {days} days",
+    "other": "Keep the newest {n} generations of each profile and any younger than {days} days"
+  },
+  "actions.step.bootloader": "Rewrite the boot menu with the generations that are left",
+  "actions.step.collect": "Delete what nothing uses any more (garbage collection)",
+  "actions.issue.clean_no_rollback": "Only the current generation stays: you will not be able to go back to an earlier system.",
+  "actions.issue.clean_nothing_to_delete": "No generation matches: with these limits every one stays.",
+  "actions.issue.clean_no_collect": "Deleting generations frees no space until the garbage is collected.",
+  "actions.issue.clean_boot_stale": "The boot menu will keep listing the deleted generations until the next system change, and they will no longer boot.",
+  "actions.issue.clean_optimise_auto": "auto-optimise-store is on: the store is already deduplicated as it is written, so this rarely frees anything and it takes minutes.",
+  "actions.issue.clean_optimise_slow": "Optimising reads the whole store: it can take many minutes and a lot of disk activity.",
+  "actions.issue.nothing_to_clean": "Choose at least one step.",
+  "actions.msg.generations_done": "Old generations deleted",
+  "actions.msg.collect_failed": "Garbage collection failed.",
+  "actions.msg.collect_done": "Garbage collected",
+  "actions.msg.bootloader_failed": "Rewriting the boot menu failed.",
+  "actions.msg.bootloader_done": "Boot menu rewritten",
+  "actions.done.clean": "Cleanup finished."
 }

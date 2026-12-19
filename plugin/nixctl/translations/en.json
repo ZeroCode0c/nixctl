@@ -108,7 +108,8 @@
     "gc": "Clean old generations",
     "optimise": "Optimise store",
     "flake-update": "Update versions (flake.lock)",
-    "sync": "Commit and push to GitHub"
+    "sync": "Commit and push to GitHub",
+    "clean": "Custom cleanup"
   },
   "goal_hint": {
     "update": "Get the new commits from GitHub, then build and activate the system",
@@ -120,7 +121,8 @@
     "gc": "Delete old system generations",
     "optimise": "Deduplicate the Nix store",
     "flake-update": "Refresh nixpkgs and the other inputs; nothing is applied, but the next “Apply” brings many changes",
-    "sync": "Commit everything pending on this machine, put it on top of GitHub and push it: it reaches the other machines"
+    "sync": "Commit everything pending on this machine, put it on top of GitHub and push it: it reaches the other machines",
+    "clean": "Deletes the generations you choose, collects garbage and deduplicates, step by step"
   },
   "plan": {
     "title": "{goal} on {host}",

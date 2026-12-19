@@ -29,6 +29,8 @@ def kinds(p):
 
 @pytest.mark.parametrize("goal", GOALS)
 def test_every_goal_plans_on_a_clean_machine(goal):
+    if goal == "clean":  # every step is opt-in: tests/test_clean.py
+        return
     p = plan(goal, "status-behind.json" if goal == "receive" else "status-up_to_date.json")
     assert p["schema"] == 1 and p["goal"] == goal
     assert p["steps"], goal

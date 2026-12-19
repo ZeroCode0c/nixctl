@@ -237,6 +237,9 @@ polkit policy/rule. It accepts only:
 | `switch <store-path>` / `boot <store-path>` | validates the path, `nix-env -p /nix/var/nix/profiles/system --set <path>`, then `<path>/bin/switch-to-configuration switch\|boot` |
 | `rollback` | switches to the previous system generation |
 | `gc <days>` | `nix-collect-garbage --delete-older-than <days>d` (integer 1–3650) |
+| `generations current` / `generations keep <N> [days <D>]` / `generations days <D>` | for every profile under `/nix/var/nix/profiles` (as `nix-collect-garbage` walks it), `nix-env -p <profile> --delete-generations <n…>` for the generations the retention does not keep (§8.1); N 1–999, D 1–3650 |
+| `collect` | `nix-store --gc` |
+| `bootloader` | `switch-to-configuration boot` of the current system profile (validated as above): rewrites the boot menu from the generations that are left, without a new generation |
 | `optimise` | `nix-store --optimise` |
 
 Validation: canonical path directly under `/nix/store/`, valid store path
@@ -244,6 +247,30 @@ Validation: canonical path directly under `/nix/store/`, valid store path
 `nixos-version`. Anything else exits 64 without doing anything. Output goes
 to stdout/stderr so the run log captures it. Building always happens as the
 user before calling the helper.
+
+### 8.1 Custom cleanup (`clean`)
+
+`nixctl plan|run clean` takes its steps from flags, each opt-in, always in this
+order: `generations` (`--keep N`, `--older-than DAYS`, both, or
+`--keep-current`), `bootloader` (`--boot-entries`), `collect` (`--collect`),
+`optimise` (`--optimise`). No step → blocker `nothing_to_clean`. It needs no
+config repo. `gc --keep N` plans `generations` + `collect`.
+
+Retention: a generation **stays** if it is the current one of its profile, the
+booted system (`/run/booted-system`, system profile only), among the newest
+`keep`, or younger than `days` (link mtime, as Nix uses); with both limits,
+either keeps it. `--keep-current` keeps only the current (and booted) one and
+excludes the other two. `nixctl_lib/helper.py` (`parse_retention`, `doomed`)
+holds the rule; the planner's preview and the helper as root use the same code,
+and the helper never takes a list of generations from its caller.
+
+The `generations` step carries `retention`, `deleting` (total) and `profiles`:
+`[{"profile":"system","scope":"system|user","current":7,"kept":[…],"delete":[…],"booted":[…]}]`.
+User profiles (`$XDG_STATE_HOME/nix/profiles`) are cleaned as the user, after
+the helper call. Warnings: `clean_no_rollback` (only the current one stays),
+`clean_nothing_to_delete`, `clean_no_collect` (generations go but nothing is
+collected), `clean_boot_stale` (system generations go without `bootloader`),
+`clean_optimise_auto` (`auto-optimise-store = true`) or `clean_optimise_slow`.
 
 ## 9. Runs and events (owner B)
 

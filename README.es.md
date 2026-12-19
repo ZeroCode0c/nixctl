@@ -53,6 +53,7 @@ nixctl gestiona el clon del flake que indiquen `programs.nixctl.repo` (Home Mana
 | `nixctl run apply` / `apply-home` | Construye y activa el sistema / Home Manager |
 | `nixctl run rollback` | Vuelve a la generación anterior del sistema |
 | `nixctl run gc --older-than 14d` / `optimise` | Limpia y deduplica el almacén |
+| `nixctl plan clean --keep 5 --collect --boot-entries` | Limpieza a medida: eliges los pasos y ves qué generaciones se van |
 | `nixctl watch --current` | Sigue la acción en curso (eventos NDJSON) |
 | `nixctl runs`, `stats`, `generations`, `hosts`, `host set NOMBRE` | Historial, almacenamiento, generaciones, perfiles |
 
@@ -68,7 +69,7 @@ Todos los comandos aceptan `--json`. Códigos de salida: 0 bien, 1 el plan tiene
 
 ## Seguridad
 
-- El helper acepta cinco llamadas fijas (`switch`/`boot <ruta del store>`, `rollback`, `gc <días>`, `optimise`), comprueba que la ruta sea un sistema NixOS del almacén, se ejecuta con un entorno fijo y sale sin hacer nada ante cualquier otra cosa.
+- El helper acepta un conjunto fijo de llamadas (`switch`/`boot <ruta del store>`, `rollback`, `gc <días>`, `generations <retención>`, `collect`, `bootloader`, `optimise`), comprueba que la ruta sea un sistema NixOS del almacén, se ejecuta con un entorno fijo y sale sin hacer nada ante cualquier otra cosa.
 - polkit pide una contraseña de administrador y la recuerda unos minutos (`auth_admin_keep`), como `sudo`. Quien controle tu sesión durante ese tiempo puede activar un sistema que haya construido. Es la misma confianza que `sudo` da a un usuario de `wheel`.
 - Informa de vulnerabilidades en privado mediante los avisos de seguridad de GitHub, no en issues.
 

@@ -7,7 +7,7 @@
   "actions.cmd_watch": "sigue los eventos de una ejecución (NDJSON)",
   "actions.cmd_runs": "lista las ejecuciones recientes",
   "actions.cmd_cancel": "detiene una ejecución",
-  "actions.opt_older_than": "para gc: borra generaciones con más de DÍAS (p. ej. 14d)",
+  "actions.opt_older_than": "para gc/clean: borrar las generaciones con más de DÍAS (p. ej. 14d)",
   "actions.opt_yes": "no pide confirmación (quien llama ya confirmó)",
   "actions.plan_title": "Plan: {goal} en {host}",
   "actions.confirm_prompt": "¿Continuar? [s/N] ",
@@ -154,5 +154,34 @@
   "actions.copy_no_wayland": "No hay sesión Wayland (WAYLAND_DISPLAY no está definida).",
   "actions.copy_failed": "No se pudo copiar: {detail}",
   "actions.msg.no_polkit_agent": "Ningún agente de autenticación de polkit respondió, ni tras reiniciarlo, así que no se pudo pedir la contraseña. Arranca uno en la sesión gráfica (por ejemplo `systemctl --user start hyprpolkitagent`) y vuelve a intentarlo.",
-  "actions.msg.agent_restarted": "polkit se reinició después del agente de autenticación; reiniciando {unit} para que pueda pedir la contraseña."
+  "actions.msg.agent_restarted": "polkit se reinició después del agente de autenticación; reiniciando {unit} para que pueda pedir la contraseña.",
+  "actions.invalid_keep": "{value} no es un número de generaciones entre 1 y 999.",
+  "actions.invalid_retention": "--keep-current no se puede combinar con --keep ni con --older-than.",
+  "actions.opt_keep": "para gc/clean: conservar las N generaciones más recientes de cada perfil (con --older-than, una generación se queda si cualquiera de los dos la conserva)",
+  "actions.opt_collect": "para clean: borrar lo que ya nada usa (nix-store --gc)",
+  "actions.opt_optimise": "para clean: enlazar los archivos idénticos (nix-store --optimise)",
+  "actions.opt_boot_entries": "para clean: rehacer el menú de arranque sin las generaciones borradas",
+  "actions.step.generations_keep": {
+    "one": "Conservar solo la generación más reciente de cada perfil",
+    "other": "Conservar las {n} generaciones más recientes de cada perfil"
+  },
+  "actions.step.generations_both": {
+    "one": "Conservar la generación más reciente de cada perfil y las de menos de {days} días",
+    "other": "Conservar las {n} generaciones más recientes de cada perfil y las de menos de {days} días"
+  },
+  "actions.step.bootloader": "Rehacer el menú de arranque con las generaciones que quedan",
+  "actions.step.collect": "Borrar lo que ya nada usa (recolección de basura)",
+  "actions.issue.clean_no_rollback": "Solo se queda la generación actual: no podrás volver a un sistema anterior.",
+  "actions.issue.clean_nothing_to_delete": "Ninguna generación cumple: con estos límites se quedan todas.",
+  "actions.issue.clean_no_collect": "Borrar generaciones no libera espacio hasta recolectar la basura.",
+  "actions.issue.clean_boot_stale": "El menú de arranque seguirá mostrando las generaciones borradas hasta el próximo cambio de sistema, y ya no arrancarán.",
+  "actions.issue.clean_optimise_auto": "auto-optimise-store está activado: el almacén ya se deduplica al escribirse, así que esto rara vez libera algo y tarda minutos.",
+  "actions.issue.clean_optimise_slow": "Optimizar lee el almacén entero: puede tardar muchos minutos y mover mucho el disco.",
+  "actions.issue.nothing_to_clean": "Elige al menos un paso.",
+  "actions.msg.generations_done": "Generaciones antiguas borradas",
+  "actions.msg.collect_failed": "La recolección de basura falló.",
+  "actions.msg.collect_done": "Basura recolectada",
+  "actions.msg.bootloader_failed": "No se pudo rehacer el menú de arranque.",
+  "actions.msg.bootloader_done": "Menú de arranque rehecho",
+  "actions.done.clean": "Limpieza terminada."
 }

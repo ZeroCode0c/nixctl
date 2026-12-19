@@ -78,5 +78,7 @@
   "state.step_running.verify": "comprobando servicios",
   "state.step_running.none": "empezando",
   "state.goal.sync": "Sincronizar",
-  "state.goal_running.sync": "Sincronizando"
+  "state.goal_running.sync": "Sincronizando",
+  "state.goal.clean": "limpieza a medida",
+  "state.goal_running.clean": "Limpiando a medida"
 }

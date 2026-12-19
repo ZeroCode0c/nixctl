@@ -14,6 +14,7 @@ import threading
 import time
 from pathlib import Path
 
+from . import helper
 from . import plan as planner
 from . import runs
 from .common import Lock, NixctlError, load_config, t
@@ -574,6 +575,42 @@ def step_gc(ctx: Context, step: dict) -> str:
     return t("actions.msg.gc_done")
 
 
+def step_generations(ctx: Context, step: dict) -> str:
+    """Delete generations: the system's profiles as root (the helper decides
+    again what goes), then this user's own profiles as the user."""
+    from . import clean
+    retention = step.get("retention") or {}
+    args = planner.helper_retention(retention)
+    if not args:
+        raise StepFailed("gc_failed", t("actions.msg.gc_failed"))
+    ctx.events.write("step", step=step["id"], state="running", message=t("actions.msg.authorise"))
+    if _privileged(ctx, "generations", *args):
+        raise StepFailed("gc_failed", t("actions.msg.gc_failed"))
+    for p in clean.preview(retention, [dict(p, scope="user") for p in
+                                       helper.profile_generations(clean.user_profiles_dir())]):
+        if not p["delete"]:
+            continue
+        path = os.path.join(clean.user_profiles_dir(), p["profile"])
+        code, _ = ctx.stream(["nix-env", "-p", path, "--delete-generations", *map(str, p["delete"])])
+        if code:
+            raise StepFailed("gc_failed", t("actions.msg.gc_failed"))
+    return t("actions.msg.generations_done")
+
+
+def step_collect(ctx: Context, step: dict) -> str:
+    ctx.events.write("step", step=step["id"], state="running", message=t("actions.msg.authorise"))
+    if _privileged(ctx, "collect"):
+        raise StepFailed("collect_failed", t("actions.msg.collect_failed"))
+    return t("actions.msg.collect_done")
+
+
+def step_bootloader(ctx: Context, step: dict) -> str:
+    ctx.events.write("step", step=step["id"], state="running", message=t("actions.msg.authorise"))
+    if _privileged(ctx, "bootloader"):
+        raise StepFailed("bootloader_failed", t("actions.msg.bootloader_failed"))
+    return t("actions.msg.bootloader_done")
+
+
 def step_optimise(ctx: Context, step: dict) -> str:
     ctx.events.write("step", step=step["id"], state="running", message=t("actions.msg.authorise"))
     if _privileged(ctx, "optimise"):
@@ -592,6 +629,7 @@ HANDLERS = {
     "fetch": step_fetch, "fast_forward": step_fast_forward, "dots_sync": step_dots,
     "build": step_build, "switch": step_switch, "activate": step_activate, "verify": step_verify,
     "push": step_push, "commit": step_commit, "rebase": step_rebase, "rollback": step_rollback, "gc": step_gc, "optimise": step_optimise,
+    "generations": step_generations, "collect": step_collect, "bootloader": step_bootloader,
     "flake_update": step_flake_update,
 }
 

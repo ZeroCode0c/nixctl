@@ -78,5 +78,7 @@
   "state.step_running.verify": "checking services",
   "state.step_running.none": "starting",
   "state.goal.sync": "Sync",
-  "state.goal_running.sync": "Syncing"
+  "state.goal_running.sync": "Syncing",
+  "state.goal.clean": "custom cleanup",
+  "state.goal_running.clean": "Cleaning up (custom)"
 }

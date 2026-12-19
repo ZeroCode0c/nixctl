@@ -53,6 +53,7 @@ nixctl manages the flake checkout given by `programs.nixctl.repo` (Home Manager)
 | `nixctl run apply` / `apply-home` | Build and activate the system / Home Manager |
 | `nixctl run rollback` | Back to the previous system generation |
 | `nixctl run gc --older-than 14d` / `optimise` | Clean and deduplicate the store |
+| `nixctl plan clean --keep 5 --collect --boot-entries` | Custom cleanup: pick the steps, see which generations go |
 | `nixctl watch --current` | Follow the running action (NDJSON events) |
 | `nixctl runs`, `stats`, `generations`, `hosts`, `host set NAME` | History, storage, generations, profiles |
 
@@ -68,7 +69,7 @@ Every command takes `--json`. Exit codes: 0 ok, 1 the plan has blockers, 2 error
 
 ## Security
 
-- The helper accepts five fixed calls (`switch`/`boot <store path>`, `rollback`, `gc <days>`, `optimise`), validates that a path is a NixOS system closure in the store, runs with a fixed environment, and exits without doing anything for anything else.
+- The helper accepts a fixed set of calls (`switch`/`boot <store path>`, `rollback`, `gc <days>`, `generations <retention>`, `collect`, `bootloader`, `optimise`), validates that a path is a NixOS system closure in the store, runs with a fixed environment, and exits without doing anything for anything else.
 - polkit asks for an administrator password and keeps it for a few minutes (`auth_admin_keep`), like `sudo`. Anyone who controls your session during that window can switch to a system they built. That is the same trust `sudo` gives a `wheel` user.
 - Report vulnerabilities privately through GitHub's security advisories, not in issues.
 

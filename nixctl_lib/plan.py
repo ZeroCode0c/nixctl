@@ -11,10 +11,12 @@ import sys
 from .common import NixctlError, emit, load_config, t
 
 GOALS = ("update", "sync", "receive", "apply", "apply-home", "publish", "rollback", "gc",
-         "optimise", "flake-update")
+         "optimise", "clean", "flake-update")
 NEEDS_HOST = {"update", "apply", "apply-home"}
 WITH_DOTS = {"update", "apply", "apply-home"}
-PRIVILEGED_KINDS = {"switch", "rollback", "gc", "optimise"}
+PRIVILEGED_KINDS = {"switch", "rollback", "gc", "optimise", "generations", "collect", "bootloader"}
+# Goals that only touch the store and the profiles: no repo needed.
+STORE_GOALS = ("rollback", "gc", "optimise", "clean")
 # Goals whose diagnosis needs a fresh look at the remote (SPEC §7 rule 1).
 FETCH_GOALS = {"update", "sync", "receive", "publish"}
 
@@ -48,8 +50,94 @@ def parse_days(value: str | int | None, default: int) -> int:
     return int(text)
 
 
+def parse_keep(value: str | int | None) -> int | None:
+    """How many generations to keep in each profile (1..999)."""
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text.isdigit() or not 1 <= int(text) <= 999:
+        raise NixctlError("invalid_keep", t("actions.invalid_keep", value=value))
+    return int(text)
+
+
+def retention_of(options: dict, *, require: bool) -> dict | None:
+    """The generations to keep, from --keep / --older-than / --keep-current.
+    None when nothing was asked (and `require` is false)."""
+    keep = parse_keep(options.get("keep"))
+    days = options.get("older_than")
+    if options.get("keep_current") is True:
+        if keep is not None or days is not None:
+            raise NixctlError("invalid_retention", t("actions.invalid_retention"))
+        return {"current": True}
+    if keep is None and days is None:
+        return None if not require else {}
+    out: dict = {}
+    if keep is not None:
+        out["keep"] = keep
+    if days is not None:
+        out["days"] = parse_days(days, 14)
+    return out
+
+
+def helper_retention(retention: dict) -> list[str]:
+    """The helper's arguments for a retention (`generations …`)."""
+    if retention.get("current"):
+        return ["current"]
+    args = []
+    if retention.get("keep"):
+        args += ["keep", str(retention["keep"])]
+    if retention.get("days"):
+        args += ["days", str(retention["days"])]
+    return args
+
+
+def _clean_steps(goal: str, options: dict, facts, steps: list, warnings: list, blockers: list) -> None:
+    """`clean` (each step opt-in) and `gc --keep N` (generations, then collect)."""
+    retention = retention_of(options, require=False)
+    if goal == "gc":
+        want = {"collect": True, "bootloader": False, "optimise": False}
+    else:
+        want = {"collect": bool(options.get("collect")), "bootloader": bool(options.get("boot_entries")),
+                "optimise": bool(options.get("optimise"))}
+    info = facts(retention) if callable(facts) else (facts or {})
+    profiles = info.get("profiles") or []
+    deleting = sum(len(p.get("delete") or []) for p in profiles)
+    system_deleting = any(p.get("delete") for p in profiles if p.get("profile") == "system")
+    if retention is not None:
+        if retention.get("current"):
+            label = t("actions.step.keep_current")
+        elif retention.get("keep") and retention.get("days"):
+            label = t("actions.step.generations_both", n=retention["keep"], days=retention["days"])
+        elif retention.get("keep"):
+            label = t("actions.step.generations_keep", n=retention["keep"])
+        else:
+            label = t("actions.step.gc", days=retention["days"])
+        steps.append(_step("generations", "generations", label, retention=retention,
+                           profiles=profiles, deleting=deleting))
+        if retention.get("current") or (retention.get("keep") == 1 and not retention.get("days")):
+            warnings.append(_issue("clean_no_rollback"))
+        if profiles and not deleting:
+            warnings.append(_issue("clean_nothing_to_delete"))
+        if deleting and not want["collect"]:
+            warnings.append(_issue("clean_no_collect"))
+        if system_deleting and not want["bootloader"] and goal == "clean":
+            warnings.append(_issue("clean_boot_stale"))
+    if want["bootloader"]:
+        steps.append(_step("bootloader", "bootloader", t("actions.step.bootloader")))
+    if want["collect"]:
+        steps.append(_step("collect", "collect", t("actions.step.collect")))
+    if want["optimise"]:
+        steps.append(_step("optimise", "optimise", t("actions.step.optimise")))
+        warnings.append(_issue("clean_optimise_auto" if info.get("auto_optimise") else "clean_optimise_slow"))
+    if not steps:
+        blockers.append(_issue("nothing_to_clean"))
+
+
 def make_plan(goal: str, status: dict, config, decisions: dict | None = None, *,
-              host: str | None = None, options: dict | None = None) -> dict:
+              host: str | None = None, options: dict | None = None, facts=None) -> dict:
+    """`facts` (clean, gc --keep): {"profiles", "auto_optimise"} or a callable
+    retention -> that dict; by default it is read from the machine (clean.facts),
+    so `clean` is the one goal whose plan looks beyond the status document."""
     if goal not in GOALS:
         raise NixctlError("unknown_goal", t("actions.unknown_goal", goal=goal, goals=", ".join(GOALS)))
     decisions = decisions or {}
@@ -75,7 +163,7 @@ def make_plan(goal: str, status: dict, config, decisions: dict | None = None, *,
     if active and active.get("state") in ("queued", "running"):
         blockers.append(_issue("run_in_progress", id=active.get("id"), resolutions=["watch"]))
 
-    if goal not in ("rollback", "gc", "optimise") and (repo.get("error") or not repo.get("path")):
+    if goal not in STORE_GOALS and (repo.get("error") or not repo.get("path")):
         blockers.append(_issue("repo_unavailable", error=str(repo.get("error") or "?"),
                                resolutions=["open_terminal"]))
 
@@ -183,7 +271,14 @@ def make_plan(goal: str, status: dict, config, decisions: dict | None = None, *,
     if goal == "rollback":
         steps.append(_step("rollback", "rollback", t("actions.step.rollback")))
         steps.append(_step("verify", "verify", t("actions.step.verify"), target="system"))
-    if goal == "gc" and options.get("keep_current") is True:
+    if goal in ("gc", "clean"):
+        retention_of(options, require=False)  # refuses --keep-current with --keep/--older-than
+    if goal == "clean" or (goal == "gc" and options.get("keep") is not None):
+        if facts is None:
+            from . import clean
+            facts = clean.facts
+        _clean_steps(goal, options, facts, steps, warnings, blockers)
+    elif goal == "gc" and options.get("keep_current") is True:
         steps.append(_step("gc", "gc", t("actions.step.keep_current"), keep_current=True))
     elif goal == "gc":
         days = parse_days(options.get("older_than"), getattr(config, "gc_older_than_days", 14))
@@ -259,9 +354,7 @@ def _plan_cmd(args) -> int:
     config = load_config()
     fetch = args.fetch if args.fetch is not None else args.goal in FETCH_GOALS
     status = collect_status(config, fetch)
-    options = {"older_than": args.older_than} if args.older_than else {}
-    if args.keep_current:
-        options["keep_current"] = True
+    options = options_from_args(args)
     plan = make_plan(args.goal, status, config, parse_decide(args.decide), host=args.host, options=options)
     if args.json:
         emit(plan)
@@ -270,14 +363,32 @@ def _plan_cmd(args) -> int:
     return 0 if plan["ok"] else 1
 
 
+def options_from_args(args) -> dict:
+    options = {"older_than": args.older_than} if args.older_than else {}
+    if args.keep_current:
+        options["keep_current"] = True
+    if getattr(args, "keep", None) is not None:
+        options["keep"] = args.keep
+    for name in ("collect", "optimise", "boot_entries"):
+        if getattr(args, name, False):
+            options[name] = True
+    return options
+
+
 def add_plan_args(p) -> None:
     p.add_argument("goal", choices=GOALS)
     p.add_argument("--json", action="store_true")
     p.add_argument("--host")
     p.add_argument("--decide", action="append", metavar="ID=OPTION")
-    gc = p.add_mutually_exclusive_group()
-    gc.add_argument("--keep-current", action="store_true", help=t("actions.step.keep_current"))
-    gc.add_argument("--older-than", metavar="DAYS", help=t("actions.opt_older_than"))
+    # gc / clean: which generations stay. --keep and --older-than combine (a
+    # generation stays if either keeps it); --keep-current excludes both.
+    p.add_argument("--keep-current", action="store_true", help=t("actions.step.keep_current"))
+    p.add_argument("--keep", metavar="N", help=t("actions.opt_keep"))
+    p.add_argument("--older-than", metavar="DAYS", help=t("actions.opt_older_than"))
+    # clean: the other steps, each opt-in.
+    p.add_argument("--collect", action="store_true", help=t("actions.opt_collect"))
+    p.add_argument("--optimise", action="store_true", help=t("actions.opt_optimise"))
+    p.add_argument("--boot-entries", action="store_true", help=t("actions.opt_boot_entries"))
     g = p.add_mutually_exclusive_group()
     g.add_argument("--fetch", dest="fetch", action="store_true", default=None)
     g.add_argument("--no-fetch", dest="fetch", action="store_false")
