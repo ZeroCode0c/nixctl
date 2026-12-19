@@ -57,7 +57,7 @@ end
 local function glyphLine(glyph, color, text, textColor)
   return ui.row({ gap = 8, align = "center" }, {
     ui.glyph({ name = glyph, color = color, size = 16 }),
-    ui.label({ text = text, color = textColor or "on_surface", flexGrow = 1, maxLines = 3 }),
+    ui.label({ text = text, color = textColor or "on_surface", flexGrow = 1, maxLines = 12 }),
   })
 end
 
@@ -158,22 +158,64 @@ local function loadRuns()
   end)
 end
 
-local function openPlan(goal)
+local gcDays = "14"
+local gcIndex = 2
+local gcPresets = { 1, 7, 14, 30, 90 }
+local function gcArgs(args, retention)
+  if retention == "current" then
+    table.insert(args, "--keep-current")
+  elseif retention then
+    table.insert(args, "--older-than")
+    table.insert(args, retention)
+  end
+end
+
+local statusPicker = {}
+
+local function loadHosts(picker)
+  picker.busy, picker.error = true, nil
+  cli.json({ "hosts", "--json" }, function(result, err)
+    picker.busy, picker.error = false, err
+    picker.names = result and result.hosts
+    if not err and (type(picker.names) ~= "table" or #picker.names == 0) then
+      picker.names = nil
+      picker.error = { message = noctalia.tr("plan.no_hosts") }
+    end
+    picker.index = 1
+    for i, name in ipairs(picker.names or {}) do
+      if name == result.hostname then picker.index = i end
+    end
+    render()
+  end, 60000)
+end
+
+local function openPlan(goal, retention, selectedHost)
   plan = { goal = goal, loading = true, choices = {} }
-  tab = "status"
+  local pending = plan
+  plan.retention = retention
+  tab = goal == "gc" and "storage" or "status"
   render()
   local args = { "plan", goal, "--json" }
+  gcArgs(args, retention)
   local d = doc()
-  if d and d.machine and type(d.machine.host) == "string" then
+  local host = selectedHost or (d and d.machine and d.machine.host)
+  if type(host) == "string" and host ~= "" then
     table.insert(args, "--host")
-    table.insert(args, d.machine.host)
+    table.insert(args, host)
   end
   cli.json(args, function(p, err)
-    if plan == nil or plan.goal ~= goal then
+    if plan ~= pending then
       return
     end
     plan.loading = false
     plan.doc, plan.error = p, err
+    for _, blocker in ipairs((p and p.blockers) or {}) do
+      if blocker.code == "no_host" then
+        plan.picker = {}
+        loadHosts(plan.picker)
+        break
+      end
+    end
     if p and type(p.decisions) == "table" then
       for _, dec in ipairs(p.decisions) do
         if dec.default ~= nil then
@@ -206,6 +248,7 @@ local function startRun()
   end
   local p = plan.doc
   local args = { "run", p.goal or plan.goal, "--json", "--yes" }
+  gcArgs(args, plan.retention)
   if type(p.host) == "string" then
     table.insert(args, "--host")
     table.insert(args, p.host)
@@ -243,6 +286,51 @@ local function errorCard(err, key)
     end, noctalia.tr("copy.error")),
   }))
   return card(rows, "error_container/0.35")
+end
+
+local function hostPicker(rows, picker, pending)
+  if picker.error then table.insert(rows, errorCard(picker.error, "host")) end
+  if picker.busy then
+    table.insert(rows, muted(noctalia.tr("plan.loading")))
+  elseif not picker.names then
+    table.insert(rows, ui.button({
+      key = "load-hosts", text = noctalia.tr("plan.resolution.choose_host"),
+      onClick = function() loadHosts(picker); render() end,
+    }))
+  else
+    table.insert(rows, ui.select({
+      key = "host-list", options = picker.names, selectedIndex = picker.index - 1,
+      controlSize = "sm",
+      onChange = function(index)
+        picker.index = tonumber(index) + 1
+        render()
+      end,
+    }))
+    table.insert(rows, ui.button({
+      key = "save-host", text = noctalia.tr("plan.save_host"), controlSize = "sm",
+      onClick = function()
+        local name = picker.names[picker.index]
+        if picker.busy or not name then return end
+        picker.busy, picker.error = true, nil
+        render()
+        cli.json({ "host", "set", name, "--json" }, function(saved, err)
+          picker.busy = false
+          if not saved or saved.host ~= name then
+            picker.error = err or { message = noctalia.tr("error.invalid") }
+            render()
+            return
+          end
+          statusPicker = {}
+          noctalia.state.set("command", { action = "refresh", nonce = noctalia.nowMs() })
+          if pending and plan == pending then
+            openPlan(pending.goal, pending.retention, name)
+          else
+            render()
+          end
+        end, 60000)
+      end,
+    }))
+  end
 end
 
 local function goalButton(goal, variant, enabled)
@@ -347,6 +435,9 @@ local function statusTab()
       repo.dirty and "tertiary" or nil),
     kv(noctalia.tr("status.remote"), remoteText, remoteColor),
   }
+  if not m.host or m.host_source == "hostname" then
+    hostPicker(repoRows, statusPicker, nil)
+  end
   if remote.checked_at then
     table.insert(repoRows, muted(noctalia.tr("status.checked", { when = fmt.ago(remote.checked_at) })))
   end
@@ -510,9 +601,14 @@ local function planView()
           end
           table.insert(rows, muted("  " .. tostring(path)))
         end
+        if b.code == "no_host" and plan.picker then
+          hostPicker(rows, plan.picker, plan)
+        end
         local res = {}
         for _, r in ipairs(b.resolutions or {}) do
-          table.insert(res, noctalia.tr("plan.resolution." .. tostring(r)))
+          if r ~= "choose_host" then
+            table.insert(res, noctalia.tr("plan.resolution." .. tostring(r)))
+          end
         end
         if #res > 0 then
           table.insert(rows, muted("→ " .. table.concat(res, " · ")))
@@ -575,12 +671,13 @@ local function planView()
     local rows = { heading(noctalia.tr("plan.steps")) }
     for i, step in ipairs(p.steps or {}) do
       local label = `{i}. {step.label or step.id}`
-      local children = { ui.label({ text = label, flexGrow = 1, maxLines = 2 }) }
+      table.insert(rows, ui.label({ key = "step-" .. tostring(step.id), text = label, maxLines = 12 }))
       if step.privileged then
-        table.insert(children, ui.glyph({ name = "lock", color = "tertiary", size = 14 }))
-        table.insert(children, muted(noctalia.tr("plan.privileged")))
+        table.insert(rows, ui.row({ gap = 6, align = "center" }, {
+          ui.glyph({ name = "lock", color = "tertiary", size = 14 }),
+          muted(noctalia.tr("plan.privileged")),
+        }))
       end
-      table.insert(rows, ui.row({ key = "step-" .. tostring(step.id), gap = 6, align = "center" }, children))
     end
     table.insert(out, card(rows))
     if p.ok == false then
@@ -662,7 +759,7 @@ local function runTab()
       ui.glyph({ name = fmt.STEP_GLYPH[st] or "circle", color = fmt.STEP_COLOR[st] or "on_surface_variant", size = 16 }),
       ui.column({ gap = 2, flexGrow = 1 }, {
         ui.label({ text = tostring(s.label or s.id), color = st == "pending" and "on_surface_variant" or "on_surface" }),
-        s.message and muted(tostring(s.message), { maxLines = 2 }) or nil,
+        s.message and muted(tostring(s.message), { maxLines = 12 }) or nil,
       }),
     }
     if s.privileged then
@@ -741,7 +838,7 @@ local function generationRows(items)
     local size = g.closure_bytes and fmt.bytes(g.closure_bytes) or noctalia.tr("storage.size_unknown")
     local rev = g.revision and string.sub(tostring(g.revision), 1, 7) or "—"
     table.insert(rows, ui.row({ key = "gen-" .. tostring(g.number), gap = 8, align = "center" }, {
-      ui.label({ text = `#{g.number}`, color = g.current and "primary" or "on_surface", fontWeight = g.current and "bold" or "normal", width = 48 }),
+      ui.label({ text = g.number and `#{g.number}` or "—", color = g.current and "primary" or "on_surface", fontWeight = g.current and "bold" or "normal", width = 48 }),
       ui.label({ text = fmt.when(g.date), fontSize = 12, width = 100 }),
       ui.label({ text = rev, fontSize = 12, color = "on_surface_variant", width = 60 }),
       ui.label({ text = size, fontSize = 12, flexGrow = 1 }),
@@ -751,8 +848,46 @@ local function generationRows(items)
   return rows
 end
 
+-- The optional external viewer (setting `storage_advanced_view`). The viewer runs
+-- detached, without a shell, and reads the engine on its own: the panel only gets out
+-- of its way. The setting is read again on click, in case it changed meanwhile.
+local function openAdvancedView()
+  local viewer = cli.advancedView()
+  if viewer == nil then
+    render()
+    return
+  end
+  if noctalia.runAsync(viewer) then
+    panel.close()
+  else
+    noctalia.notifyError(noctalia.tr("storage.advanced_failed"), viewer[1])
+  end
+end
+
+local function advancedViewRow()
+  if cli.advancedView() == nil then
+    return nil
+  end
+  return ui.row({ justify = "end" }, {
+    ui.button({
+      key = "storage-advanced",
+      text = noctalia.tr("storage.advanced"),
+      glyph = "chart-treemap",
+      tooltip = noctalia.tr("storage.advanced_hint"),
+      variant = "outline",
+      controlSize = "sm",
+      onClick = openAdvancedView,
+    }),
+  })
+end
+
 local function storageTab()
   local out = {}
+  -- Above everything, so it is there even when `nixctl stats` fails or is loading.
+  local advanced = advancedViewRow()
+  if advanced then
+    table.insert(out, advanced)
+  end
   if statsError then
     table.insert(out, errorCard(statsError, "stats"))
     return out
@@ -800,6 +935,7 @@ local function storageTab()
       muted(fmt.when(hist[1].t)), muted(fmt.when(hist[#hist].t)),
     }))
   end
+  table.insert(storeRows, goalButton("optimise", "outline"))
   table.insert(out, card(storeRows))
 
   -- Generations
@@ -819,10 +955,49 @@ local function storageTab()
   end
   table.insert(out, card(genRows))
 
-  table.insert(out, ui.row({ gap = 8 }, {
-    goalButton("gc", "outline"),
-    goalButton("optimise", "outline"),
-  }))
+  local options = {}
+  for _, n in ipairs(gcPresets) do
+    table.insert(options, noctalia.trp("storage.gc_age", n))
+  end
+  table.insert(options, noctalia.tr("storage.gc_custom"))
+  table.insert(options, noctalia.tr("storage.gc_current"))
+  local custom = gcIndex == #gcPresets
+  local current = gcIndex == #gcPresets + 1
+  local days = gcPresets[gcIndex + 1]
+  if custom and string.match(gcDays, "^%d+$") then days = tonumber(gcDays) end
+  local valid = days ~= nil and days >= 1 and days <= 3650
+  local controls = {
+    ui.select({
+      key = "gc-mode", options = options, selectedIndex = gcIndex, flexGrow = 1, controlSize = "sm",
+      onChange = function(index)
+        gcIndex = tonumber(index) or 2
+        render()
+      end,
+    }),
+    ui.button({
+      key = "goal-gc", text = noctalia.tr("storage.gc_review"), variant = "primary",
+      controlSize = "sm", enabled = (current or valid) and not runActive(),
+      onClick = function()
+        if current or valid then openPlan("gc", current and "current" or tostring(days)) end
+      end,
+    }),
+  }
+  local cleanup = { heading(fmt.goalLabel("gc")), ui.row({ gap = 8, align = "center" }, controls) }
+  if custom then
+    table.insert(cleanup, ui.row({ gap = 8, align = "center" }, {
+      ui.input({
+        key = "gc-days", value = gcDays, width = 88, controlSize = "sm",
+        onChange = function(value)
+          gcDays = tostring(value)
+          render()
+        end,
+      }),
+      muted(noctalia.tr("storage.gc_days"), { color = valid and "on_surface_variant" or "error" }),
+    }))
+  elseif current then
+    table.insert(cleanup, glyphLine("alert-triangle", "tertiary", noctalia.tr("storage.gc_warning")))
+  end
+  table.insert(out, card(cleanup))
   return out
 end
 

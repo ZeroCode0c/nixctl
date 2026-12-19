@@ -340,6 +340,8 @@ def _confirm(the_plan: dict) -> bool:
 def _run_cmd(args) -> int:
     decisions = planner.parse_decide(args.decide)
     options = {"older_than": args.older_than} if args.older_than else {}
+    if args.keep_current:
+        options["keep_current"] = True
     status = None
     if not args.yes:
         if args.json:

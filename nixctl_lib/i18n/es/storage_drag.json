@@ -1,0 +1,39 @@
+{
+  "storage_drag.a.remove": "Quitar {name}",
+  "storage_drag.a.drop_result": "Borrar el enlace result",
+  "storage_drag.a.drop_direnv": "Borrar el enlace de direnv",
+  "storage_drag.a.drop_other": "Borrar el enlace",
+  "storage_drag.a.gens_system": "Borrar generaciones viejas del sistema",
+  "storage_drag.a.gens_home": "Borrar generaciones viejas de Home Manager",
+  "storage_drag.a.gens_profile": "Borrar generaciones viejas del perfil",
+  "storage_drag.drag.title": "{app} arrastra {dep}",
+  "storage_drag.drag.explanation": "{app} pesa {own} por sí mismo, pero necesita {dep} ({n}), que ningún otro programa usa. Quitarlo libera unos {total}.",
+  "storage_drag.leak.title": "{app} conserva {tool} en ejecución",
+  "storage_drag.leak.explanation": "{tool} es una herramienta de compilación o un archivo de desarrollo; llega a {app} a través de {via} y suma {n} que nada de tu configuración pide. Suele ser un fallo de empaquetado que conviene avisar al paquete; quitar {app} lo libera.",
+  "storage_drag.leak.explanation_direct": "{tool} es una herramienta de compilación o un archivo de desarrollo, pero {app} lo referencia directamente y suma {n} que nada de tu configuración pide. Suele ser un fallo de empaquetado que conviene avisar al paquete; quitar {app} lo libera.",
+  "storage_drag.heavy.title": "{app} pesa {n} por sí mismo",
+  "storage_drag.heavy.explanation": "Son sus propios archivos, no sus dependencias. Si ya no lo usas, quitarlo libera {n}.",
+  "storage_drag.root.title_result": "Un resultado de compilación olvidado retiene {n}",
+  "storage_drag.root.title_direnv": "Un entorno de direnv retiene {n}",
+  "storage_drag.root.title_other": "Una raíz de gc de más retiene {n}",
+  "storage_drag.root.explanation": "{link} mantiene vivo {dep}{age}. Borrar el enlace (no el proyecto) lo libera.",
+  "storage_drag.root.age": {
+    "one": ", sin tocar desde hace {days} día",
+    "other": ", sin tocar desde hace {days} días"
+  },
+  "storage_drag.gens.title": "Las generaciones viejas retienen {n}",
+  "storage_drag.gens.explanation_system": {
+    "one": "La generación {numbers} del sistema conserva cosas que la actual ya no usa, como {dep}. Borrarla quita la opción de volver a ella desde el menú de arranque o con nixos-rebuild --rollback.",
+    "other": "Las generaciones {numbers} del sistema conservan cosas que la actual ya no usa, como {dep}. Borrarlas quita la opción de volver a ellas desde el menú de arranque o con nixos-rebuild --rollback."
+  },
+  "storage_drag.gens.explanation_home": {
+    "one": "La generación {numbers} de Home Manager conserva cosas que la actual ya no usa, como {dep}. Borrarla quita la opción de volver a ella.",
+    "other": "Las generaciones {numbers} de Home Manager conservan cosas que la actual ya no usa, como {dep}. Borrarlas quita la opción de volver a ellas."
+  },
+  "storage_drag.gens.explanation_profile": {
+    "one": "La generación {numbers} del perfil conserva cosas que la actual ya no usa, como {dep}. Borrarla quita la opción de volver a ella.",
+    "other": "Las generaciones {numbers} del perfil conservan cosas que la actual ya no usa, como {dep}. Borrarlas quita la opción de volver a ellas."
+  },
+  "storage_drag.reboot.title": "Reinicia para poder liberar {n}",
+  "storage_drag.reboot.explanation": "Sigues arrancado en la generación {booted}, que mantiene vivo el sistema anterior (tras actualizar el flake, casi todo). Cuando reinicies en la actual, borrar las generaciones viejas liberará unos {later}; hoy solo {now}."
+}

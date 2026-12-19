@@ -159,10 +159,31 @@ def test_dynamic_translation_families_are_complete():
 
 def test_run_async_always_uses_argv():
     for path, text in source_text().items():
+        # A local is fine only when it holds the validated viewer argv (cli.advancedView()).
+        viewers = set(re.findall(r"local\s+(\w+)\s*=\s*cli\.advancedView\(\)", text))
         for m in re.finditer(r"noctalia\.runAsync\(\s*([^\s,)]+)", text):
             arg = m.group(1)
-            assert arg.startswith("{") or arg.startswith(("M.argv(", "cli.argv(")), \
+            assert arg.startswith("{") or arg.startswith(("M.argv(", "cli.argv(")) or arg in viewers, \
                 f"{path.name}: runAsync with a non-argv command: {arg}"
+
+
+def test_advanced_view_setting_is_an_argv_list_and_never_a_shell():
+    setting = next(s for s in manifest()["setting"] if s["key"] == "storage_advanced_view")
+    assert setting["type"] == "string_list" and setting["default"] == []
+    cats = catalogs()
+    for lang in ("en", "es"):
+        for key in ("storage.advanced", "storage.advanced_hint", "storage.advanced_failed",
+                    "settings.storage_advanced_view.label", "settings.storage_advanced_view.description"):
+            assert cats[lang].get(key), (lang, key)
+    assert cats["es"]["storage.advanced"] == "Vista avanzada"
+    assert cats["es"]["storage.advanced_hint"] == "Mapa de qué ocupa el almacén y por qué"
+    cli = (PLUGIN / "lib" / "cli.luau").read_text(encoding="utf-8")
+    body = re.search(r"function M\.advancedView\(\)([\s\S]*?)\nend\n", cli).group(1)
+    # The viewer argv is handed over as is: never joined, quoted or passed to a shell.
+    assert not re.search(r"concat|M\.shell|M\.quote|runStream|/bin/sh|runInTerminal", body)
+    panel = (PLUGIN / "panel.luau").read_text(encoding="utf-8")
+    assert re.search(r"local viewer = cli\.advancedView\(\)[\s\S]*?noctalia\.runAsync\(viewer\)\s*then", panel), \
+        "viewer is spawned detached (no callback) from the validated argv"
 
 
 def test_run_stream_is_quoted():

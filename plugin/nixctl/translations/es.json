@@ -21,6 +21,10 @@
     "terminal_command": {
       "label": "Comando de terminal",
       "description": "Lo que ejecuta «Abrir terminal»."
+    },
+    "storage_advanced_view": {
+      "label": "Vista avanzada del almacén",
+      "description": "Comando (programa y argumentos, sin shell) de la vista avanzada del almacén. Vacío oculta el botón."
     }
   },
   "level": {
@@ -133,7 +137,10 @@
       "keep": "Conservar aquí",
       "import": "Importar al repositorio"
     },
+    "save_host": "Guardar perfil",
+    "no_hosts": "El flake no contiene perfiles de host.",
     "resolution": {
+      "choose_host": "Elegir perfil de host",
       "commit": "haz commit de tus cambios",
       "review_dots": "revisa los dotfiles",
       "open_terminal": "abre una terminal",
@@ -163,13 +170,25 @@
     "generations": "Generaciones",
     "system_gens": "Sistema",
     "home_gens": "Home Manager",
+    "gc_age": {
+      "one": "Más de {count} día",
+      "other": "Más de {count} días"
+    },
+    "gc_custom": "Personalizar plazo",
+    "gc_current": "Solo la actual por perfil",
+    "gc_review": "Revisar",
+    "gc_days": "Días (1–3650)",
+    "gc_warning": "Perderás las generaciones anteriores de cada perfil y no podrás volver a ellas.",
     "gc_roots": {
       "one": "{count} raíz de GC",
       "other": "{count} raíces de GC"
     },
     "current": "actual",
     "booted": "arrancada",
-    "size_unknown": "tamaño sin medir"
+    "size_unknown": "tamaño sin medir",
+    "advanced": "Vista avanzada",
+    "advanced_hint": "Mapa de qué ocupa el almacén y por qué",
+    "advanced_failed": "No se pudo abrir la vista avanzada"
   },
   "history": {
     "empty": "Aún no hay ejecuciones.",

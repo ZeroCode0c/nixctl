@@ -68,6 +68,16 @@ description_key = "settings.terminal_command.description"
 default = "NIX"
 advanced = true
 
+# Storage tab "Advanced view" button: the command (argv, no shell) of an external viewer.
+# Empty = no button. Home Manager: programs.nixctl.storage.advancedView.
+[[setting]]
+key = "storage_advanced_view"
+type = "string_list"
+label_key = "settings.storage_advanced_view.label"
+description_key = "settings.storage_advanced_view.description"
+default = []
+advanced = true
+
 [[service]]
 id = "service"
 entry = "service.luau"

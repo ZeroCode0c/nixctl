@@ -1,0 +1,42 @@
+{
+  "_meta": {
+    "name": "Español"
+  },
+  "storage_runtimes.older": "más viejo",
+  "storage_runtimes.newer": "distinto",
+  "storage_runtimes.nothing_declared": "Nada de lo que declaraste",
+  "storage_runtimes.declared": " (declarado)",
+  "storage_runtimes.the_system": "el sistema",
+  "storage_runtimes.u_title": "{input} trae su propio nixpkgs",
+  "storage_runtimes.u_title_noinput": {
+    "one": "{apps} sale de otro nixpkgs",
+    "other": "{apps} salen de otro nixpkgs"
+  },
+  "storage_runtimes.u_body": {
+    "one": "{apps} está compilado contra un nixpkgs {age} (glibc {glibc}) y arrastra sus propias copias de {parallel}.",
+    "other": "{apps} están compilados contra un nixpkgs {age} (glibc {glibc}) y arrastran sus propias copias de {parallel}."
+  },
+  "storage_runtimes.u_body_bare": {
+    "one": "{apps} está compilado contra un nixpkgs {age} (glibc {glibc}).",
+    "other": "{apps} están compilados contra un nixpkgs {age} (glibc {glibc})."
+  },
+  "storage_runtimes.u_fix": "Hacer que {input} siga a tu nixpkgs libera unos {size}.",
+  "storage_runtimes.u_fix_guess": "Hacer que su input ({input}?) siga a tu nixpkgs libera unos {size}.",
+  "storage_runtimes.u_fix_noinput": "No viene de un input del flake (¿un paquete viejo fijado a mano?); compilarlo desde tu nixpkgs liberaría unos {size}.",
+  "storage_runtimes.a_follows": "Que {input} siga a tu nixpkgs",
+  "storage_runtimes.a_use_main": "Usar tu nixpkgs en vez de {input}",
+  "storage_runtimes.r_title": {
+    "one": "Tienes {count} versión de {label}",
+    "other": "Tienes {count} versiones de {label}"
+  },
+  "storage_runtimes.r_pulled": "{label} {version}: {apps}",
+  "storage_runtimes.r_fix_swap": "Usar {to} en vez de {app} libera unos {size}.",
+  "storage_runtimes.r_fix_unify": "Compilar todo con {label} {keep} liberaría unos {size}, pero requiere overrides.",
+  "storage_runtimes.r_also_foreign": "{label} {version} viene además del nixpkgs de {input} (mira ese aviso).",
+  "storage_runtimes.a_swap": "Usar {to} en vez de {app}",
+  "storage_runtimes.a_unify": "Compilar todo con {label} {keep}",
+  "storage_runtimes.p_title_old": "Un {label} {version} viejo convive con el {main}",
+  "storage_runtimes.p_title": "Un segundo {label} {version} convive con el {main}",
+  "storage_runtimes.p_body_via": "{app} arrastra {via}, que arrastra {label} {version} desde la copia de nixpkgs propia de {input}.",
+  "storage_runtimes.p_body": "{app} arrastra {label} {version} desde la copia de nixpkgs propia de {input}."
+}

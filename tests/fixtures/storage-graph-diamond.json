@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "roots": [
+    {
+      "id": "r:a",
+      "kind": "system",
+      "path": "/nix/store/rvlz879nydpvmd7sjm3ib8kcaii11j3v-top-1",
+      "label": "r:a",
+      "link": null,
+      "generation": null,
+      "current": true,
+      "protected": true
+    }
+  ],
+  "paths": {
+    "/nix/store/9m1293vb15sq4s7zw38yffyz6xnmhgcn-bottom-1": {
+      "narSize": 100000000,
+      "references": [
+        "/nix/store/9m1293vb15sq4s7zw38yffyz6xnmhgcn-bottom-1"
+      ]
+    },
+    "/nix/store/bs3sw0sds15kdg96rrjhpkqdgrc08brx-left-1": {
+      "narSize": 10000000,
+      "references": [
+        "/nix/store/9m1293vb15sq4s7zw38yffyz6xnmhgcn-bottom-1"
+      ]
+    },
+    "/nix/store/0gmmscan27xcvh30pw1xx2gw2jfd75gq-right-1": {
+      "narSize": 20000000,
+      "references": [
+        "/nix/store/9m1293vb15sq4s7zw38yffyz6xnmhgcn-bottom-1"
+      ]
+    },
+    "/nix/store/rvlz879nydpvmd7sjm3ib8kcaii11j3v-top-1": {
+      "narSize": 1000000,
+      "references": [
+        "/nix/store/0gmmscan27xcvh30pw1xx2gw2jfd75gq-right-1",
+        "/nix/store/bs3sw0sds15kdg96rrjhpkqdgrc08brx-left-1"
+      ]
+    }
+  }
+}

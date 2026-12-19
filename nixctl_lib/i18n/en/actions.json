@@ -72,6 +72,7 @@
     "other": "Send {n} commits to GitHub"
   },
   "actions.step.rollback": "Go back to the previous generation",
+  "actions.step.keep_current": "Delete all generations except the current one in each profile. Rollback options will be lost.",
   "actions.step.gc": "Delete generations older than {days} days",
   "actions.step.optimise": "Deduplicate the Nix store",
   "actions.step.flake_update": "Update the flake inputs",

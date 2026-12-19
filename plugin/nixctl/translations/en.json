@@ -21,6 +21,10 @@
     "terminal_command": {
       "label": "Terminal command",
       "description": "What “Open terminal” runs."
+    },
+    "storage_advanced_view": {
+      "label": "Advanced storage view",
+      "description": "Command (program and arguments, no shell) of the advanced storage view. Empty hides the button."
     }
   },
   "level": {
@@ -133,7 +137,10 @@
       "keep": "Keep here",
       "import": "Import into the repo"
     },
+    "save_host": "Save profile",
+    "no_hosts": "The flake has no host profiles.",
     "resolution": {
+      "choose_host": "Choose host profile",
       "commit": "commit your changes",
       "review_dots": "review the dotfiles",
       "open_terminal": "open a terminal",
@@ -163,13 +170,25 @@
     "generations": "Generations",
     "system_gens": "System",
     "home_gens": "Home Manager",
+    "gc_age": {
+      "one": "Older than {count} day",
+      "other": "Older than {count} days"
+    },
+    "gc_custom": "Custom age",
+    "gc_current": "Only current per profile",
+    "gc_review": "Review",
+    "gc_days": "Days (1–3650)",
+    "gc_warning": "Previous generations of each profile will be lost. You cannot roll back to them.",
     "gc_roots": {
       "one": "{count} GC root",
       "other": "{count} GC roots"
     },
     "current": "current",
     "booted": "booted",
-    "size_unknown": "size not measured"
+    "size_unknown": "size not measured",
+    "advanced": "Advanced view",
+    "advanced_hint": "Map of what fills the store and why",
+    "advanced_failed": "Could not open the advanced view"
   },
   "history": {
     "empty": "No runs yet.",

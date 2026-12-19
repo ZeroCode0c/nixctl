@@ -1,0 +1,3887 @@
+{
+ "about": "Store path names (no hashes) from a NixOS desktop, with the split naming.py must produce. \"differs\" notes where it deliberately departs from builtins.parseDrvName or the deriver.",
+ "names": [
+  {
+   "name": "02overridedns",
+   "pname": "02overridedns",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "NetworkManager.conf",
+   "pname": "NetworkManager.conf",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "SDL2-2.30.6",
+   "pname": "SDL2",
+   "version": "2.30.6",
+   "output": "out",
+   "family": "SDL2"
+  },
+  {
+   "name": "SDL2_ttf-2.24.0",
+   "pname": "SDL2_ttf",
+   "version": "2.24.0",
+   "output": "out",
+   "family": "SDL2_ttf"
+  },
+  {
+   "name": "VBoxGuestAdditions_7.2.22.iso",
+   "pname": "VBoxGuestAdditions_7.2.22.iso",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "X-Restart-Triggers-NetworkManager-dispatcher",
+   "pname": "X-Restart-Triggers-NetworkManager-dispatcher",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "X-Restart-Triggers-resolvconf",
+   "pname": "X-Restart-Triggers-resolvconf",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "X-Restart-Triggers-systemd-journald-",
+   "pname": "X-Restart-Triggers-systemd-journald-",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "X-Restart-Triggers-systemd-timesyncd",
+   "pname": "X-Restart-Triggers-systemd-timesyncd",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "acl-2.3.2",
+   "pname": "acl",
+   "version": "2.3.2",
+   "output": "out",
+   "family": "acl"
+  },
+  {
+   "name": "adjunctions-4.4.4-doc",
+   "pname": "adjunctions",
+   "version": "4.4.4",
+   "output": "doc",
+   "family": "adjunctions"
+  },
+  {
+   "name": "aeson-pretty-0.8.10",
+   "pname": "aeson-pretty",
+   "version": "0.8.10",
+   "output": "out",
+   "family": "aeson-pretty"
+  },
+  {
+   "name": "all",
+   "pname": "all",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "all-plugins",
+   "pname": "all-plugins",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "appimage-run-0-bwrap",
+   "pname": "appimage-run",
+   "version": "0-bwrap",
+   "output": "out",
+   "family": "appimage-run-bwrap"
+  },
+  {
+   "name": "appimage-run-0-fhsenv-profile",
+   "pname": "appimage-run",
+   "version": "0-fhsenv-profile",
+   "output": "out",
+   "family": "appimage-run-fhsenv-profile"
+  },
+  {
+   "name": "appimage-run-0-fhsenv-rootfs",
+   "pname": "appimage-run",
+   "version": "0-fhsenv-rootfs",
+   "output": "out",
+   "family": "appimage-run-fhsenv-rootfs"
+  },
+  {
+   "name": "appimage-run-0-init",
+   "pname": "appimage-run",
+   "version": "0-init",
+   "output": "out",
+   "family": "appimage-run-init"
+  },
+  {
+   "name": "asn1-types-0.3.4",
+   "pname": "asn1-types",
+   "version": "0.3.4",
+   "output": "out",
+   "family": "asn1-types"
+  },
+  {
+   "name": "at-spi2-core-2.62.1",
+   "pname": "at-spi2-core",
+   "version": "2.62.1",
+   "output": "out",
+   "family": "at-spi2-core"
+  },
+  {
+   "name": "audible-cli-0.3.3",
+   "pname": "audible-cli",
+   "version": "0.3.3",
+   "output": "out",
+   "family": "audible-cli"
+  },
+  {
+   "name": "auto-update-0.2.6-doc",
+   "pname": "auto-update",
+   "version": "0.2.6",
+   "output": "doc",
+   "family": "auto-update"
+  },
+  {
+   "name": "aws-c-sdkutils-1.0.0",
+   "pname": "aws-c-sdkutils",
+   "version": "1.0.0",
+   "output": "out",
+   "family": "aws-c-sdkutils"
+  },
+  {
+   "name": "base16-bytestring-1.0.2.0-doc",
+   "pname": "base16-bytestring",
+   "version": "1.0.2.0",
+   "output": "doc",
+   "family": "base16-bytestring"
+  },
+  {
+   "name": "bash-5.3p3",
+   "pname": "bash",
+   "version": "5.3p3",
+   "output": "out",
+   "family": "bash"
+  },
+  {
+   "name": "bash-interactive-5.3p20-info",
+   "pname": "bash-interactive",
+   "version": "5.3p20",
+   "output": "info",
+   "family": "bash-interactive"
+  },
+  {
+   "name": "beeper-4.3.308-bwrap",
+   "pname": "beeper",
+   "version": "4.3.308-bwrap",
+   "output": "out",
+   "family": "beeper-bwrap"
+  },
+  {
+   "name": "beeper-4.3.308-extracted",
+   "pname": "beeper",
+   "version": "4.3.308-extracted",
+   "output": "out",
+   "family": "beeper-extracted"
+  },
+  {
+   "name": "beeper-4.3.308-fhsenv-profile",
+   "pname": "beeper",
+   "version": "4.3.308-fhsenv-profile",
+   "output": "out",
+   "family": "beeper-fhsenv-profile"
+  },
+  {
+   "name": "beeper-4.3.308-fhsenv-rootfs",
+   "pname": "beeper",
+   "version": "4.3.308-fhsenv-rootfs",
+   "output": "out",
+   "family": "beeper-fhsenv-rootfs"
+  },
+  {
+   "name": "beeper-4.3.308-init",
+   "pname": "beeper",
+   "version": "4.3.308-init",
+   "output": "out",
+   "family": "beeper-init"
+  },
+  {
+   "name": "bind-9.20.31-dnsutils",
+   "pname": "bind",
+   "version": "9.20.31",
+   "output": "dnsutils",
+   "family": "bind"
+  },
+  {
+   "name": "bind-9.20.31-lib",
+   "pname": "bind",
+   "version": "9.20.31",
+   "output": "lib",
+   "family": "bind"
+  },
+  {
+   "name": "binfmt_nixos.conf",
+   "pname": "binfmt_nixos.conf",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "bottom.toml",
+   "pname": "bottom.toml",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "brotli-1.2.1-dev",
+   "pname": "brotli",
+   "version": "1.2.1",
+   "output": "dev",
+   "family": "brotli"
+  },
+  {
+   "name": "btrfs-progs-6.10.1",
+   "pname": "btrfs-progs",
+   "version": "6.10.1",
+   "output": "out",
+   "family": "btrfs-progs"
+  },
+  {
+   "name": "btrfs-progs-7.3-man",
+   "pname": "btrfs-progs",
+   "version": "7.3",
+   "output": "man",
+   "family": "btrfs-progs"
+  },
+  {
+   "name": "bzip2-1.0.8-man",
+   "pname": "bzip2",
+   "version": "1.0.8",
+   "output": "man",
+   "family": "bzip2"
+  },
+  {
+   "name": "cairo-1.18.4",
+   "pname": "cairo",
+   "version": "1.18.4",
+   "output": "out",
+   "family": "cairo"
+  },
+  {
+   "name": "charset-0.3.12-doc",
+   "pname": "charset",
+   "version": "0.3.12",
+   "output": "doc",
+   "family": "charset"
+  },
+  {
+   "name": "check-link-targets.sh",
+   "pname": "check-link-targets.sh",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "chromaprint-1.5.1",
+   "pname": "chromaprint",
+   "version": "1.5.1",
+   "output": "out",
+   "family": "chromaprint"
+  },
+  {
+   "name": "chromium-unwrapped-158.0.8127.36",
+   "pname": "chromium-unwrapped",
+   "version": "158.0.8127.36",
+   "output": "out",
+   "family": "chromium-unwrapped"
+  },
+  {
+   "name": "chromium-unwrapped-158.0.8127.36-sandbox",
+   "pname": "chromium-unwrapped",
+   "version": "158.0.8127.36",
+   "output": "sandbox",
+   "family": "chromium-unwrapped"
+  },
+  {
+   "name": "cinnamon-desktop-6.6.2",
+   "pname": "cinnamon-desktop",
+   "version": "6.6.2",
+   "output": "out",
+   "family": "cinnamon-desktop"
+  },
+  {
+   "name": "clang-21.1.8-lib",
+   "pname": "clang",
+   "version": "21.1.8",
+   "output": "lib",
+   "family": "clang"
+  },
+  {
+   "name": "clang-22.0.0-rocm-lib",
+   "pname": "clang",
+   "version": "22.0.0-rocm",
+   "output": "lib",
+   "family": "clang"
+  },
+  {
+   "name": "clay-0.16.1-doc",
+   "pname": "clay",
+   "version": "0.16.1",
+   "output": "doc",
+   "family": "clay"
+  },
+  {
+   "name": "clock-0.8.4-doc",
+   "pname": "clock",
+   "version": "0.8.4",
+   "output": "doc",
+   "family": "clock"
+  },
+  {
+   "name": "cmatrix-2.0",
+   "pname": "cmatrix",
+   "version": "2.0",
+   "output": "out",
+   "family": "cmatrix"
+  },
+  {
+   "name": "cmdargs-0.10.22-doc",
+   "pname": "cmdargs",
+   "version": "0.10.22",
+   "output": "doc",
+   "family": "cmdargs"
+  },
+  {
+   "name": "codec2-1.2.0-lib",
+   "pname": "codec2",
+   "version": "1.2.0",
+   "output": "lib",
+   "family": "codec2"
+  },
+  {
+   "name": "colourista-0.1.0.2-doc",
+   "pname": "colourista",
+   "version": "0.1.0.2",
+   "output": "doc",
+   "family": "colourista"
+  },
+  {
+   "name": "config.ini",
+   "pname": "config.ini",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "copy-extra-files",
+   "pname": "copy-extra-files",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "coreutils-9.5",
+   "pname": "coreutils",
+   "version": "9.5",
+   "output": "out",
+   "family": "coreutils"
+  },
+  {
+   "name": "cppcheck-2.22.0",
+   "pname": "cppcheck",
+   "version": "2.22.0",
+   "output": "out",
+   "family": "cppcheck"
+  },
+  {
+   "name": "cpufrequtils-008-lib",
+   "pname": "cpufrequtils",
+   "version": "008",
+   "output": "lib",
+   "family": "cpufrequtils"
+  },
+  {
+   "name": "crypto-token-0.1.2-doc",
+   "pname": "crypto-token",
+   "version": "0.1.2",
+   "output": "doc",
+   "family": "crypto-token"
+  },
+  {
+   "name": "crypton-1.0.6",
+   "pname": "crypton",
+   "version": "1.0.6",
+   "output": "out",
+   "family": "crypton"
+  },
+  {
+   "name": "crypton-x509-1.7.7-doc",
+   "pname": "crypton-x509",
+   "version": "1.7.7",
+   "output": "doc",
+   "family": "crypton-x509"
+  },
+  {
+   "name": "crypton-x509-store-1.6.14-doc",
+   "pname": "crypton-x509-store",
+   "version": "1.6.14",
+   "output": "doc",
+   "family": "crypton-x509-store"
+  },
+  {
+   "name": "cups-2.4.19-man",
+   "pname": "cups",
+   "version": "2.4.19",
+   "output": "man",
+   "family": "cups"
+  },
+  {
+   "name": "cups-2.4.20-dev",
+   "pname": "cups",
+   "version": "2.4.20",
+   "output": "dev",
+   "family": "cups"
+  },
+  {
+   "name": "curl-8.9.1",
+   "pname": "curl",
+   "version": "8.9.1",
+   "output": "out",
+   "family": "curl"
+  },
+  {
+   "name": "dbus-1.16.2-lib",
+   "pname": "dbus",
+   "version": "1.16.2",
+   "output": "lib",
+   "family": "dbus"
+  },
+  {
+   "name": "dbus-1.16.4-doc",
+   "pname": "dbus",
+   "version": "1.16.4",
+   "output": "doc",
+   "family": "dbus"
+  },
+  {
+   "name": "dconf-51.0-lib",
+   "pname": "dconf",
+   "version": "51.0",
+   "output": "lib",
+   "family": "dconf"
+  },
+  {
+   "name": "dependent-map-0.4.0.1-doc",
+   "pname": "dependent-map",
+   "version": "0.4.0.1",
+   "output": "doc",
+   "family": "dependent-map"
+  },
+  {
+   "name": "desktops",
+   "pname": "desktops",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "disable-breaking-updates.py",
+   "pname": "disable-breaking-updates.py",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "discord-1.0.168-bwrap",
+   "pname": "discord",
+   "version": "1.0.168-bwrap",
+   "output": "out",
+   "family": "discord-bwrap"
+  },
+  {
+   "name": "discord-1.0.168-fhsenv-profile",
+   "pname": "discord",
+   "version": "1.0.168-fhsenv-profile",
+   "output": "out",
+   "family": "discord-fhsenv-profile"
+  },
+  {
+   "name": "discord-1.0.168-fhsenv-rootfs",
+   "pname": "discord",
+   "version": "1.0.168-fhsenv-rootfs",
+   "output": "out",
+   "family": "discord-fhsenv-rootfs"
+  },
+  {
+   "name": "discord-1.0.168-init",
+   "pname": "discord",
+   "version": "1.0.168-init",
+   "output": "out",
+   "family": "discord-init"
+  },
+  {
+   "name": "dnsmasq-2.93",
+   "pname": "dnsmasq",
+   "version": "2.93",
+   "output": "out",
+   "family": "dnsmasq"
+  },
+  {
+   "name": "editline-1.17.1-unstable-2025-05-24",
+   "pname": "editline",
+   "version": "1.17.1-unstable-2025-05-24",
+   "output": "out",
+   "family": "editline"
+  },
+  {
+   "name": "espeak-ng-1.52.0.1-unstable-2025-09-09",
+   "pname": "espeak-ng",
+   "version": "1.52.0.1-unstable-2025-09-09",
+   "output": "out",
+   "family": "espeak-ng"
+  },
+  {
+   "name": "etc",
+   "pname": "etc",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "etc-bash_logout",
+   "pname": "etc-bash_logout",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "etc-bashrc",
+   "pname": "etc-bashrc",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "etc-dconf-profile-user",
+   "pname": "etc-dconf-profile-user",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "etc-environment.d-50-systemd-path.conf",
+   "pname": "etc-environment.d-50-systemd-path.conf",
+   "version": null,
+   "output": "out",
+   "family": null,
+   "differs": "parseDrvName: 'etc-environment.d' '50-systemd-path.conf'"
+  },
+  {
+   "name": "etc-fuse.conf",
+   "pname": "etc-fuse.conf",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "etc-ipsec.secrets",
+   "pname": "etc-ipsec.secrets",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "etc-modprobe.d-nixos.conf",
+   "pname": "etc-modprobe.d-nixos.conf",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "etc-nix-registry.json",
+   "pname": "etc-nix-registry.json",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "etc-nscd.conf",
+   "pname": "etc-nscd.conf",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "etc-request-key.conf",
+   "pname": "etc-request-key.conf",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "etc-resolvconf.conf",
+   "pname": "etc-resolvconf.conf",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "etc-systemd-journald.conf",
+   "pname": "etc-systemd-journald.conf",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "etc-systemd-logind.conf",
+   "pname": "etc-systemd-logind.conf",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "etc-systemd-oomd.conf",
+   "pname": "etc-systemd-oomd.conf",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "etc-tmux.conf",
+   "pname": "etc-tmux.conf",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "exiv2-0.28.9-lib",
+   "pname": "exiv2",
+   "version": "0.28.9",
+   "output": "lib",
+   "family": "exiv2"
+  },
+  {
+   "name": "expat-2.9.0",
+   "pname": "expat",
+   "version": "2.9.0",
+   "output": "out",
+   "family": "expat"
+  },
+  {
+   "name": "extra-cmake-modules-6.32.0",
+   "pname": "extra-cmake-modules",
+   "version": "6.32.0",
+   "output": "out",
+   "family": "extra-cmake-modules"
+  },
+  {
+   "name": "faad2-2.11.4",
+   "pname": "faad2",
+   "version": "2.11.4",
+   "output": "out",
+   "family": "faad2"
+  },
+  {
+   "name": "fast-logger-3.2.6",
+   "pname": "fast-logger",
+   "version": "3.2.6",
+   "output": "out",
+   "family": "fast-logger"
+  },
+  {
+   "name": "fc-cache",
+   "pname": "fc-cache",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "feh-3.13.1-doc",
+   "pname": "feh",
+   "version": "3.13.1",
+   "output": "doc",
+   "family": "feh"
+  },
+  {
+   "name": "ffmpeg-8.1.3-lib",
+   "pname": "ffmpeg",
+   "version": "8.1.3",
+   "output": "lib",
+   "family": "ffmpeg"
+  },
+  {
+   "name": "ffmpeg-9.0.2-bin",
+   "pname": "ffmpeg",
+   "version": "9.0.2",
+   "output": "bin",
+   "family": "ffmpeg"
+  },
+  {
+   "name": "ffmpeg-9.0.2-data",
+   "pname": "ffmpeg",
+   "version": "9.0.2",
+   "output": "data",
+   "family": "ffmpeg"
+  },
+  {
+   "name": "file-5.48-man",
+   "pname": "file",
+   "version": "5.48",
+   "output": "man",
+   "family": "file"
+  },
+  {
+   "name": "file-io-0.1.6",
+   "pname": "file-io",
+   "version": "0.1.6",
+   "output": "out",
+   "family": "file-io"
+  },
+  {
+   "name": "find-xml-catalogs-hook",
+   "pname": "find-xml-catalogs-hook",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "findutils-4.11.0-info",
+   "pname": "findutils",
+   "version": "4.11.0",
+   "output": "info",
+   "family": "findutils"
+  },
+  {
+   "name": "fix-qt-module-paths.sh",
+   "pname": "fix-qt-module-paths.sh",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "flac-1.5.0-bin",
+   "pname": "flac",
+   "version": "1.5.0",
+   "output": "bin",
+   "family": "flac"
+  },
+  {
+   "name": "font-alias-1.0.6",
+   "pname": "font-alias",
+   "version": "1.0.6",
+   "output": "out",
+   "family": "font-alias"
+  },
+  {
+   "name": "fontconfig-2.15.0-lib",
+   "pname": "fontconfig",
+   "version": "2.15.0",
+   "output": "lib",
+   "family": "fontconfig"
+  },
+  {
+   "name": "fontconfig-conf",
+   "pname": "fontconfig-conf",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "fontconfig-etc",
+   "pname": "fontconfig-etc",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "foo-0-unstable-2024-01-01",
+   "pname": "foo",
+   "version": "0-unstable-2024-01-01",
+   "output": "out",
+   "family": "foo"
+  },
+  {
+   "name": "foo-unstable-2024-01-01",
+   "pname": "foo",
+   "version": "unstable-2024-01-01",
+   "output": "out",
+   "family": "foo",
+   "differs": "parseDrvName: 'foo-unstable' '2024-01-01'"
+  },
+  {
+   "name": "foundation-0.0.30-doc",
+   "pname": "foundation",
+   "version": "0.0.30",
+   "output": "doc",
+   "family": "foundation"
+  },
+  {
+   "name": "freeglut-3.8.0",
+   "pname": "freeglut",
+   "version": "3.8.0",
+   "output": "out",
+   "family": "freeglut"
+  },
+  {
+   "name": "full-border.yazi-0-unstable-2026-10-23",
+   "pname": "full-border.yazi",
+   "version": "0-unstable-2026-10-23",
+   "output": "out",
+   "family": "full-border.yazi"
+  },
+  {
+   "name": "fuse-2.9.9",
+   "pname": "fuse",
+   "version": "2.9.9",
+   "output": "out",
+   "family": "fuse"
+  },
+  {
+   "name": "fuse-3.16.2",
+   "pname": "fuse",
+   "version": "3.16.2",
+   "output": "out",
+   "family": "fuse"
+  },
+  {
+   "name": "fuse-overlayfs-1.18",
+   "pname": "fuse-overlayfs",
+   "version": "1.18",
+   "output": "out",
+   "family": "fuse-overlayfs"
+  },
+  {
+   "name": "fzf-0.75.0-man",
+   "pname": "fzf",
+   "version": "0.75.0",
+   "output": "man",
+   "family": "fzf"
+  },
+  {
+   "name": "generic-lens-2.2.2.0-doc",
+   "pname": "generic-lens",
+   "version": "2.2.2.0",
+   "output": "doc",
+   "family": "generic-lens"
+  },
+  {
+   "name": "generic-lens-core-2.2.1.0",
+   "pname": "generic-lens-core",
+   "version": "2.2.1.0",
+   "output": "out",
+   "family": "generic-lens-core"
+  },
+  {
+   "name": "getent-glibc-2.44-57",
+   "pname": "getent-glibc",
+   "version": "2.44-57",
+   "output": "out",
+   "family": "getent-glibc"
+  },
+  {
+   "name": "ghc-9.10.3-doc",
+   "pname": "ghc",
+   "version": "9.10.3",
+   "output": "doc",
+   "family": "ghc"
+  },
+  {
+   "name": "ghcid-0.8.9-bin",
+   "pname": "ghcid",
+   "version": "0.8.9",
+   "output": "bin",
+   "family": "ghcid"
+  },
+  {
+   "name": "ghcide-2.13.0.0",
+   "pname": "ghcide",
+   "version": "2.13.0.0",
+   "output": "out",
+   "family": "ghcide"
+  },
+  {
+   "name": "ghcide-2.13.0.0-doc",
+   "pname": "ghcide",
+   "version": "2.13.0.0",
+   "output": "doc",
+   "family": "ghcide"
+  },
+  {
+   "name": "ghostty-bg",
+   "pname": "ghostty-bg",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "ghostty-config",
+   "pname": "ghostty-config",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "git.yazi-0-unstable-2026-09-18",
+   "pname": "git.yazi",
+   "version": "0-unstable-2026-09-18",
+   "output": "out",
+   "family": "git.yazi"
+  },
+  {
+   "name": "glib-2.90.0-dev",
+   "pname": "glib",
+   "version": "2.90.0",
+   "output": "dev",
+   "family": "glib"
+  },
+  {
+   "name": "glib-2.90.1-bin",
+   "pname": "glib",
+   "version": "2.90.1",
+   "output": "bin",
+   "family": "glib"
+  },
+  {
+   "name": "glibc-2.44-57-bin",
+   "pname": "glibc",
+   "version": "2.44-57",
+   "output": "bin",
+   "family": "glibc"
+  },
+  {
+   "name": "glibc-2.44-57-dev",
+   "pname": "glibc",
+   "version": "2.44-57",
+   "output": "dev",
+   "family": "glibc"
+  },
+  {
+   "name": "glu-9.0.3",
+   "pname": "glu",
+   "version": "9.0.3",
+   "output": "out",
+   "family": "glu"
+  },
+  {
+   "name": "gnumake-4.4.1-doc",
+   "pname": "gnumake",
+   "version": "4.4.1",
+   "output": "doc",
+   "family": "gnumake"
+  },
+  {
+   "name": "gnustep-make-2.9.3",
+   "pname": "gnustep-make",
+   "version": "2.9.3",
+   "output": "out",
+   "family": "gnustep-make"
+  },
+  {
+   "name": "gobject-introspection-wrapped-1.86.0-dev",
+   "pname": "gobject-introspection-wrapped",
+   "version": "1.86.0",
+   "output": "dev",
+   "family": "gobject-introspection-wrapped"
+  },
+  {
+   "name": "gpg-agent.conf",
+   "pname": "gpg-agent.conf",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "graphicsmagick-1.3.49",
+   "pname": "graphicsmagick",
+   "version": "1.3.49",
+   "output": "out",
+   "family": "graphicsmagick"
+  },
+  {
+   "name": "grimblast-0.1-unstable-2026-10-22",
+   "pname": "grimblast",
+   "version": "0.1-unstable-2026-10-22",
+   "output": "out",
+   "family": "grimblast"
+  },
+  {
+   "name": "gst-plugins-base-1.28.8",
+   "pname": "gst-plugins-base",
+   "version": "1.28.8",
+   "output": "out",
+   "family": "gst-plugins-base"
+  },
+  {
+   "name": "gtk+3-3.24.52",
+   "pname": "gtk+3",
+   "version": "3.24.52",
+   "output": "out",
+   "family": "gtk+3"
+  },
+  {
+   "name": "gtk+3-3.24.52-dev",
+   "pname": "gtk+3",
+   "version": "3.24.52",
+   "output": "dev",
+   "family": "gtk+3"
+  },
+  {
+   "name": "half-0.3.3",
+   "pname": "half",
+   "version": "0.3.3",
+   "output": "out",
+   "family": "half"
+  },
+  {
+   "name": "harfbuzz-14.5.1-dev",
+   "pname": "harfbuzz",
+   "version": "14.5.1",
+   "output": "dev",
+   "family": "harfbuzz"
+  },
+  {
+   "name": "hddtemp-0.3-beta15",
+   "pname": "hddtemp",
+   "version": "0.3-beta15",
+   "output": "out",
+   "family": "hddtemp"
+  },
+  {
+   "name": "hls-graph-2.13.0.0-doc",
+   "pname": "hls-graph",
+   "version": "2.13.0.0",
+   "output": "doc",
+   "family": "hls-graph"
+  },
+  {
+   "name": "hm-putter.json",
+   "pname": "hm-putter.json",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "home-configuration-reference-manpage",
+   "pname": "home-configuration-reference-manpage",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "home-manager-0-unstable-2026-08-06",
+   "pname": "home-manager",
+   "version": "0-unstable-2026-08-06",
+   "output": "out",
+   "family": "home-manager"
+  },
+  {
+   "name": "home-manager-generation",
+   "pname": "home-manager-generation",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "hoogle-5.0.18.4-unstable-2024-07-28",
+   "pname": "hoogle",
+   "version": "5.0.18.4-unstable-2024-07-28",
+   "output": "out",
+   "family": "hoogle"
+  },
+  {
+   "name": "hoogle-5.0.18.4-unstable-2024-07-28-data",
+   "pname": "hoogle",
+   "version": "5.0.18.4-unstable-2024-07-28",
+   "output": "data",
+   "family": "hoogle"
+  },
+  {
+   "name": "http-client-0.7.19-doc",
+   "pname": "http-client",
+   "version": "0.7.19",
+   "output": "doc",
+   "family": "http-client"
+  },
+  {
+   "name": "http-client-tls-0.3.6.4-doc",
+   "pname": "http-client-tls",
+   "version": "0.3.6.4",
+   "output": "doc",
+   "family": "http-client-tls"
+  },
+  {
+   "name": "hwdata-0.385",
+   "pname": "hwdata",
+   "version": "0.385",
+   "output": "out",
+   "family": "hwdata"
+  },
+  {
+   "name": "hwdb.bin",
+   "pname": "hwdb.bin",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "hyfetch-2.1.1-man",
+   "pname": "hyfetch",
+   "version": "2.1.1",
+   "output": "man",
+   "family": "hyfetch"
+  },
+  {
+   "name": "hyprgraphics-0.6.0-dev",
+   "pname": "hyprgraphics",
+   "version": "0.6.0",
+   "output": "dev",
+   "family": "hyprgraphics"
+  },
+  {
+   "name": "hyprlang-0.6.8",
+   "pname": "hyprlang",
+   "version": "0.6.8",
+   "output": "out",
+   "family": "hyprlang"
+  },
+  {
+   "name": "ibm-plex-0-unstable-2026-11-18",
+   "pname": "ibm-plex",
+   "version": "0-unstable-2026-11-18",
+   "output": "out",
+   "family": "ibm-plex"
+  },
+  {
+   "name": "icu4c-78.3",
+   "pname": "icu4c",
+   "version": "78.3",
+   "output": "out",
+   "family": "icu4c"
+  },
+  {
+   "name": "implicit-hie-0.1.4.0-doc",
+   "pname": "implicit-hie",
+   "version": "0.1.4.0",
+   "output": "doc",
+   "family": "implicit-hie"
+  },
+  {
+   "name": "indexed-profunctors-0.1.1.1",
+   "pname": "indexed-profunctors",
+   "version": "0.1.1.1",
+   "output": "out",
+   "family": "indexed-profunctors"
+  },
+  {
+   "name": "iniparser-4.2.6",
+   "pname": "iniparser",
+   "version": "4.2.6",
+   "output": "out",
+   "family": "iniparser"
+  },
+  {
+   "name": "input.conf",
+   "pname": "input.conf",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "ipfetch-0-unstable-2024-12-15",
+   "pname": "ipfetch",
+   "version": "0-unstable-2024-12-15",
+   "output": "out",
+   "family": "ipfetch"
+  },
+  {
+   "name": "iproute2-7.2.0",
+   "pname": "iproute2",
+   "version": "7.2.0",
+   "output": "out",
+   "family": "iproute2"
+  },
+  {
+   "name": "iptables-1.8.13-lib",
+   "pname": "iptables",
+   "version": "1.8.13",
+   "output": "lib",
+   "family": "iptables"
+  },
+  {
+   "name": "jbig2dec-0.20",
+   "pname": "jbig2dec",
+   "version": "0.20",
+   "output": "out",
+   "family": "jbig2dec"
+  },
+  {
+   "name": "jellyfin-ffmpeg-8.1.3-2-bin",
+   "pname": "jellyfin-ffmpeg",
+   "version": "8.1.3-2",
+   "output": "bin",
+   "family": "jellyfin-ffmpeg"
+  },
+  {
+   "name": "jellyfin-web-12.4",
+   "pname": "jellyfin-web",
+   "version": "12.4",
+   "output": "out",
+   "family": "jellyfin-web"
+  },
+  {
+   "name": "jellyfinDirs.conf",
+   "pname": "jellyfinDirs.conf",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "jpegexiforient-0-unstable-2002-02-17",
+   "pname": "jpegexiforient",
+   "version": "0-unstable-2002-02-17",
+   "output": "out",
+   "family": "jpegexiforient"
+  },
+  {
+   "name": "jq-1.7.1-man",
+   "pname": "jq",
+   "version": "1.7.1",
+   "output": "man",
+   "family": "jq"
+  },
+  {
+   "name": "jq-1.8.2-doc",
+   "pname": "jq",
+   "version": "1.8.2",
+   "output": "doc",
+   "family": "jq"
+  },
+  {
+   "name": "js-dgtable-0.5.2",
+   "pname": "js-dgtable",
+   "version": "0.5.2",
+   "output": "out",
+   "family": "js-dgtable"
+  },
+  {
+   "name": "json-glib-1.10.8",
+   "pname": "json-glib",
+   "version": "1.10.8",
+   "output": "out",
+   "family": "json-glib"
+  },
+  {
+   "name": "julia-bin-1.13.3",
+   "pname": "julia-bin",
+   "version": "1.13.3",
+   "output": "out",
+   "family": "julia-bin"
+  },
+  {
+   "name": "kconfigwidgets-6.32.0",
+   "pname": "kconfigwidgets",
+   "version": "6.32.0",
+   "output": "out",
+   "family": "kconfigwidgets"
+  },
+  {
+   "name": "keybinder3-0.3.2",
+   "pname": "keybinder3",
+   "version": "0.3.2",
+   "output": "out",
+   "family": "keybinder3"
+  },
+  {
+   "name": "kirigami-6.32.0",
+   "pname": "kirigami",
+   "version": "6.32.0",
+   "output": "out",
+   "family": "kirigami"
+  },
+  {
+   "name": "kmod-blacklist-31+20240202-2ubuntu8",
+   "pname": "kmod-blacklist",
+   "version": "31+20240202-2ubuntu8",
+   "output": "out",
+   "family": "kmod-blacklist"
+  },
+  {
+   "name": "kmod-debian-aliases.conf-30+20230601-2",
+   "pname": "kmod-debian-aliases.conf",
+   "version": "30+20230601-2",
+   "output": "out",
+   "family": "kmod-debian-aliases.conf"
+  },
+  {
+   "name": "kpeople-6.32.0",
+   "pname": "kpeople",
+   "version": "6.32.0",
+   "output": "out",
+   "family": "kpeople"
+  },
+  {
+   "name": "kservice-6.32.0",
+   "pname": "kservice",
+   "version": "6.32.0",
+   "output": "out",
+   "family": "kservice"
+  },
+  {
+   "name": "kwallet-6.32.0",
+   "pname": "kwallet",
+   "version": "6.32.0",
+   "output": "out",
+   "family": "kwallet"
+  },
+  {
+   "name": "lazygit.yazi-0-unstable-2026-05-02",
+   "pname": "lazygit.yazi",
+   "version": "0-unstable-2026-05-02",
+   "output": "out",
+   "family": "lazygit.yazi"
+  },
+  {
+   "name": "ld-library-path",
+   "pname": "ld-library-path",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "lerc-4.2.0-dev",
+   "pname": "lerc",
+   "version": "4.2.0",
+   "output": "dev",
+   "family": "lerc"
+  },
+  {
+   "name": "less-710-man",
+   "pname": "less",
+   "version": "710",
+   "output": "man",
+   "family": "less"
+  },
+  {
+   "name": "lessconfig",
+   "pname": "lessconfig",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "libXrender-0.9.11",
+   "pname": "libXrender",
+   "version": "0.9.11",
+   "output": "out",
+   "family": "libXrender"
+  },
+  {
+   "name": "libassuan-2.5.7",
+   "pname": "libassuan",
+   "version": "2.5.7",
+   "output": "out",
+   "family": "libassuan"
+  },
+  {
+   "name": "libavif-1.1.0",
+   "pname": "libavif",
+   "version": "1.1.0",
+   "output": "out",
+   "family": "libavif"
+  },
+  {
+   "name": "libbacktrace-0-unstable-2026-05-03",
+   "pname": "libbacktrace",
+   "version": "0-unstable-2026-05-03",
+   "output": "out",
+   "family": "libbacktrace"
+  },
+  {
+   "name": "libbpf-1.4.5",
+   "pname": "libbpf",
+   "version": "1.4.5",
+   "output": "out",
+   "family": "libbpf"
+  },
+  {
+   "name": "libcddb-1.3.2",
+   "pname": "libcddb",
+   "version": "1.3.2",
+   "output": "out",
+   "family": "libcddb"
+  },
+  {
+   "name": "libcdio-2.4.0-lib",
+   "pname": "libcdio",
+   "version": "2.4.0",
+   "output": "lib",
+   "family": "libcdio"
+  },
+  {
+   "name": "libdatachannel-0.24.6",
+   "pname": "libdatachannel",
+   "version": "0.24.6",
+   "output": "out",
+   "family": "libdatachannel"
+  },
+  {
+   "name": "libdbusmenu-glib-16.04.0",
+   "pname": "libdbusmenu-glib",
+   "version": "16.04.0",
+   "output": "out",
+   "family": "libdbusmenu-glib"
+  },
+  {
+   "name": "libdeflate-1.26",
+   "pname": "libdeflate",
+   "version": "1.26",
+   "output": "out",
+   "family": "libdeflate"
+  },
+  {
+   "name": "libdrm-2.4.134-bin",
+   "pname": "libdrm",
+   "version": "2.4.134",
+   "output": "bin",
+   "family": "libdrm"
+  },
+  {
+   "name": "libei-1.6.0",
+   "pname": "libei",
+   "version": "1.6.0",
+   "output": "out",
+   "family": "libei"
+  },
+  {
+   "name": "libgxps-0.3.2",
+   "pname": "libgxps",
+   "version": "0.3.2",
+   "output": "out",
+   "family": "libgxps"
+  },
+  {
+   "name": "libical-3.0.18",
+   "pname": "libical",
+   "version": "3.0.18",
+   "output": "out",
+   "family": "libical"
+  },
+  {
+   "name": "libieee1284-0.2.11",
+   "pname": "libieee1284",
+   "version": "0.2.11",
+   "output": "out",
+   "family": "libieee1284"
+  },
+  {
+   "name": "libimobiledevice-1.3.0-unstable-2024-05-20",
+   "pname": "libimobiledevice",
+   "version": "1.3.0-unstable-2024-05-20",
+   "output": "out",
+   "family": "libimobiledevice"
+  },
+  {
+   "name": "libimobiledevice-1.4.0",
+   "pname": "libimobiledevice",
+   "version": "1.4.0",
+   "output": "out",
+   "family": "libimobiledevice"
+  },
+  {
+   "name": "libjpeg-turbo-3.2.1-bin",
+   "pname": "libjpeg-turbo",
+   "version": "3.2.1",
+   "output": "bin",
+   "family": "libjpeg-turbo"
+  },
+  {
+   "name": "libkate-0.4.3",
+   "pname": "libkate",
+   "version": "0.4.3",
+   "output": "out",
+   "family": "libkate"
+  },
+  {
+   "name": "libksba-1.6.7",
+   "pname": "libksba",
+   "version": "1.6.7",
+   "output": "out",
+   "family": "libksba"
+  },
+  {
+   "name": "liblc3-1.1.3",
+   "pname": "liblc3",
+   "version": "1.1.3",
+   "output": "out",
+   "family": "liblc3"
+  },
+  {
+   "name": "libmanette-0.2.13",
+   "pname": "libmanette",
+   "version": "0.2.13",
+   "output": "out",
+   "family": "libmanette"
+  },
+  {
+   "name": "libmicrohttpd-1.0.1",
+   "pname": "libmicrohttpd",
+   "version": "1.0.1",
+   "output": "out",
+   "family": "libmicrohttpd"
+  },
+  {
+   "name": "libnl-3.12.0-bin",
+   "pname": "libnl",
+   "version": "3.12.0",
+   "output": "bin",
+   "family": "libnl"
+  },
+  {
+   "name": "libnotify-0.8.3",
+   "pname": "libnotify",
+   "version": "0.8.3",
+   "output": "out",
+   "family": "libnotify"
+  },
+  {
+   "name": "libogg-1.3.6",
+   "pname": "libogg",
+   "version": "1.3.6",
+   "output": "out",
+   "family": "libogg"
+  },
+  {
+   "name": "libopus-1.5.2",
+   "pname": "libopus",
+   "version": "1.5.2",
+   "output": "out",
+   "family": "libopus"
+  },
+  {
+   "name": "libplacebo-7.387.0",
+   "pname": "libplacebo",
+   "version": "7.387.0",
+   "output": "out",
+   "family": "libplacebo"
+  },
+  {
+   "name": "libproxy-0.5.7",
+   "pname": "libproxy",
+   "version": "0.5.7",
+   "output": "out",
+   "family": "libproxy"
+  },
+  {
+   "name": "librsvg-2.58.2",
+   "pname": "librsvg",
+   "version": "2.58.2",
+   "output": "out",
+   "family": "librsvg"
+  },
+  {
+   "name": "libselinux-3.11-bin",
+   "pname": "libselinux",
+   "version": "3.11",
+   "output": "bin",
+   "family": "libselinux"
+  },
+  {
+   "name": "libsigc++-3.8.1",
+   "pname": "libsigc++",
+   "version": "3.8.1",
+   "output": "out",
+   "family": "libsigc++"
+  },
+  {
+   "name": "libsodium-1.0.22-unstable-2026-10-15",
+   "pname": "libsodium",
+   "version": "1.0.22-unstable-2026-10-15",
+   "output": "out",
+   "family": "libsodium"
+  },
+  {
+   "name": "libtiff-4.7.2-bin",
+   "pname": "libtiff",
+   "version": "4.7.2",
+   "output": "bin",
+   "family": "libtiff"
+  },
+  {
+   "name": "libtiff-4.7.2-man",
+   "pname": "libtiff",
+   "version": "4.7.2",
+   "output": "man",
+   "family": "libtiff"
+  },
+  {
+   "name": "libtpms-0.10.2-unstable-2026-05-06",
+   "pname": "libtpms",
+   "version": "0.10.2-unstable-2026-05-06",
+   "output": "out",
+   "family": "libtpms"
+  },
+  {
+   "name": "libtraceevent-1.9.1",
+   "pname": "libtraceevent",
+   "version": "1.9.1",
+   "output": "out",
+   "family": "libtraceevent"
+  },
+  {
+   "name": "liburcu-0.15.7",
+   "pname": "liburcu",
+   "version": "0.15.7",
+   "output": "out",
+   "family": "liburcu"
+  },
+  {
+   "name": "libva-minimal-2.22.0",
+   "pname": "libva-minimal",
+   "version": "2.22.0",
+   "output": "out",
+   "family": "libva-minimal"
+  },
+  {
+   "name": "libvdpau-va-gl-0.4.2-unstable-2025-05-18",
+   "pname": "libvdpau-va-gl",
+   "version": "0.4.2-unstable-2025-05-18",
+   "output": "out",
+   "family": "libvdpau-va-gl"
+  },
+  {
+   "name": "libvmaf-3.0.0-dev",
+   "pname": "libvmaf",
+   "version": "3.0.0",
+   "output": "dev",
+   "family": "libvmaf"
+  },
+  {
+   "name": "libwebp-1.4.0",
+   "pname": "libwebp",
+   "version": "1.4.0",
+   "output": "out",
+   "family": "libwebp"
+  },
+  {
+   "name": "libx11-1.8.14-man",
+   "pname": "libx11",
+   "version": "1.8.14",
+   "output": "man",
+   "family": "libx11"
+  },
+  {
+   "name": "libxcb-image-0.4.1",
+   "pname": "libxcb-image",
+   "version": "0.4.1",
+   "output": "out",
+   "family": "libxcb-image"
+  },
+  {
+   "name": "libxcb-wm-0.4.2-dev",
+   "pname": "libxcb-wm",
+   "version": "0.4.2",
+   "output": "dev",
+   "family": "libxcb-wm"
+  },
+  {
+   "name": "libxkbfile-1.2.0",
+   "pname": "libxkbfile",
+   "version": "1.2.0",
+   "output": "out",
+   "family": "libxkbfile"
+  },
+  {
+   "name": "libxml++-3.0.1",
+   "pname": "libxml++",
+   "version": "3.0.1",
+   "output": "out",
+   "family": "libxml++"
+  },
+  {
+   "name": "libxml2-2.15.4",
+   "pname": "libxml2",
+   "version": "2.15.4",
+   "output": "out",
+   "family": "libxml2"
+  },
+  {
+   "name": "libxmlb-0.3.27-lib",
+   "pname": "libxmlb",
+   "version": "0.3.27",
+   "output": "lib",
+   "family": "libxmlb"
+  },
+  {
+   "name": "libxrandr-1.5.5",
+   "pname": "libxrandr",
+   "version": "1.5.5",
+   "output": "out",
+   "family": "libxrandr"
+  },
+  {
+   "name": "libxscrnsaver-1.2.5",
+   "pname": "libxscrnsaver",
+   "version": "1.2.5",
+   "output": "out",
+   "family": "libxscrnsaver"
+  },
+  {
+   "name": "libxslt-1.1.42",
+   "pname": "libxslt",
+   "version": "1.1.42",
+   "output": "out",
+   "family": "libxslt"
+  },
+  {
+   "name": "lightdm-gtk-greeter-xgreeters",
+   "pname": "lightdm-gtk-greeter-xgreeters",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "lightdm-gtk-greeter.conf",
+   "pname": "lightdm-gtk-greeter.conf",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "linux-6.18.66-modules",
+   "pname": "linux",
+   "version": "6.18.66",
+   "output": "modules",
+   "family": "linux",
+   "differs": "deriver output: out"
+  },
+  {
+   "name": "linux-firmware-20261019-zstd",
+   "pname": "linux-firmware",
+   "version": "20261019-zstd",
+   "output": "out",
+   "family": "linux-firmware"
+  },
+  {
+   "name": "linux-pam-1.7.2-man",
+   "pname": "linux-pam",
+   "version": "1.7.2",
+   "output": "man",
+   "family": "linux-pam"
+  },
+  {
+   "name": "list-t-1.0.5.7-doc",
+   "pname": "list-t",
+   "version": "1.0.5.7",
+   "output": "doc",
+   "family": "list-t"
+  },
+  {
+   "name": "llhttp-9.4.3",
+   "pname": "llhttp",
+   "version": "9.4.3",
+   "output": "out",
+   "family": "llhttp"
+  },
+  {
+   "name": "llvm-22.0.0-rocm-lib",
+   "pname": "llvm",
+   "version": "22.0.0-rocm",
+   "output": "lib",
+   "family": "llvm"
+  },
+  {
+   "name": "lndir-1.0.6",
+   "pname": "lndir",
+   "version": "1.0.6",
+   "output": "out",
+   "family": "lndir"
+  },
+  {
+   "name": "locale.conf",
+   "pname": "locale.conf",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "lsb_release",
+   "pname": "lsb_release",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "lsp-2.7.0.1",
+   "pname": "lsp",
+   "version": "2.7.0.1",
+   "output": "out",
+   "family": "lsp"
+  },
+  {
+   "name": "lttng-ust-2.15.1",
+   "pname": "lttng-ust",
+   "version": "2.15.1",
+   "output": "out",
+   "family": "lttng-ust"
+  },
+  {
+   "name": "lttng-ust-2.15.1-bin",
+   "pname": "lttng-ust",
+   "version": "2.15.1",
+   "output": "bin",
+   "family": "lttng-ust"
+  },
+  {
+   "name": "lua-5.2.4-env",
+   "pname": "lua",
+   "version": "5.2.4-env",
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "luajit-2.1.1741730670",
+   "pname": "luajit",
+   "version": "2.1.1741730670",
+   "output": "out",
+   "family": "luajit"
+  },
+  {
+   "name": "luajit-2.1.1791890110-env",
+   "pname": "luajit",
+   "version": "2.1.1791890110-env",
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "lucid-2.11.20250303-doc",
+   "pname": "lucid",
+   "version": "2.11.20250303",
+   "output": "doc",
+   "family": "lucid"
+  },
+  {
+   "name": "main.conf",
+   "pname": "main.conf",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "marco-1.28.2",
+   "pname": "marco",
+   "version": "1.28.2",
+   "output": "out",
+   "family": "marco"
+  },
+  {
+   "name": "material-symbols-4.0.0-unstable-2026-10-02",
+   "pname": "material-symbols",
+   "version": "4.0.0-unstable-2026-10-02",
+   "output": "out",
+   "family": "material-symbols"
+  },
+  {
+   "name": "mbrola-bin-3.3-unstable-2024-01-29",
+   "pname": "mbrola-bin",
+   "version": "3.3-unstable-2024-01-29",
+   "output": "out",
+   "family": "mbrola-bin"
+  },
+  {
+   "name": "mbrola-voices-0-unstable-2020-03-30",
+   "pname": "mbrola-voices",
+   "version": "0-unstable-2020-03-30",
+   "output": "out",
+   "family": "mbrola-voices"
+  },
+  {
+   "name": "memory-0.18.0-doc",
+   "pname": "memory",
+   "version": "0.18.0",
+   "output": "doc",
+   "family": "memory"
+  },
+  {
+   "name": "merve-1.2.2",
+   "pname": "merve",
+   "version": "1.2.2",
+   "output": "out",
+   "family": "merve"
+  },
+  {
+   "name": "mesa-libgbm-26.1.3",
+   "pname": "mesa-libgbm",
+   "version": "26.1.3",
+   "output": "out",
+   "family": "mesa-libgbm"
+  },
+  {
+   "name": "mmorph-1.2.2",
+   "pname": "mmorph",
+   "version": "1.2.2",
+   "output": "out",
+   "family": "mmorph"
+  },
+  {
+   "name": "mmorph-1.2.2-doc",
+   "pname": "mmorph",
+   "version": "1.2.2",
+   "output": "doc",
+   "family": "mmorph"
+  },
+  {
+   "name": "mod-0.2.1.0-doc",
+   "pname": "mod",
+   "version": "0.2.1.0",
+   "output": "doc",
+   "family": "mod"
+  },
+  {
+   "name": "montar-iso",
+   "pname": "montar-iso",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "mozilla-native-messaging-hosts",
+   "pname": "mozilla-native-messaging-hosts",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "mp4v2-2.1.3-lib",
+   "pname": "mp4v2",
+   "version": "2.1.3",
+   "output": "lib",
+   "family": "mp4v2"
+  },
+  {
+   "name": "mpc-0.35",
+   "pname": "mpc",
+   "version": "0.35",
+   "output": "out",
+   "family": "mpc"
+  },
+  {
+   "name": "mpd-0.24.18-man",
+   "pname": "mpd",
+   "version": "0.24.18",
+   "output": "man",
+   "family": "mpd"
+  },
+  {
+   "name": "mpdecimal-4.0.0",
+   "pname": "mpdecimal",
+   "version": "4.0.0",
+   "output": "out",
+   "family": "mpdecimal"
+  },
+  {
+   "name": "mpv-0.42.0-man",
+   "pname": "mpv",
+   "version": "0.42.0",
+   "output": "man",
+   "family": "mpv"
+  },
+  {
+   "name": "nameservers",
+   "pname": "nameservers",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "ncdu-2.12.0",
+   "pname": "ncdu",
+   "version": "2.12.0",
+   "output": "out",
+   "family": "ncdu"
+  },
+  {
+   "name": "nerd-fonts-iosevka-term-slab-3.5.0+34.8.0",
+   "pname": "nerd-fonts-iosevka-term-slab",
+   "version": "3.5.0+34.8.0",
+   "output": "out",
+   "family": "nerd-fonts-iosevka-term-slab"
+  },
+  {
+   "name": "network-uri-2.6.4.2-doc",
+   "pname": "network-uri",
+   "version": "2.6.4.2",
+   "output": "doc",
+   "family": "network-uri"
+  },
+  {
+   "name": "networkmanager-1.48.10",
+   "pname": "networkmanager",
+   "version": "1.48.10",
+   "output": "out",
+   "family": "networkmanager"
+  },
+  {
+   "name": "networkmanager.conf",
+   "pname": "networkmanager.conf",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "newt-0.52.24",
+   "pname": "newt",
+   "version": "0.52.24",
+   "output": "out",
+   "family": "newt"
+  },
+  {
+   "name": "nfs-utils-3.2.1-lib",
+   "pname": "nfs-utils",
+   "version": "3.2.1",
+   "output": "lib",
+   "family": "nfs-utils"
+  },
+  {
+   "name": "nfs.conf",
+   "pname": "nfs.conf",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "ngtcp2-1.23.0",
+   "pname": "ngtcp2",
+   "version": "1.23.0",
+   "output": "out",
+   "family": "ngtcp2"
+  },
+  {
+   "name": "nix-info",
+   "pname": "nix-info",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "nix-util-2.35.6",
+   "pname": "nix-util",
+   "version": "2.35.6",
+   "output": "out",
+   "family": "nix-util"
+  },
+  {
+   "name": "nixctl-stats.timer",
+   "pname": "nixctl-stats.timer",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "nixos-build-vms",
+   "pname": "nixos-build-vms",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "nixos-configuration-reference-manpage",
+   "pname": "nixos-configuration-reference-manpage",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "nixos-firewall-tool-26.11",
+   "pname": "nixos-firewall-tool",
+   "version": "26.11",
+   "output": "out",
+   "family": "nixos-firewall-tool"
+  },
+  {
+   "name": "nixos-icons-0-unstable-2025-06-28",
+   "pname": "nixos-icons",
+   "version": "0-unstable-2025-06-28",
+   "output": "out",
+   "family": "nixos-icons"
+  },
+  {
+   "name": "nixos-manual.desktop",
+   "pname": "nixos-manual.desktop",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "nixos-option.nix",
+   "pname": "nixos-option.nix",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "noctalia-5.6.0-wrapped",
+   "pname": "noctalia",
+   "version": "5.6.0-wrapped",
+   "output": "out",
+   "family": "noctalia-wrapped"
+  },
+  {
+   "name": "noto-fonts-2026.11.01",
+   "pname": "noto-fonts",
+   "version": "2026.11.01",
+   "output": "out",
+   "family": "noto-fonts"
+  },
+  {
+   "name": "nss-3.133",
+   "pname": "nss",
+   "version": "3.133",
+   "output": "out",
+   "family": "nss"
+  },
+  {
+   "name": "numad-0.5-unstable-2023-09-06",
+   "pname": "numad",
+   "version": "0.5-unstable-2023-09-06",
+   "output": "out",
+   "family": "numad"
+  },
+  {
+   "name": "nuspell-5.1.9-lib",
+   "pname": "nuspell",
+   "version": "5.1.9",
+   "output": "lib",
+   "family": "nuspell"
+  },
+  {
+   "name": "onlyoffice-desktopeditors-10.0.0-bwrap",
+   "pname": "onlyoffice-desktopeditors",
+   "version": "10.0.0-bwrap",
+   "output": "out",
+   "family": "onlyoffice-desktopeditors-bwrap"
+  },
+  {
+   "name": "onlyoffice-desktopeditors-10.0.0-fhsenv-profile",
+   "pname": "onlyoffice-desktopeditors",
+   "version": "10.0.0-fhsenv-profile",
+   "output": "out",
+   "family": "onlyoffice-desktopeditors-fhsenv-profile"
+  },
+  {
+   "name": "onlyoffice-desktopeditors-10.0.0-fhsenv-rootfs",
+   "pname": "onlyoffice-desktopeditors",
+   "version": "10.0.0-fhsenv-rootfs",
+   "output": "out",
+   "family": "onlyoffice-desktopeditors-fhsenv-rootfs"
+  },
+  {
+   "name": "onlyoffice-desktopeditors-10.0.0-init",
+   "pname": "onlyoffice-desktopeditors",
+   "version": "10.0.0-init",
+   "output": "out",
+   "family": "onlyoffice-desktopeditors-init"
+  },
+  {
+   "name": "onlyoffice-fonts-dir",
+   "pname": "onlyoffice-fonts-dir",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "openjdk-minimal-jre-21.0.13.0.2+1",
+   "pname": "openjdk-minimal-jre",
+   "version": "21.0.13.0.2+1",
+   "output": "out",
+   "family": "openjdk-minimal-jre"
+  },
+  {
+   "name": "openssh-10.6p2",
+   "pname": "openssh",
+   "version": "10.6p2",
+   "output": "out",
+   "family": "openssh"
+  },
+  {
+   "name": "openssl-3.5.9-dev",
+   "pname": "openssl",
+   "version": "3.5.9",
+   "output": "dev",
+   "family": "openssl"
+  },
+  {
+   "name": "osinfo-db-20260812",
+   "pname": "osinfo-db",
+   "version": "20260812",
+   "output": "out",
+   "family": "osinfo-db"
+  },
+  {
+   "name": "p7zip-17.06-man",
+   "pname": "p7zip",
+   "version": "17.06",
+   "output": "man",
+   "family": "p7zip"
+  },
+  {
+   "name": "parsers-0.12.12",
+   "pname": "parsers",
+   "version": "0.12.12",
+   "output": "out",
+   "family": "parsers"
+  },
+  {
+   "name": "pem-0.2.4-doc",
+   "pname": "pem",
+   "version": "0.2.4",
+   "output": "doc",
+   "family": "pem"
+  },
+  {
+   "name": "perf-tools-unstable-2017-12-19",
+   "pname": "perf-tools",
+   "version": "unstable-2017-12-19",
+   "output": "out",
+   "family": "perf-tools",
+   "differs": "parseDrvName: 'perf-tools-unstable' '2017-12-19'"
+  },
+  {
+   "name": "perl-5.42.3-env",
+   "pname": "perl",
+   "version": "5.42.3-env",
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "perl5.38.2-XML-Parser-2.46",
+   "pname": "perl5.38.2-XML-Parser",
+   "version": "2.46",
+   "output": "out",
+   "family": "perl5.38.2-XML-Parser"
+  },
+  {
+   "name": "perl5.42.3-Config-IniFiles-3.002000",
+   "pname": "perl5.42.3-Config-IniFiles",
+   "version": "3.002000",
+   "output": "out",
+   "family": "perl5.42.3-Config-IniFiles"
+  },
+  {
+   "name": "perl5.42.3-HTML-Parser-3.85",
+   "pname": "perl5.42.3-HTML-Parser",
+   "version": "3.85",
+   "output": "out",
+   "family": "perl5.42.3-HTML-Parser"
+  },
+  {
+   "name": "perl5.42.3-HTTP-Message-7.02",
+   "pname": "perl5.42.3-HTTP-Message",
+   "version": "7.02",
+   "output": "out",
+   "family": "perl5.42.3-HTTP-Message"
+  },
+  {
+   "name": "perl5.42.3-IO-HTML-1.004",
+   "pname": "perl5.42.3-IO-HTML",
+   "version": "1.004",
+   "output": "out",
+   "family": "perl5.42.3-IO-HTML"
+  },
+  {
+   "name": "perl5.42.3-IO-Socket-SSL-2.083",
+   "pname": "perl5.42.3-IO-Socket-SSL",
+   "version": "2.083",
+   "output": "out",
+   "family": "perl5.42.3-IO-Socket-SSL"
+  },
+  {
+   "name": "perl5.42.3-XML-Twig-3.54",
+   "pname": "perl5.42.3-XML-Twig",
+   "version": "3.54",
+   "output": "out",
+   "family": "perl5.42.3-XML-Twig"
+  },
+  {
+   "name": "picotts-0-unstable-2021-05-06",
+   "pname": "picotts",
+   "version": "0-unstable-2021-05-06",
+   "output": "out",
+   "family": "picotts"
+  },
+  {
+   "name": "pinentry-gnome3-1.3.2",
+   "pname": "pinentry-gnome3",
+   "version": "1.3.2",
+   "output": "out",
+   "family": "pinentry-gnome3"
+  },
+  {
+   "name": "pipewire-lv2-plugins",
+   "pname": "pipewire-lv2-plugins",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "pkg-config-wrapper-0.29.2",
+   "pname": "pkg-config-wrapper",
+   "version": "0.29.2",
+   "output": "out",
+   "family": "pkg-config-wrapper"
+  },
+  {
+   "name": "polkit-kde-agent-1-6.8.3",
+   "pname": "polkit-kde-agent",
+   "version": "1-6.8.3",
+   "output": "out",
+   "family": "polkit-kde-agent"
+  },
+  {
+   "name": "powerline-fonts-unstable-2018-11-11",
+   "pname": "powerline-fonts",
+   "version": "unstable-2018-11-11",
+   "output": "out",
+   "family": "powerline-fonts",
+   "differs": "parseDrvName: 'powerline-fonts-unstable' '2018-11-11'"
+  },
+  {
+   "name": "procps-4.0.7-man",
+   "pname": "procps",
+   "version": "4.0.7",
+   "output": "man",
+   "family": "procps"
+  },
+  {
+   "name": "publicsuffix-list-0-unstable-2024-06-19",
+   "pname": "publicsuffix-list",
+   "version": "0-unstable-2024-06-19",
+   "output": "out",
+   "family": "publicsuffix-list"
+  },
+  {
+   "name": "publicsuffix-list-0-unstable-2026-09-02",
+   "pname": "publicsuffix-list",
+   "version": "0-unstable-2026-09-02",
+   "output": "out",
+   "family": "publicsuffix-list"
+  },
+  {
+   "name": "pystring-1.1.4-unstable-2025-10-07",
+   "pname": "pystring",
+   "version": "1.1.4-unstable-2025-10-07",
+   "output": "out",
+   "family": "pystring"
+  },
+  {
+   "name": "python3-3.14.10-env",
+   "pname": "python3",
+   "version": "3.14.10-env",
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "python3.14-3.14.10-doc",
+   "pname": "python3.14",
+   "version": "3.14.10",
+   "output": "doc",
+   "family": "python3.14",
+   "differs": "deriver output: out"
+  },
+  {
+   "name": "python3.14-aiohttp-3.14.5",
+   "pname": "python3.14-aiohttp",
+   "version": "3.14.5",
+   "output": "out",
+   "family": "python3.14-aiohttp"
+  },
+  {
+   "name": "python3.14-annotated-doc-0.0.4",
+   "pname": "python3.14-annotated-doc",
+   "version": "0.0.4",
+   "output": "out",
+   "family": "python3.14-annotated-doc"
+  },
+  {
+   "name": "python3.14-arviz-stats-1.3.0",
+   "pname": "python3.14-arviz-stats",
+   "version": "1.3.0",
+   "output": "out",
+   "family": "python3.14-arviz-stats"
+  },
+  {
+   "name": "python3.14-ast-serialize-0.6.0",
+   "pname": "python3.14-ast-serialize",
+   "version": "0.6.0",
+   "output": "out",
+   "family": "python3.14-ast-serialize"
+  },
+  {
+   "name": "python3.14-audible-0.10.0",
+   "pname": "python3.14-audible",
+   "version": "0.10.0",
+   "output": "out",
+   "family": "python3.14-audible"
+  },
+  {
+   "name": "python3.14-automat-25.4.16",
+   "pname": "python3.14-automat",
+   "version": "25.4.16",
+   "output": "out",
+   "family": "python3.14-automat"
+  },
+  {
+   "name": "python3.14-better-optimize-0.5.1",
+   "pname": "python3.14-better-optimize",
+   "version": "0.5.1",
+   "output": "out",
+   "family": "python3.14-better-optimize"
+  },
+  {
+   "name": "python3.14-cachecontrol-0.15.0",
+   "pname": "python3.14-cachecontrol",
+   "version": "0.15.0",
+   "output": "out",
+   "family": "python3.14-cachecontrol"
+  },
+  {
+   "name": "python3.14-cachetools-7.1.7",
+   "pname": "python3.14-cachetools",
+   "version": "7.1.7",
+   "output": "out",
+   "family": "python3.14-cachetools"
+  },
+  {
+   "name": "python3.14-charset-normalizer-3.5.1",
+   "pname": "python3.14-charset-normalizer",
+   "version": "3.5.1",
+   "output": "out",
+   "family": "python3.14-charset-normalizer"
+  },
+  {
+   "name": "python3.14-click-8.4.2",
+   "pname": "python3.14-click",
+   "version": "8.4.2",
+   "output": "out",
+   "family": "python3.14-click"
+  },
+  {
+   "name": "python3.14-cryptography-50.0.2",
+   "pname": "python3.14-cryptography",
+   "version": "50.0.2",
+   "output": "out",
+   "family": "python3.14-cryptography"
+  },
+  {
+   "name": "python3.14-cvxopt-1.3.3",
+   "pname": "python3.14-cvxopt",
+   "version": "1.3.3",
+   "output": "out",
+   "family": "python3.14-cvxopt"
+  },
+  {
+   "name": "python3.14-debugpy-1.8.22",
+   "pname": "python3.14-debugpy",
+   "version": "1.8.22",
+   "output": "out",
+   "family": "python3.14-debugpy"
+  },
+  {
+   "name": "python3.14-deprecated-1.3.1",
+   "pname": "python3.14-deprecated",
+   "version": "1.3.1",
+   "output": "out",
+   "family": "python3.14-deprecated"
+  },
+  {
+   "name": "python3.14-etuples-0.3.10",
+   "pname": "python3.14-etuples",
+   "version": "0.3.10",
+   "output": "out",
+   "family": "python3.14-etuples"
+  },
+  {
+   "name": "python3.14-fastapi-0.141.1",
+   "pname": "python3.14-fastapi",
+   "version": "0.141.1",
+   "output": "out",
+   "family": "python3.14-fastapi"
+  },
+  {
+   "name": "python3.14-frozenlist-1.8.0",
+   "pname": "python3.14-frozenlist",
+   "version": "1.8.0",
+   "output": "out",
+   "family": "python3.14-frozenlist"
+  },
+  {
+   "name": "python3.14-hyperlink-21.0.0",
+   "pname": "python3.14-hyperlink",
+   "version": "21.0.0",
+   "output": "out",
+   "family": "python3.14-hyperlink"
+  },
+  {
+   "name": "python3.14-inkex-1.4.4",
+   "pname": "python3.14-inkex",
+   "version": "1.4.4",
+   "output": "out",
+   "family": "python3.14-inkex"
+  },
+  {
+   "name": "python3.14-jaraco-functools-4.6.0",
+   "pname": "python3.14-jaraco-functools",
+   "version": "4.6.0",
+   "output": "out",
+   "family": "python3.14-jaraco-functools"
+  },
+  {
+   "name": "python3.14-joblib-1.5.3",
+   "pname": "python3.14-joblib",
+   "version": "1.5.3",
+   "output": "out",
+   "family": "python3.14-joblib"
+  },
+  {
+   "name": "python3.14-jsonschema-4.26.0",
+   "pname": "python3.14-jsonschema",
+   "version": "4.26.0",
+   "output": "out",
+   "family": "python3.14-jsonschema"
+  },
+  {
+   "name": "python3.14-lxml-6.1.3",
+   "pname": "python3.14-lxml",
+   "version": "6.1.3",
+   "output": "out",
+   "family": "python3.14-lxml"
+  },
+  {
+   "name": "python3.14-markdown-3.11.0",
+   "pname": "python3.14-markdown",
+   "version": "3.11.0",
+   "output": "out",
+   "family": "python3.14-markdown"
+  },
+  {
+   "name": "python3.14-matplotlib-inline-0.2.2",
+   "pname": "python3.14-matplotlib-inline",
+   "version": "0.2.2",
+   "output": "out",
+   "family": "python3.14-matplotlib-inline"
+  },
+  {
+   "name": "python3.14-minikanren-1.0.5",
+   "pname": "python3.14-minikanren",
+   "version": "1.0.5",
+   "output": "out",
+   "family": "python3.14-minikanren"
+  },
+  {
+   "name": "python3.14-mutagen-1.48.1",
+   "pname": "python3.14-mutagen",
+   "version": "1.48.1",
+   "output": "out",
+   "family": "python3.14-mutagen"
+  },
+  {
+   "name": "python3.14-numpy-2.3.0",
+   "pname": "python3.14-numpy",
+   "version": "2.3.0",
+   "output": "out",
+   "family": "python3.14-numpy"
+  },
+  {
+   "name": "python3.14-pandas-3.0.4",
+   "pname": "python3.14-pandas",
+   "version": "3.0.4",
+   "output": "out",
+   "family": "python3.14-pandas"
+  },
+  {
+   "name": "python3.14-propcache-0.5.2",
+   "pname": "python3.14-propcache",
+   "version": "0.5.2",
+   "output": "out",
+   "family": "python3.14-propcache"
+  },
+  {
+   "name": "python3.14-pure-eval-0.2.3",
+   "pname": "python3.14-pure-eval",
+   "version": "0.2.3",
+   "output": "out",
+   "family": "python3.14-pure-eval"
+  },
+  {
+   "name": "python3.14-pyasn1-modules-0.4.2",
+   "pname": "python3.14-pyasn1-modules",
+   "version": "0.4.2",
+   "output": "out",
+   "family": "python3.14-pyasn1-modules"
+  },
+  {
+   "name": "python3.14-pycairo-1.29.0",
+   "pname": "python3.14-pycairo",
+   "version": "1.29.0",
+   "output": "out",
+   "family": "python3.14-pycairo"
+  },
+  {
+   "name": "python3.14-pycares-5.0.1",
+   "pname": "python3.14-pycares",
+   "version": "5.0.1",
+   "output": "out",
+   "family": "python3.14-pycares"
+  },
+  {
+   "name": "python3.14-pycparser-3.00",
+   "pname": "python3.14-pycparser",
+   "version": "3.00",
+   "output": "out",
+   "family": "python3.14-pycparser"
+  },
+  {
+   "name": "python3.14-pydantic-2.13.4",
+   "pname": "python3.14-pydantic",
+   "version": "2.13.4",
+   "output": "out",
+   "family": "python3.14-pydantic"
+  },
+  {
+   "name": "python3.14-pyjwt-2.15.1",
+   "pname": "python3.14-pyjwt",
+   "version": "2.15.1",
+   "output": "out",
+   "family": "python3.14-pyjwt"
+  },
+  {
+   "name": "python3.14-pysmbc-1.0.25.1",
+   "pname": "python3.14-pysmbc",
+   "version": "1.0.25.1",
+   "output": "out",
+   "family": "python3.14-pysmbc"
+  },
+  {
+   "name": "python3.14-pysnmp-7.1.27",
+   "pname": "python3.14-pysnmp",
+   "version": "7.1.27",
+   "output": "out",
+   "family": "python3.14-pysnmp"
+  },
+  {
+   "name": "python3.14-python-gnupg-0.5.7",
+   "pname": "python3.14-python-gnupg",
+   "version": "0.5.7",
+   "output": "out",
+   "family": "python3.14-python-gnupg"
+  },
+  {
+   "name": "python3.14-requests-2.34.2",
+   "pname": "python3.14-requests",
+   "version": "2.34.2",
+   "output": "out",
+   "family": "python3.14-requests"
+  },
+  {
+   "name": "python3.14-scs-3.3.1",
+   "pname": "python3.14-scs",
+   "version": "3.3.1",
+   "output": "out",
+   "family": "python3.14-scs"
+  },
+  {
+   "name": "python3.14-secretstorage-3.5.0",
+   "pname": "python3.14-secretstorage",
+   "version": "3.5.0",
+   "output": "out",
+   "family": "python3.14-secretstorage"
+  },
+  {
+   "name": "python3.14-sentry-sdk-2.70.0",
+   "pname": "python3.14-sentry-sdk",
+   "version": "2.70.0",
+   "output": "out",
+   "family": "python3.14-sentry-sdk"
+  },
+  {
+   "name": "python3.14-sparsediffpy-0.8.0",
+   "pname": "python3.14-sparsediffpy",
+   "version": "0.8.0",
+   "output": "out",
+   "family": "python3.14-sparsediffpy"
+  },
+  {
+   "name": "python3.14-starlette-1.7.0",
+   "pname": "python3.14-starlette",
+   "version": "1.7.0",
+   "output": "out",
+   "family": "python3.14-starlette"
+  },
+  {
+   "name": "python3.14-toml-0.10.2",
+   "pname": "python3.14-toml",
+   "version": "0.10.2",
+   "output": "out",
+   "family": "python3.14-toml"
+  },
+  {
+   "name": "python3.14-wcwidth-0.9.2",
+   "pname": "python3.14-wcwidth",
+   "version": "0.9.2",
+   "output": "out",
+   "family": "python3.14-wcwidth"
+  },
+  {
+   "name": "python3.14-wrapt-2.2.2",
+   "pname": "python3.14-wrapt",
+   "version": "2.2.2",
+   "output": "out",
+   "family": "python3.14-wrapt"
+  },
+  {
+   "name": "python3.14-yt-dlp-ejs-0.8.0",
+   "pname": "python3.14-yt-dlp-ejs",
+   "version": "0.8.0",
+   "output": "out",
+   "family": "python3.14-yt-dlp-ejs"
+  },
+  {
+   "name": "python3.14-zope-interface-8.2",
+   "pname": "python3.14-zope-interface",
+   "version": "8.2",
+   "output": "out",
+   "family": "python3.14-zope-interface"
+  },
+  {
+   "name": "qtscxml-6.12.0",
+   "pname": "qtscxml",
+   "version": "6.12.0",
+   "output": "out",
+   "family": "qtscxml"
+  },
+  {
+   "name": "qtsensors-6.12.0",
+   "pname": "qtsensors",
+   "version": "6.12.0",
+   "output": "out",
+   "family": "qtsensors"
+  },
+  {
+   "name": "qtshadertools-6.12.0",
+   "pname": "qtshadertools",
+   "version": "6.12.0",
+   "output": "out",
+   "family": "qtshadertools"
+  },
+  {
+   "name": "qtsvg-5.15.19-bin",
+   "pname": "qtsvg",
+   "version": "5.15.19",
+   "output": "bin",
+   "family": "qtsvg"
+  },
+  {
+   "name": "qtsvg-6.12.0-dev",
+   "pname": "qtsvg",
+   "version": "6.12.0",
+   "output": "dev",
+   "family": "qtsvg"
+  },
+  {
+   "name": "random-1.2.1.3-doc",
+   "pname": "random",
+   "version": "1.2.1.3",
+   "output": "doc",
+   "family": "random"
+  },
+  {
+   "name": "raptor2-unstable-2022-06-06",
+   "pname": "raptor2",
+   "version": "unstable-2022-06-06",
+   "output": "out",
+   "family": "raptor2",
+   "differs": "parseDrvName: 'raptor2-unstable' '2022-06-06'"
+  },
+  {
+   "name": "regex-tdfa-1.3.2.5",
+   "pname": "regex-tdfa",
+   "version": "1.3.2.5",
+   "output": "out",
+   "family": "regex-tdfa"
+  },
+  {
+   "name": "regex-tdfa-1.3.2.5-doc",
+   "pname": "regex-tdfa",
+   "version": "1.3.2.5",
+   "output": "doc",
+   "family": "regex-tdfa"
+  },
+  {
+   "name": "rocm-toolchain",
+   "pname": "rocm-toolchain",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "rpcbind-1.3.1",
+   "pname": "rpcbind",
+   "version": "1.3.1",
+   "output": "out",
+   "family": "rpcbind"
+  },
+  {
+   "name": "rtkit-0.14",
+   "pname": "rtkit",
+   "version": "0.14",
+   "output": "out",
+   "family": "rtkit"
+  },
+  {
+   "name": "rtl8761b-firmware-rtk1395-zstd",
+   "pname": "rtl8761b-firmware-rtk1395-zstd",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "rtmpdump-unstable-2021-02-19",
+   "pname": "rtmpdump",
+   "version": "unstable-2021-02-19",
+   "output": "out",
+   "family": "rtmpdump",
+   "differs": "parseDrvName: 'rtmpdump-unstable' '2021-02-19'"
+  },
+  {
+   "name": "ruby-3.4.12",
+   "pname": "ruby",
+   "version": "3.4.12",
+   "output": "out",
+   "family": "ruby"
+  },
+  {
+   "name": "ruby3.4-lolcat-100.0.1",
+   "pname": "ruby3.4-lolcat",
+   "version": "100.0.1",
+   "output": "out",
+   "family": "ruby3.4-lolcat"
+  },
+  {
+   "name": "ruff-0.17.4",
+   "pname": "ruff",
+   "version": "0.17.4",
+   "output": "out",
+   "family": "ruff"
+  },
+  {
+   "name": "rustc-wrapper-1.99.1-man",
+   "pname": "rustc-wrapper",
+   "version": "1.99.1",
+   "output": "man",
+   "family": "rustc-wrapper"
+  },
+  {
+   "name": "safe-exceptions-0.1.7.4",
+   "pname": "safe-exceptions",
+   "version": "0.1.7.4",
+   "output": "out",
+   "family": "safe-exceptions"
+  },
+  {
+   "name": "sdl3-3.4.18-lib",
+   "pname": "sdl3",
+   "version": "3.4.18",
+   "output": "lib",
+   "family": "sdl3"
+  },
+  {
+   "name": "security-wrapper-VBoxNetAdpCtl-x86_64-unknown-linux-musl",
+   "pname": "security-wrapper-VBoxNetAdpCtl-x86_64-unknown-linux-musl",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "security-wrapper-VBoxNetDHCP-x86_64-unknown-linux-musl",
+   "pname": "security-wrapper-VBoxNetDHCP-x86_64-unknown-linux-musl",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "security-wrapper-VBoxSDL-x86_64-unknown-linux-musl",
+   "pname": "security-wrapper-VBoxSDL-x86_64-unknown-linux-musl",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "security-wrapper-sudo-x86_64-unknown-linux-musl",
+   "pname": "security-wrapper-sudo-x86_64-unknown-linux-musl",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "security-wrapper-sudoedit-x86_64-unknown-linux-musl",
+   "pname": "security-wrapper-sudoedit-x86_64-unknown-linux-musl",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "security-wrapper-unix_chkpwd-x86_64-unknown-linux-musl",
+   "pname": "security-wrapper-unix_chkpwd-x86_64-unknown-linux-musl",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "set-environment",
+   "pname": "set-environment",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "set-gdfontpath-from-fontconfig.sh",
+   "pname": "set-gdfontpath-from-fontconfig.sh",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "shake-0.19.9-doc",
+   "pname": "shake",
+   "version": "0.19.9",
+   "output": "doc",
+   "family": "shake"
+  },
+  {
+   "name": "shine-3.1.1-unstable-2023-01-01",
+   "pname": "shine",
+   "version": "3.1.1-unstable-2023-01-01",
+   "output": "out",
+   "family": "shine"
+  },
+  {
+   "name": "simple-dark-gray-bottom-2018-08-28",
+   "pname": "simple-dark-gray-bottom",
+   "version": "2018-08-28",
+   "output": "out",
+   "family": "simple-dark-gray-bottom"
+  },
+  {
+   "name": "simple-sendfile-0.2.32-doc",
+   "pname": "simple-sendfile",
+   "version": "0.2.32",
+   "output": "doc",
+   "family": "simple-sendfile"
+  },
+  {
+   "name": "simplex-chat-desktop-7.1.4-bwrap",
+   "pname": "simplex-chat-desktop",
+   "version": "7.1.4-bwrap",
+   "output": "out",
+   "family": "simplex-chat-desktop-bwrap"
+  },
+  {
+   "name": "simplex-chat-desktop-7.1.4-extracted",
+   "pname": "simplex-chat-desktop",
+   "version": "7.1.4-extracted",
+   "output": "out",
+   "family": "simplex-chat-desktop-extracted"
+  },
+  {
+   "name": "simplex-chat-desktop-7.1.4-fhsenv-profile",
+   "pname": "simplex-chat-desktop",
+   "version": "7.1.4-fhsenv-profile",
+   "output": "out",
+   "family": "simplex-chat-desktop-fhsenv-profile"
+  },
+  {
+   "name": "simplex-chat-desktop-7.1.4-fhsenv-rootfs",
+   "pname": "simplex-chat-desktop",
+   "version": "7.1.4-fhsenv-rootfs",
+   "output": "out",
+   "family": "simplex-chat-desktop-fhsenv-rootfs"
+  },
+  {
+   "name": "simplex-chat-desktop-7.1.4-init",
+   "pname": "simplex-chat-desktop",
+   "version": "7.1.4-init",
+   "output": "out",
+   "family": "simplex-chat-desktop-init"
+  },
+  {
+   "name": "sonic-unstable-2020-12-27",
+   "pname": "sonic",
+   "version": "unstable-2020-12-27",
+   "output": "out",
+   "family": "sonic",
+   "differs": "parseDrvName: 'sonic-unstable' '2020-12-27'"
+  },
+  {
+   "name": "soundtouch-2.4.1",
+   "pname": "soundtouch",
+   "version": "2.4.1",
+   "output": "out",
+   "family": "soundtouch"
+  },
+  {
+   "name": "source",
+   "pname": "source",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "sox-14.4.2-unstable-2021-05-09-lib",
+   "pname": "sox",
+   "version": "14.4.2-unstable-2021-05-09",
+   "output": "lib",
+   "family": "sox"
+  },
+  {
+   "name": "srt-1.5.3",
+   "pname": "srt",
+   "version": "1.5.3",
+   "output": "out",
+   "family": "srt"
+  },
+  {
+   "name": "steam-1.0.0.87-bwrap",
+   "pname": "steam",
+   "version": "1.0.0.87-bwrap",
+   "output": "out",
+   "family": "steam-bwrap"
+  },
+  {
+   "name": "steam-1.0.0.87-fhsenv-profile",
+   "pname": "steam",
+   "version": "1.0.0.87-fhsenv-profile",
+   "output": "out",
+   "family": "steam-fhsenv-profile"
+  },
+  {
+   "name": "steam-1.0.0.87-fhsenv-rootfs",
+   "pname": "steam",
+   "version": "1.0.0.87-fhsenv-rootfs",
+   "output": "out",
+   "family": "steam-fhsenv-rootfs"
+  },
+  {
+   "name": "steam-1.0.0.87-init",
+   "pname": "steam",
+   "version": "1.0.0.87-init",
+   "output": "out",
+   "family": "steam-init"
+  },
+  {
+   "name": "steam-fhs",
+   "pname": "steam-fhs",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "steam-run-1.0.0.87-bwrap",
+   "pname": "steam-run",
+   "version": "1.0.0.87-bwrap",
+   "output": "out",
+   "family": "steam-run-bwrap"
+  },
+  {
+   "name": "steam-run-1.0.0.87-fhsenv-profile",
+   "pname": "steam-run",
+   "version": "1.0.0.87-fhsenv-profile",
+   "output": "out",
+   "family": "steam-run-fhsenv-profile"
+  },
+  {
+   "name": "steam-run-1.0.0.87-fhsenv-rootfs",
+   "pname": "steam-run",
+   "version": "1.0.0.87-fhsenv-rootfs",
+   "output": "out",
+   "family": "steam-run-fhsenv-rootfs"
+  },
+  {
+   "name": "steam-run-1.0.0.87-init",
+   "pname": "steam-run",
+   "version": "1.0.0.87-init",
+   "output": "out",
+   "family": "steam-run-init"
+  },
+  {
+   "name": "stm-containers-1.2.2",
+   "pname": "stm-containers",
+   "version": "1.2.2",
+   "output": "out",
+   "family": "stm-containers"
+  },
+  {
+   "name": "strict-0.5.1-doc",
+   "pname": "strict",
+   "version": "0.5.1",
+   "output": "doc",
+   "family": "strict"
+  },
+  {
+   "name": "string-interpolate-0.3.4.0-doc",
+   "pname": "string-interpolate",
+   "version": "0.3.4.0",
+   "output": "doc",
+   "family": "string-interpolate"
+  },
+  {
+   "name": "strip.sh",
+   "pname": "strip.sh",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "stub-ld-x86_64-unknown-linux-musl",
+   "pname": "stub-ld-x86_64-unknown-linux-musl",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "syslinux-6.04-pre2-unstable-2019-02-07",
+   "pname": "syslinux",
+   "version": "6.04-pre2-unstable-2019-02-07",
+   "output": "out",
+   "family": "syslinux"
+  },
+  {
+   "name": "system-path",
+   "pname": "system-path",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "systemd-262-dev",
+   "pname": "systemd",
+   "version": "262",
+   "output": "dev",
+   "family": "systemd"
+  },
+  {
+   "name": "systemd-262-man",
+   "pname": "systemd",
+   "version": "262",
+   "output": "man",
+   "family": "systemd"
+  },
+  {
+   "name": "tagged-0.8.9",
+   "pname": "tagged",
+   "version": "0.8.9",
+   "output": "out",
+   "family": "tagged"
+  },
+  {
+   "name": "tasty-golden-2.3.6-doc",
+   "pname": "tasty-golden",
+   "version": "2.3.6",
+   "output": "doc",
+   "family": "tasty-golden"
+  },
+  {
+   "name": "terminal-size-0.3.4-doc",
+   "pname": "terminal-size",
+   "version": "0.3.4",
+   "output": "doc",
+   "family": "terminal-size"
+  },
+  {
+   "name": "th-env-0.1.1",
+   "pname": "th-env",
+   "version": "0.1.1",
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "th-lift-0.8.7",
+   "pname": "th-lift",
+   "version": "0.8.7",
+   "output": "out",
+   "family": "th-lift"
+  },
+  {
+   "name": "th-lift-0.8.7-doc",
+   "pname": "th-lift",
+   "version": "0.8.7",
+   "output": "doc",
+   "family": "th-lift"
+  },
+  {
+   "name": "th-orphans-0.13.17",
+   "pname": "th-orphans",
+   "version": "0.13.17",
+   "output": "out",
+   "family": "th-orphans"
+  },
+  {
+   "name": "time-compat-1.9.9",
+   "pname": "time-compat",
+   "version": "1.9.9",
+   "output": "out",
+   "family": "time-compat"
+  },
+  {
+   "name": "tls-2.1.8",
+   "pname": "tls",
+   "version": "2.1.8",
+   "output": "out",
+   "family": "tls"
+  },
+  {
+   "name": "tracker-3.7.3",
+   "pname": "tracker",
+   "version": "3.7.3",
+   "output": "out",
+   "family": "tracker"
+  },
+  {
+   "name": "tree-2.3.2-man",
+   "pname": "tree",
+   "version": "2.3.2",
+   "output": "man",
+   "family": "tree"
+  },
+  {
+   "name": "tree-sitter-0.27.1-lib",
+   "pname": "tree-sitter",
+   "version": "0.27.1",
+   "output": "lib",
+   "family": "tree-sitter"
+  },
+  {
+   "name": "tree-sitter-c-neovim-0.12.6",
+   "pname": "tree-sitter-c-neovim",
+   "version": "0.12.6",
+   "output": "out",
+   "family": "tree-sitter-c-neovim"
+  },
+  {
+   "name": "tremor-unstable-2018-03-16",
+   "pname": "tremor",
+   "version": "unstable-2018-03-16",
+   "output": "out",
+   "family": "tremor",
+   "differs": "parseDrvName: 'tremor-unstable' '2018-03-16'"
+  },
+  {
+   "name": "udev-path",
+   "pname": "udev-path",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "udis86-1.7.2-unstable-2022-10-13-lib",
+   "pname": "udis86",
+   "version": "1.7.2-unstable-2022-10-13",
+   "output": "lib",
+   "family": "udis86"
+  },
+  {
+   "name": "unbound-1.26.2-lib",
+   "pname": "unbound",
+   "version": "1.26.2",
+   "output": "lib",
+   "family": "unbound"
+  },
+  {
+   "name": "unit--.slice",
+   "pname": "unit--.slice",
+   "version": null,
+   "output": "out",
+   "family": null,
+   "differs": "parseDrvName: 'unit' '-.slice'"
+  },
+  {
+   "name": "unit-40-vboxnet0.link",
+   "pname": "unit-40-vboxnet0.link",
+   "version": null,
+   "output": "out",
+   "family": null,
+   "differs": "parseDrvName: 'unit' '40-vboxnet0.link'"
+  },
+  {
+   "name": "unit-auth-rpcgss-module.service",
+   "pname": "unit-auth-rpcgss-module.service",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "unit-dbus-broker.service",
+   "pname": "unit-dbus-broker.service",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "unit-dbus.socket",
+   "pname": "unit-dbus.socket",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "unit-docker-prune.service",
+   "pname": "unit-docker-prune.service",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "unit-docker.service",
+   "pname": "unit-docker.service",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "unit-emergency.service",
+   "pname": "unit-emergency.service",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "unit-foo.service",
+   "pname": "unit-foo.service",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "unit-generate-shutdown-ramfs.service",
+   "pname": "unit-generate-shutdown-ramfs.service",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "unit-getty-.service",
+   "pname": "unit-getty-.service",
+   "version": null,
+   "output": "out",
+   "family": null,
+   "differs": "parseDrvName: 'unit-getty' '.service'"
+  },
+  {
+   "name": "unit-gpg-agent.service",
+   "pname": "unit-gpg-agent.service",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "unit-lastlog2-import.service",
+   "pname": "unit-lastlog2-import.service",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "unit-network-addresses-vboxnet0.service",
+   "pname": "unit-network-addresses-vboxnet0.service",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "unit-network.target",
+   "pname": "unit-network.target",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "unit-nfs-mountd.service",
+   "pname": "unit-nfs-mountd.service",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "unit-nix-gc.timer",
+   "pname": "unit-nix-gc.timer",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "unit-plymouth-halt.service",
+   "pname": "unit-plymouth-halt.service",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "unit-plymouth-reboot.service",
+   "pname": "unit-plymouth-reboot.service",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "unit-rpc-gssd.service",
+   "pname": "unit-rpc-gssd.service",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "unit-rtkit-daemon.service",
+   "pname": "unit-rtkit-daemon.service",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "unit-run-initramfs.mount",
+   "pname": "unit-run-initramfs.mount",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "unit-script-cups-post-start",
+   "pname": "unit-script-cups-post-start",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "unit-script-display-manager-start",
+   "pname": "unit-script-display-manager-start",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "unit-script-flatpak-repo-start",
+   "pname": "unit-script-flatpak-repo-start",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "unit-script-network-addresses-vboxnet0-start",
+   "pname": "unit-script-network-addresses-vboxnet0-start",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "unit-script-nixos-activation-start",
+   "pname": "unit-script-nixos-activation-start",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "unit-script-post-boot-pre-stop",
+   "pname": "unit-script-post-boot-pre-stop",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "unit-script-resolvconf-start",
+   "pname": "unit-script-resolvconf-start",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "unit-script-wpa_supplicant-start",
+   "pname": "unit-script-wpa_supplicant-start",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "unit-script-zerotierone-pre-start",
+   "pname": "unit-script-zerotierone-pre-start",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "unit-serial-getty-.service",
+   "pname": "unit-serial-getty-.service",
+   "version": null,
+   "output": "out",
+   "family": null,
+   "differs": "parseDrvName: 'unit-serial-getty' '.service'"
+  },
+  {
+   "name": "unit-sshd-vsock-.service",
+   "pname": "unit-sshd-vsock-.service",
+   "version": null,
+   "output": "out",
+   "family": null,
+   "differs": "parseDrvName: 'unit-sshd-vsock' '.service'"
+  },
+  {
+   "name": "unit-systemd-bless-boot.service",
+   "pname": "unit-systemd-bless-boot.service",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "unit-systemd-boot-random-seed.service",
+   "pname": "unit-systemd-boot-random-seed.service",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "unit-systemd-logind.service",
+   "pname": "unit-systemd-logind.service",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "unit-systemd-zram-setup-.service",
+   "pname": "unit-systemd-zram-setup-.service",
+   "version": null,
+   "output": "out",
+   "family": null,
+   "differs": "parseDrvName: 'unit-systemd-zram-setup' '.service'"
+  },
+  {
+   "name": "unit-user-.service",
+   "pname": "unit-user-.service",
+   "version": null,
+   "output": "out",
+   "family": null,
+   "differs": "parseDrvName: 'unit-user' '.service'"
+  },
+  {
+   "name": "unit-user.slice",
+   "pname": "unit-user.slice",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "unit-zerotierone.service",
+   "pname": "unit-zerotierone.service",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "unliftio-0.2.25.1-doc",
+   "pname": "unliftio",
+   "version": "0.2.25.1",
+   "output": "doc",
+   "family": "unliftio"
+  },
+  {
+   "name": "update",
+   "pname": "update",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "useradd",
+   "pname": "useradd",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "users-groups.json",
+   "pname": "users-groups.json",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "utf8-string-1.0.2-doc",
+   "pname": "utf8-string",
+   "version": "1.0.2",
+   "output": "doc",
+   "family": "utf8-string"
+  },
+  {
+   "name": "util-linux-2.42.4",
+   "pname": "util-linux",
+   "version": "2.42.4",
+   "output": "out",
+   "family": "util-linux"
+  },
+  {
+   "name": "util-linux-2.42.4-dev",
+   "pname": "util-linux",
+   "version": "2.42.4",
+   "output": "dev",
+   "family": "util-linux"
+  },
+  {
+   "name": "util-linux-minimal-2.39.4-login",
+   "pname": "util-linux-minimal",
+   "version": "2.39.4",
+   "output": "login",
+   "family": "util-linux-minimal"
+  },
+  {
+   "name": "util-linux-minimal-2.42.2-lib",
+   "pname": "util-linux-minimal",
+   "version": "2.42.2",
+   "output": "lib",
+   "family": "util-linux-minimal"
+  },
+  {
+   "name": "util-linux-minimal-2.42.2-login",
+   "pname": "util-linux-minimal",
+   "version": "2.42.2",
+   "output": "login",
+   "family": "util-linux-minimal"
+  },
+  {
+   "name": "util-linux-minimal-2.42.4-lib",
+   "pname": "util-linux-minimal",
+   "version": "2.42.4",
+   "output": "lib",
+   "family": "util-linux-minimal"
+  },
+  {
+   "name": "uuid-types-1.0.6.1-doc",
+   "pname": "uuid-types",
+   "version": "1.0.6.1",
+   "output": "doc",
+   "family": "uuid-types"
+  },
+  {
+   "name": "volume_key-0.3.11",
+   "pname": "volume_key",
+   "version": "0.3.11",
+   "output": "out",
+   "family": "volume_key"
+  },
+  {
+   "name": "vpnc-scripts-unstable-2023-01-03",
+   "pname": "vpnc-scripts",
+   "version": "unstable-2023-01-03",
+   "output": "out",
+   "family": "vpnc-scripts",
+   "differs": "parseDrvName: 'vpnc-scripts-unstable' '2023-01-03'"
+  },
+  {
+   "name": "wai-3.2.4",
+   "pname": "wai",
+   "version": "3.2.4",
+   "output": "out",
+   "family": "wai"
+  },
+  {
+   "name": "wallet-engine-0.0.7-unstable-2026-10-02",
+   "pname": "wallet-engine",
+   "version": "0.0.7-unstable-2026-10-02",
+   "output": "out",
+   "family": "wallet-engine"
+  },
+  {
+   "name": "wayland-scanner-1.26.0-dev",
+   "pname": "wayland-scanner",
+   "version": "1.26.0",
+   "output": "dev",
+   "family": "wayland-scanner"
+  },
+  {
+   "name": "webkitgtk-2.54.2+abi=4.1",
+   "pname": "webkitgtk",
+   "version": "2.54.2+abi=4.1",
+   "output": "out",
+   "family": "webkitgtk"
+  },
+  {
+   "name": "wget-1.25.0",
+   "pname": "wget",
+   "version": "1.25.0",
+   "output": "out",
+   "family": "wget"
+  },
+  {
+   "name": "wget-1.25.0-man",
+   "pname": "wget",
+   "version": "1.25.0",
+   "output": "man",
+   "family": "wget"
+  },
+  {
+   "name": "wget2-2.2.1",
+   "pname": "wget2",
+   "version": "2.2.1",
+   "output": "out",
+   "family": "wget2"
+  },
+  {
+   "name": "wireplumber-extra-config",
+   "pname": "wireplumber-extra-config",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "wireplumber-lv2-plugins",
+   "pname": "wireplumber-lv2-plugins",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "wlogout-1.2.2",
+   "pname": "wlogout",
+   "version": "1.2.2",
+   "output": "out",
+   "family": "wlogout"
+  },
+  {
+   "name": "word8-0.1.3-doc",
+   "pname": "word8",
+   "version": "0.1.3",
+   "output": "doc",
+   "family": "word8"
+  },
+  {
+   "name": "wpa_supplicant-2.12",
+   "pname": "wpa_supplicant",
+   "version": "2.12",
+   "output": "out",
+   "family": "wpa_supplicant"
+  },
+  {
+   "name": "wrap-lua-hook",
+   "pname": "wrap-lua-hook",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "x264-0-unstable-2023-10-01-lib",
+   "pname": "x264",
+   "version": "0-unstable-2023-10-01",
+   "output": "lib",
+   "family": "x264"
+  },
+  {
+   "name": "x264-0-unstable-2025-09-10-lib",
+   "pname": "x264",
+   "version": "0-unstable-2025-09-10",
+   "output": "lib",
+   "family": "x264"
+  },
+  {
+   "name": "x265-4.2",
+   "pname": "x265",
+   "version": "4.2",
+   "output": "out",
+   "family": "x265"
+  },
+  {
+   "name": "xdg-desktop-portal-wlr.ini",
+   "pname": "xdg-desktop-portal-wlr.ini",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "xdg-user-dirs-0.20-lib",
+   "pname": "xdg-user-dirs",
+   "version": "0.20",
+   "output": "lib",
+   "family": "xdg-user-dirs"
+  },
+  {
+   "name": "xdg-user-dirs-0.20-man",
+   "pname": "xdg-user-dirs",
+   "version": "0.20",
+   "output": "man",
+   "family": "xdg-user-dirs"
+  },
+  {
+   "name": "xfce4-terminal-1.2.0",
+   "pname": "xfce4-terminal",
+   "version": "1.2.0",
+   "output": "out",
+   "family": "xfce4-terminal"
+  },
+  {
+   "name": "xkeyboard-config-2.42",
+   "pname": "xkeyboard-config",
+   "version": "2.42",
+   "output": "out",
+   "family": "xkeyboard-config"
+  },
+  {
+   "name": "xorg-locale",
+   "pname": "xorg-locale",
+   "version": null,
+   "output": "out",
+   "family": null
+  },
+  {
+   "name": "xxhash-0.8.4",
+   "pname": "xxhash",
+   "version": "0.8.4",
+   "output": "out",
+   "family": "xxhash"
+  },
+  {
+   "name": "xz-5.6.2-bin",
+   "pname": "xz",
+   "version": "5.6.2",
+   "output": "bin",
+   "family": "xz"
+  },
+  {
+   "name": "yt-dlp-2026.10.26-doc",
+   "pname": "yt-dlp",
+   "version": "2026.10.26",
+   "output": "doc",
+   "family": "yt-dlp"
+  },
+  {
+   "name": "zsh-autosuggestions-0.7.1",
+   "pname": "zsh-autosuggestions",
+   "version": "0.7.1",
+   "output": "out",
+   "family": "zsh-autosuggestions"
+  },
+  {
+   "name": "zziplib-0.13.80",
+   "pname": "zziplib",
+   "version": "0.13.80",
+   "output": "out",
+   "family": "zziplib"
+  }
+ ]
+}

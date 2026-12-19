@@ -72,7 +72,7 @@ in
       };
 
       settings = lib.mkOption {
-        type = with lib.types; attrsOf (oneOf [ str int bool ]);
+        type = with lib.types; attrsOf (oneOf [ str int bool (listOf str) ]);
         default = { };
         example = { poll_seconds = 30; fetch_minutes = 10; };
         description = ''
@@ -81,6 +81,18 @@ in
           over these until removed there.
         '';
       };
+    };
+
+    storage.advancedView = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [ "qs" "ipc" "-c" "modals" "call" "storage" "open" ];
+      description = ''
+        Command of an external storage viewer, as a program and its arguments (run
+        directly, without a shell). When non-empty, the plugin's Storage tab shows an
+        "Advanced view" button that starts it detached and closes the panel. Empty: no
+        button. Sets the plugin setting `storage_advanced_view`.
+      '';
     };
 
     statsTimer = {
@@ -158,7 +170,13 @@ in
         # that PATH is fixed when Noctalia starts, while the plugin files reload in place
         # on every switch, so after an update the new plugin would talk to the old engine
         # until Noctalia restarts. A `command` in `settings` still wins.
-        plugin_settings.${pluginId} = { command = lib.getExe finalPackage; } // cfg.noctalia.settings;
+        # Only written when set, so the default leaves the generated config untouched.
+        plugin_settings.${pluginId} =
+          { command = lib.getExe finalPackage; }
+          // lib.optionalAttrs (cfg.storage.advancedView != [ ]) {
+            storage_advanced_view = cfg.storage.advancedView;
+          }
+          // cfg.noctalia.settings;
       };
 
     }))

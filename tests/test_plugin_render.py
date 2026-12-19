@@ -140,8 +140,12 @@ CANNED = [
 ]
 
 
+BASE_CONFIG = {'command': 'nixctl', 'poll_seconds': 60, 'fetch_minutes': 15, 'notify_remote': True,
+               'notify_runs': True, 'terminal_command': 'NIX', 'storage_advanced_view': []}
+
+
 def run_entry(tmp_path, entry: str, script: str, scenario="behind", lang="es", stream_fixture=None,
-              error=False, missing=False):
+              error=False, missing=False, config=None, prelude=""):
     env = dict(os.environ, NIXCTL_FAKE_STATUS=scenario, NIXCTL_FAKE_DELAY="0",
                NIXCTL_FAKE_STATE=tempfile.mkdtemp(dir=tmp_path))
     if error:
@@ -163,11 +167,12 @@ def run_entry(tmp_path, entry: str, script: str, scenario="behind", lang="es", s
         f"PALETTE = {lua_value({p: True for p in PALETTE})}",
         ("GLYPHS = " + lua_value({g: True for g in glyphs})) if glyphs else
         "GLYPHS = setmetatable({}, { __index = function() return true end })",
-        f"CONFIG = {lua_value({'command': 'nixctl', 'poll_seconds': 60, 'fetch_minutes': 15, 'notify_remote': True, 'notify_runs': True, 'terminal_command': 'NIX'})}",
+        f"CONFIG = {lua_value({**BASE_CONFIG, **(config or {})})}",
         f"SETTINGS = {lua_value({'shell.lang': lang, 'shell.show_close_buttons': True})}",
         f"RESPONSES = {lua_value(responses)}",
         f"STREAM_LINES = {lua_value(stream)}",
         HARNESS.read_text(encoding="utf-8"),
+        prelude,
         f"setTranslations({lua_value(translations)})",
         "do",
         inline_requires(PLUGIN / entry),
@@ -454,3 +459,162 @@ def test_actions_start_with_apply_and_go_from_least_to_most_risky(tmp_path):
       expect(hasText("Guardar y subir a GitHub"), "sync says it commits and pushes")
       expect(hasText("Riesgo alto"), "risk shown")
     """)
+
+
+def test_no_host_save_then_preview(tmp_path):
+    run_entry(tmp_path, "panel.luau", """
+      local function reply(args, doc)
+        RESPONSES["--lang es " .. args] = { exitCode = 0, stdout = encodeJson(doc), stderr = "" }
+      end
+      local function control(key, node)
+        node = node or OBS.tree
+        if node.props.key == key then return node.props end
+        for _, child in ipairs(node.children) do
+          local match = control(key, child)
+          if match then return match end
+        end
+      end
+      reply("plan apply --json", {goal="apply", blockers={{code="no_host", resolutions={"choose_host"}}}})
+      reply("hosts --json", {hosts={"desktop","laptop"}, hostname="laptop"})
+      reply("host set desktop --json", {host="desktop"})
+      reply("plan apply --json --host desktop", {goal="apply", host="desktop", ok=true})
+      onOpen(nil); drain()
+      onIpc("plan", "apply"); drain()
+      expect(control("host-list").selectedIndex == 1, "suggest matching hostname")
+      control("host-list").onChange(0); drain()
+      control("save-host").onClick(); drain()
+      expect(hasText("desktop"), "new preview uses selected host")
+      expect(noctalia.state.get("command").action == "refresh", "refresh status")
+      for _, call in ipairs(CALLS) do expect(call[4] ~= "run", "requires confirmation") end
+    """)
+
+
+def test_storage_retention_picker(tmp_path):
+    run_entry(tmp_path, "panel.luau", """
+      local function find(key, node)
+        node = node or OBS.tree
+        if node.props.key == key then return node.props end
+        for _, child in ipairs(node.children) do
+          local match = find(key, child)
+          if match then return match end
+        end
+      end
+      onOpen(nil); onIpc("tab", "storage"); drain()
+      expect(find("gc-mode").options[3] == "Más de 14 días", "default age")
+      find("gc-mode").onChange(5)
+      find("gc-days").onChange("0")
+      expect(not find("goal-gc").enabled, "reject zero")
+      find("gc-days").onChange("3")
+      expect(find("goal-gc").enabled, "accept three days")
+      find("gc-mode").onChange(6)
+      expect(hasText("Perderás"), "warn before preview")
+      RESPONSES["--lang es plan gc --json --keep-current"] = {
+        exitCode=0, stderr="", stdout=encodeJson({goal="gc",ok=true,steps={{id="gc",label="Eliminar",privileged=true}}})
+      }
+      find("goal-gc").onClick(); drain()
+      expect(find("step-gc").maxLines > 2, "allow long steps")
+      onIpc("confirm", nil); drain()
+      expect(CALLS[#CALLS][4] == "run" and CALLS[#CALLS][8] == "--keep-current", "run matches preview")
+    """)
+
+
+# ── Storage tab: optional "Advanced view" (setting storage_advanced_view) ───
+
+ADVANCED_FIND = """
+  local function find(key, node)
+    node = node or OBS.tree
+    if node.props.key == key then return node.props end
+    for _, child in ipairs(node.children) do
+      local match = find(key, child)
+      if match then return match end
+    end
+  end
+  local function logs(needle)
+    local n = 0
+    for _, line in ipairs(LOGS) do
+      if string.find(line, needle, 1, true) then n += 1 end
+    end
+    return n
+  end
+"""
+
+# Capture noctalia.log lines so the warning can be counted.
+LOG_PRELUDE = """
+LOGS = {}
+local realLog = noctalia.log
+noctalia.log = function(msg) table.insert(LOGS, tostring(msg)); realLog(msg) end
+"""
+
+VIEWER = ["qs", "ipc", "-c", "modals", "call", "storage", "open"]
+
+
+@pytest.mark.parametrize("lang,label,hint", [
+    ("es", "Vista avanzada", "Mapa de qué ocupa el almacén y por qué"),
+    ("en", "Advanced view", "Map of what fills the store and why"),
+])
+def test_storage_advanced_view_button_runs_the_viewer_and_closes(tmp_path, lang, label, hint):
+    run_entry(tmp_path, "panel.luau", ADVANCED_FIND + f"""
+      onOpen(nil); onIpc("tab", "storage"); drain()
+      local b = find("storage-advanced")
+      expect(b ~= nil, "button shown")
+      expect(b.text == {lua_str(label)}, "label: " .. tostring(b.text))
+      expect(b.tooltip == {lua_str(hint)}, "tooltip: " .. tostring(b.tooltip))
+      local before = #CALLS
+      b.onClick(); drain()
+      expect(#CALLS == before + 2, "one spawn and one close, got " .. (#CALLS - before))
+      local spawned = CALLS[before + 1]
+      expect(encodeJson(spawned) == encodeJson({lua_value(VIEWER)}), "exact argv: " .. encodeJson(spawned))
+      expect(CALLS[before + 2][1] == "CLOSE", "panel closed")
+      expect(#NOTIFICATIONS == 0, "no error")
+    """, lang=lang, config={"storage_advanced_view": VIEWER})
+
+
+def test_storage_advanced_view_shown_even_when_stats_fail(tmp_path):
+    run_entry(tmp_path, "panel.luau", ADVANCED_FIND + """
+      onOpen(nil); onIpc("tab", "storage"); drain()
+      expect(find("storage-advanced") ~= nil, "button shown above the error card")
+    """, error=True, config={"storage_advanced_view": ["viewer"]})
+
+
+def test_storage_advanced_view_absent_by_default(tmp_path):
+    run_entry(tmp_path, "panel.luau", ADVANCED_FIND + """
+      onOpen(nil); onIpc("tab", "storage"); drain()
+      expect(hasText("Discos"), "storage tab unchanged")
+      expect(find("storage-advanced") == nil, "no button")
+      expect(not hasText("Vista avanzada"), "no label")
+      expect(logs("storage_advanced_view") == 0, "no warning for the default")
+    """, prelude=LOG_PRELUDE)
+
+
+@pytest.mark.parametrize("value", [
+    "qs ipc call storage open",          # a string: would need a shell to split
+    ["qs", 3],                          # not only strings
+    [""],                               # no program
+    ["  "],
+    {"program": "qs"},                  # a map, not a list
+    True,
+])
+def test_storage_advanced_view_invalid_value_hides_and_warns_once(tmp_path, value):
+    run_entry(tmp_path, "panel.luau", ADVANCED_FIND + """
+      onOpen(nil); onIpc("tab", "storage"); drain()
+      expect(find("storage-advanced") == nil, "no button")
+      expect(hasText("Discos"), "rest of the tab unchanged")
+      for _ = 1, 3 do onIpc("tab", "storage"); drain() end
+      expect(logs("ignoring storage_advanced_view") == 1, "warned once, got " .. logs("ignoring storage_advanced_view"))
+      for _, c in ipairs(CALLS) do
+        expect(c[1] == "nixctl", "nothing else spawned: " .. tostring(c[1]))
+      end
+    """, prelude=LOG_PRELUDE, config={"storage_advanced_view": value})
+
+
+def test_storage_advanced_view_launch_failure_keeps_panel_open(tmp_path):
+    run_entry(tmp_path, "panel.luau", ADVANCED_FIND + """
+      onOpen(nil); onIpc("tab", "storage"); drain()
+      noctalia.runAsync = function(argv) table.insert(CALLS, argv); return false end
+      find("storage-advanced").onClick(); drain()
+      expect(CALLS[#CALLS][1] == "/home/test/bin/viewer", "~ expanded in the program")
+      expect(CALLS[#CALLS][2] == "--flag with spaces", "arguments kept whole")
+      for _, c in ipairs(CALLS) do expect(c[1] ~= "CLOSE", "panel stays open") end
+      expect(#NOTIFICATIONS == 1 and NOTIFICATIONS[1].error, "error notified")
+      expect(NOTIFICATIONS[1].title == "No se pudo abrir la vista avanzada", NOTIFICATIONS[1].title)
+    """, config={"storage_advanced_view": ["~/bin/viewer", "--flag with spaces"]})

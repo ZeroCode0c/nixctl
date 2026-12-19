@@ -21,8 +21,26 @@ starts what you confirm, nothing more.
   History have a copy button. A run is copied whole (steps and the full log, not only the
   lines on screen); the failed-run notification has *Copy log* too.
 
+- **Advanced view (optional).** With `storage_advanced_view` set, the Storage tab gets an
+  *Advanced view* button that opens an external viewer of what fills the store and why,
+  then closes the panel.
+
 Settings: the `nixctl` command, how often to read the local state and to check GitHub,
-which notifications to show, and the terminal command.
+which notifications to show, the terminal command, and `storage_advanced_view`.
+
+`storage_advanced_view` (advanced; a list of strings, default empty) is the command of
+the advanced storage viewer: the program first, then its arguments. It is started
+detached and directly, without a shell, so each item is one argument exactly as written
+(a leading `~` in the program is expanded). Empty means no button. Anything else than a
+list of strings with a program first (for example one string with spaces) shows no
+button and logs a warning in Noctalia's log. With Home Manager:
+
+```nix
+programs.nixctl.storage.advancedView = [ "qs" "ipc" "-c" "modals" "call" "storage" "open" ];
+```
+
+The option writes `storage_advanced_view` into the plugin's settings only when it is
+non-empty; `programs.nixctl.noctalia.settings.storage_advanced_view` still wins over it.
 
 Install it with the Home Manager module (`programs.nixctl.enable = true`), which adds the
 package, this plugin as a Nix-pinned source, and `nixctl` to Noctalia's PATH.

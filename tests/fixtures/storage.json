@@ -1,0 +1,3716 @@
+{
+  "schema": 1,
+  "lang": "en",
+  "generated_at": "2026-12-15T21:00:00Z",
+  "host": "desktop",
+  "scan": {
+    "state": "ready",
+    "measured_at": "2026-12-15T21:00:00Z",
+    "duration_s": 4.2,
+    "error": null
+  },
+  "disk": {
+    "mounts": [
+      {
+        "mount": "/",
+        "source": "/dev/nvme0n1p2",
+        "size": 499963174912,
+        "used": 61000000000,
+        "free": 438963174912
+      }
+    ],
+    "boot": {
+      "mount": "/boot",
+      "source": "/dev/nvme0n1p1",
+      "size": 1071644672,
+      "used": 95420416,
+      "free": 976224256
+    }
+  },
+  "totals": {
+    "store": 25779000000,
+    "live": 23679000000,
+    "current": 22280000000,
+    "old_generations": 1257000000,
+    "other_roots": 142000000,
+    "dead": 2100000000,
+    "nodes": 81
+  },
+  "categories": [
+    {
+      "id": "base",
+      "label": "System base"
+    },
+    {
+      "id": "desktop",
+      "label": "Desktop"
+    },
+    {
+      "id": "dev",
+      "label": "Development"
+    },
+    {
+      "id": "media",
+      "label": "Multimedia"
+    },
+    {
+      "id": "office",
+      "label": "Office"
+    },
+    {
+      "id": "fonts",
+      "label": "Fonts"
+    },
+    {
+      "id": "net",
+      "label": "Internet"
+    },
+    {
+      "id": "games",
+      "label": "Games"
+    },
+    {
+      "id": "other",
+      "label": "Other"
+    }
+  ],
+  "roots": [
+    {
+      "id": "r:system-4",
+      "kind": "system",
+      "label": "System generation 4",
+      "path": "/nix/store/wrv7l92y8jsh1mim7yh53njl7kdp7k0n-nixos-system-desktop-26.11",
+      "node": "n:wrv7l92y8jsh1mim7yh53njl7kdp7k0n",
+      "link": null,
+      "generation": 4,
+      "current": true,
+      "protected": true,
+      "exclusive": 1267000000,
+      "closure": 22116000000
+    },
+    {
+      "id": "r:system-3",
+      "kind": "generation",
+      "label": "System generation 3",
+      "path": "/nix/store/2f5pb2agncw64if0imhzkxn6rnrc9fa5-nixos-system-desktop-26.11-prev",
+      "node": "n:2f5pb2agncw64if0imhzkxn6rnrc9fa5",
+      "link": null,
+      "generation": 3,
+      "current": false,
+      "protected": false,
+      "exclusive": 1257000000,
+      "closure": 22106000000
+    },
+    {
+      "id": "r:home-87",
+      "kind": "home",
+      "label": "Home Manager generation 87",
+      "path": "/nix/store/5m3hfqni1h125n02m2pdzxkvwykk4ifg-home-manager-generation",
+      "node": "n:5m3hfqni1h125n02m2pdzxkvwykk4ifg",
+      "link": null,
+      "generation": 87,
+      "current": true,
+      "protected": true,
+      "exclusive": 164000000,
+      "closure": 405000000
+    },
+    {
+      "id": "r:result-old-project",
+      "kind": "result",
+      "label": "result link in /home/user/src/old-project",
+      "path": "/nix/store/jff7h38hjja1w79hccgnk7ysvw9ybb3r-old-tool-0.1.0",
+      "node": "n:jff7h38hjja1w79hccgnk7ysvw9ybb3r",
+      "link": "/home/user/src/old-project/result",
+      "generation": null,
+      "current": false,
+      "protected": false,
+      "exclusive": 111000000,
+      "closure": 181000000
+    },
+    {
+      "id": "r:direnv-rust-sandbox",
+      "kind": "direnv",
+      "label": "direnv environment in /home/user/src/rust-sandbox",
+      "path": "/nix/store/aykcv7z2cvdsm8z2m3gh1bix3nvyyphs-nix-shell-env",
+      "node": "n:aykcv7z2cvdsm8z2m3gh1bix3nvyyphs",
+      "link": "/home/user/src/rust-sandbox/.direnv/flake-profile",
+      "generation": null,
+      "current": false,
+      "protected": false,
+      "exclusive": 31000000,
+      "closure": 1823000000
+    }
+  ],
+  "apps": [
+    {
+      "id": "app:lean4",
+      "name": "lean4",
+      "version": "4.35.0",
+      "node": "n:ck77xcxn5raahnkszi6f2b825akmbcy6",
+      "kind": "package",
+      "scope": "system",
+      "category": "dev",
+      "declared": {
+        "file": "hosts/desktop/packages.nix",
+        "line": 22,
+        "origin": "repo",
+        "attr": "lean4",
+        "via": null,
+        "enabled_at": null,
+        "line_match": "out",
+        "path_match": "out",
+        "also": []
+      },
+      "source": {
+        "input": "nixpkgs",
+        "follows": true,
+        "deliberate": false,
+        "how": "position"
+      },
+      "bytes": {
+        "own": 2945000000,
+        "exclusive": 2945000000,
+        "attributed": 2949481482,
+        "closure": 3015000000
+      },
+      "drag": 1.02,
+      "last_used": null,
+      "families": [
+        "fam:glibc"
+      ]
+    },
+    {
+      "id": "app:ghc",
+      "name": "ghc",
+      "version": "9.10.3",
+      "node": "n:rkywygxg2p7i8rqkhjsb9hghhy8q1aiz",
+      "kind": "package",
+      "scope": "system",
+      "category": "dev",
+      "declared": {
+        "file": "hosts/desktop/packages.nix",
+        "line": 17,
+        "origin": "repo",
+        "attr": "ghc",
+        "via": null,
+        "enabled_at": null,
+        "line_match": "out",
+        "path_match": "out",
+        "also": []
+      },
+      "source": {
+        "input": "nixpkgs",
+        "follows": true,
+        "deliberate": false,
+        "how": "position"
+      },
+      "bytes": {
+        "own": 1934000000,
+        "exclusive": 1936000000,
+        "attributed": 1940481482,
+        "closure": 2006000000
+      },
+      "drag": 1.04,
+      "last_used": null,
+      "families": [
+        "fam:glibc"
+      ]
+    },
+    {
+      "id": "app:rustc",
+      "name": "rustc",
+      "version": "1.99.1",
+      "node": "n:ijcvsyqn03kd0azdaz076bq4qq382n4p",
+      "kind": "package",
+      "scope": "system",
+      "category": "dev",
+      "declared": {
+        "file": "hosts/desktop/packages.nix",
+        "line": 36,
+        "origin": "repo",
+        "attr": "rustc",
+        "via": null,
+        "enabled_at": null,
+        "line_match": "out",
+        "path_match": "out",
+        "also": []
+      },
+      "source": {
+        "input": "nixpkgs",
+        "follows": true,
+        "deliberate": false,
+        "how": "position"
+      },
+      "bytes": {
+        "own": 1111000000,
+        "exclusive": 1551000000,
+        "attributed": 1555592592,
+        "closure": 1622000000
+      },
+      "drag": 1.46,
+      "last_used": null,
+      "families": [
+        "fam:glibc",
+        "fam:llvm"
+      ]
+    },
+    {
+      "id": "app:clang-wrapper",
+      "name": "clang-wrapper",
+      "version": "21.1.8",
+      "node": "n:ml8zkpis4drcinkh8sgkqf71y9j9n7qc",
+      "kind": "package",
+      "scope": "system",
+      "category": "dev",
+      "declared": {
+        "file": "hosts/desktop/packages.nix",
+        "line": 14,
+        "origin": "repo",
+        "attr": "clang",
+        "via": null,
+        "enabled_at": null,
+        "line_match": "out",
+        "path_match": "out",
+        "also": []
+      },
+      "source": {
+        "input": "nixpkgs",
+        "follows": true,
+        "deliberate": false,
+        "how": "position"
+      },
+      "bytes": {
+        "own": 1000000,
+        "exclusive": 1301000000,
+        "attributed": 1305592594,
+        "closure": 1372000000
+      },
+      "drag": 1372.0,
+      "last_used": null,
+      "families": [
+        "fam:glibc",
+        "fam:llvm"
+      ]
+    },
+    {
+      "id": "app:onlyoffice-desktopeditors",
+      "name": "onlyoffice-desktopeditors",
+      "version": "10.0.0",
+      "node": "n:hhm0hll1wdadnpsljmgzvyxjpz7fpd76",
+      "kind": "package",
+      "scope": "system",
+      "category": "office",
+      "declared": {
+        "file": "hosts/desktop/packages.nix",
+        "line": 33,
+        "origin": "repo",
+        "attr": "onlyoffice-desktopeditors",
+        "via": null,
+        "enabled_at": null,
+        "line_match": "out",
+        "path_match": "out",
+        "also": []
+      },
+      "source": {
+        "input": "nixpkgs",
+        "follows": true,
+        "deliberate": false,
+        "how": "position"
+      },
+      "bytes": {
+        "own": 1096000000,
+        "exclusive": 1254000000,
+        "attributed": 1259731481,
+        "closure": 1329000000
+      },
+      "drag": 1.21,
+      "last_used": null,
+      "families": [
+        "fam:glibc",
+        "fam:icu4c",
+        "fam:qtbase"
+      ]
+    },
+    {
+      "id": "app:nerd-fonts-iosevka",
+      "name": "nerd-fonts-iosevka",
+      "version": "3.5.0",
+      "node": "n:f34py61n3wix4k8yglfvd02rj719gsic",
+      "kind": "package",
+      "scope": "system",
+      "category": "fonts",
+      "declared": {
+        "file": "modules/fonts.nix",
+        "line": 27,
+        "origin": "repo",
+        "attr": "nerd-fonts.iosevka",
+        "via": null,
+        "enabled_at": null,
+        "line_match": "out",
+        "path_match": "out",
+        "also": []
+      },
+      "source": {
+        "input": "nixpkgs",
+        "follows": true,
+        "deliberate": false,
+        "how": "position"
+      },
+      "bytes": {
+        "own": 1194000000,
+        "exclusive": 1194000000,
+        "attributed": 1194000000,
+        "closure": 1194000000
+      },
+      "drag": 1.0,
+      "last_used": null,
+      "families": []
+    },
+    {
+      "id": "app:nerd-fonts-iosevka-term",
+      "name": "nerd-fonts-iosevka-term",
+      "version": "3.5.0",
+      "node": "n:c49yqbm5jkk1g1lq459y2pmnfifvr8jj",
+      "kind": "package",
+      "scope": "system",
+      "category": "fonts",
+      "declared": {
+        "file": "modules/fonts.nix",
+        "line": 28,
+        "origin": "repo",
+        "attr": "nerd-fonts.iosevka-term",
+        "via": null,
+        "enabled_at": null,
+        "line_match": "out",
+        "path_match": "out",
+        "also": []
+      },
+      "source": {
+        "input": "nixpkgs",
+        "follows": true,
+        "deliberate": false,
+        "how": "position"
+      },
+      "bytes": {
+        "own": 1193000000,
+        "exclusive": 1193000000,
+        "attributed": 1193000000,
+        "closure": 1193000000
+      },
+      "drag": 1.0,
+      "last_used": null,
+      "families": []
+    },
+    {
+      "id": "app:vscode",
+      "name": "vscode",
+      "version": "1.147.0",
+      "node": "n:s3q93a20s4p9zx8vmc7p9lz8n0g8r92k",
+      "kind": "package",
+      "scope": "system",
+      "category": "dev",
+      "declared": {
+        "file": "hosts/desktop/packages.nix",
+        "line": 41,
+        "origin": "repo",
+        "attr": "vscode",
+        "via": null,
+        "enabled_at": null,
+        "line_match": "out",
+        "path_match": "out",
+        "also": []
+      },
+      "source": {
+        "input": "nixpkgs",
+        "follows": true,
+        "deliberate": false,
+        "how": "position"
+      },
+      "bytes": {
+        "own": 1129000000,
+        "exclusive": 1129000000,
+        "attributed": 1145481481,
+        "closure": 1244000000
+      },
+      "drag": 1.1,
+      "last_used": null,
+      "families": [
+        "fam:glib",
+        "fam:glibc",
+        "fam:gtk+3"
+      ]
+    },
+    {
+      "id": "app:tesseract",
+      "name": "tesseract",
+      "version": "5.5.4",
+      "node": "n:fannxgs9yqsb4jikbij739q624901abc",
+      "kind": "package",
+      "scope": "system",
+      "category": "office",
+      "declared": {
+        "file": "hosts/desktop/packages.nix",
+        "line": 39,
+        "origin": "repo",
+        "attr": "tesseract",
+        "via": null,
+        "enabled_at": null,
+        "line_match": "out",
+        "path_match": "out",
+        "also": []
+      },
+      "source": {
+        "input": "nixpkgs",
+        "follows": true,
+        "deliberate": false,
+        "how": "position"
+      },
+      "bytes": {
+        "own": 30000000,
+        "exclusive": 1104000000,
+        "attributed": 1105481481,
+        "closure": 1144000000
+      },
+      "drag": 38.13,
+      "last_used": null,
+      "families": [
+        "fam:glibc"
+      ]
+    },
+    {
+      "id": "app:julia-bin",
+      "name": "julia-bin",
+      "version": "1.13.3",
+      "node": "n:bz2jgrcx3qhjnq82g8nddljwfngycniw",
+      "kind": "package",
+      "scope": "system",
+      "category": "dev",
+      "declared": {
+        "file": "hosts/desktop/packages.nix",
+        "line": 19,
+        "origin": "repo",
+        "attr": "julia-bin",
+        "via": null,
+        "enabled_at": null,
+        "line_match": "out",
+        "path_match": "out",
+        "also": []
+      },
+      "source": {
+        "input": "nixpkgs",
+        "follows": true,
+        "deliberate": false,
+        "how": "position"
+      },
+      "bytes": {
+        "own": 1083000000,
+        "exclusive": 1083000000,
+        "attributed": 1084481482,
+        "closure": 1123000000
+      },
+      "drag": 1.04,
+      "last_used": null,
+      "families": [
+        "fam:glibc"
+      ]
+    },
+    {
+      "id": "app:beeper",
+      "name": "beeper",
+      "version": "4.3.308-extracted",
+      "node": "n:0375b08hwbknbzvznbizf4g1qcy34q2c",
+      "kind": "package",
+      "scope": "system",
+      "category": "net",
+      "declared": {
+        "file": "hosts/desktop/packages.nix",
+        "line": 12,
+        "origin": "repo",
+        "attr": "beeper",
+        "via": null,
+        "enabled_at": null,
+        "line_match": "out",
+        "path_match": "out",
+        "also": []
+      },
+      "source": {
+        "input": "nixpkgs",
+        "follows": true,
+        "deliberate": false,
+        "how": "position"
+      },
+      "bytes": {
+        "own": 952000000,
+        "exclusive": 952000000,
+        "attributed": 953481482,
+        "closure": 992000000
+      },
+      "drag": 1.04,
+      "last_used": null,
+      "families": [
+        "fam:glibc"
+      ]
+    },
+    {
+      "id": "app:simplex-chat-desktop",
+      "name": "simplex-chat-desktop",
+      "version": "7.1.4-extracted",
+      "node": "n:6acmgxkz7r45k5pwvldijag9dclzv4qa",
+      "kind": "package",
+      "scope": "system",
+      "category": "net",
+      "declared": {
+        "file": "hosts/desktop/packages.nix",
+        "line": 37,
+        "origin": "repo",
+        "attr": "simplex-chat-desktop",
+        "via": null,
+        "enabled_at": null,
+        "line_match": "out",
+        "path_match": "out",
+        "also": []
+      },
+      "source": {
+        "input": "nixpkgs",
+        "follows": true,
+        "deliberate": false,
+        "how": "position"
+      },
+      "bytes": {
+        "own": 916000000,
+        "exclusive": 916000000,
+        "attributed": 917481481,
+        "closure": 956000000
+      },
+      "drag": 1.04,
+      "last_used": null,
+      "families": [
+        "fam:glibc"
+      ]
+    },
+    {
+      "id": "app:linux-firmware",
+      "name": "linux-firmware",
+      "version": "20261019-zstd",
+      "node": "n:y60xs6ad16400yk930fcgdxz4zdbw9pw",
+      "kind": "firmware",
+      "scope": "system",
+      "category": "base",
+      "declared": null,
+      "source": null,
+      "bytes": {
+        "own": 865000000,
+        "exclusive": 865000000,
+        "attributed": 865000000,
+        "closure": 865000000
+      },
+      "drag": 1.0,
+      "last_used": null,
+      "families": []
+    },
+    {
+      "id": "app:kdenlive",
+      "name": "kdenlive",
+      "version": "25.12.0",
+      "node": "n:vq75mxmjiasb8l4gzpgpq02qbfxyh4fp",
+      "kind": "package",
+      "scope": "system",
+      "category": "media",
+      "declared": {
+        "file": "hosts/desktop/packages.nix",
+        "line": 20,
+        "origin": "repo",
+        "attr": "kdenlive",
+        "via": null,
+        "enabled_at": null,
+        "line_match": "out",
+        "path_match": "out",
+        "also": []
+      },
+      "source": {
+        "input": "nixpkgs",
+        "follows": true,
+        "deliberate": false,
+        "how": "position"
+      },
+      "bytes": {
+        "own": 150000000,
+        "exclusive": 370000000,
+        "attributed": 798175927,
+        "closure": 1653000000
+      },
+      "drag": 11.02,
+      "last_used": null,
+      "families": [
+        "fam:glibc",
+        "fam:icu4c",
+        "fam:llvm",
+        "fam:qtbase"
+      ]
+    },
+    {
+      "id": "app:pdfsam",
+      "name": "pdfsam",
+      "version": "5.4.0",
+      "node": "n:41bhf2arqmi3i92wfpnhxirh94h9n58i",
+      "kind": "package",
+      "scope": "system",
+      "category": "office",
+      "declared": {
+        "file": "hosts/desktop/packages.nix",
+        "line": 34,
+        "origin": "repo",
+        "attr": "pdfsam",
+        "via": null,
+        "enabled_at": null,
+        "line_match": "out",
+        "path_match": "out",
+        "also": []
+      },
+      "source": {
+        "input": "nixpkgs",
+        "follows": true,
+        "deliberate": false,
+        "how": "position"
+      },
+      "bytes": {
+        "own": 30000000,
+        "exclusive": 718000000,
+        "attributed": 719592592,
+        "closure": 759000000
+      },
+      "drag": 25.3,
+      "last_used": null,
+      "families": [
+        "fam:glibc"
+      ]
+    },
+    {
+      "id": "app:obs-studio",
+      "name": "obs-studio",
+      "version": "32.0.1",
+      "node": "n:1lrqi26jb8xyzfggd767lb1cajjaiyqy",
+      "kind": "package",
+      "scope": "system",
+      "category": "media",
+      "declared": {
+        "file": "hosts/desktop/packages.nix",
+        "line": 32,
+        "origin": "repo",
+        "attr": "obs-studio",
+        "via": null,
+        "enabled_at": null,
+        "line_match": "out",
+        "path_match": "out",
+        "also": []
+      },
+      "source": {
+        "input": "nixpkgs",
+        "follows": true,
+        "deliberate": false,
+        "how": "position"
+      },
+      "bytes": {
+        "own": 120000000,
+        "exclusive": 175000000,
+        "attributed": 603175925,
+        "closure": 1458000000
+      },
+      "drag": 12.15,
+      "last_used": null,
+      "families": [
+        "fam:ffmpeg",
+        "fam:glibc",
+        "fam:icu4c",
+        "fam:llvm",
+        "fam:qtbase"
+      ]
+    },
+    {
+      "id": "app:ags",
+      "name": "ags",
+      "version": "1.9.0",
+      "node": "n:fsq3j3sngmplw1n91vdv77fwhxc8yk88",
+      "kind": "package",
+      "scope": "system",
+      "category": "desktop",
+      "declared": {
+        "file": "hosts/desktop/packages.nix",
+        "line": 10,
+        "origin": "repo",
+        "attr": "inputs.ags.packages.${system}.default",
+        "via": null,
+        "enabled_at": null,
+        "line_match": "out",
+        "path_match": "out",
+        "also": []
+      },
+      "source": {
+        "input": "ags",
+        "follows": false,
+        "deliberate": false,
+        "how": "expression"
+      },
+      "bytes": {
+        "own": 25000000,
+        "exclusive": 404000000,
+        "attributed": 404000000,
+        "closure": 404000000
+      },
+      "drag": 16.16,
+      "last_used": null,
+      "families": [
+        "fam:glib",
+        "fam:glibc",
+        "fam:gtk+3",
+        "fam:gvfs",
+        "fam:python3"
+      ]
+    },
+    {
+      "id": "app:gimp",
+      "name": "gimp",
+      "version": "3.0.6",
+      "node": "n:wnybk88g6lal78lw9y4knsz6lws3s9dr",
+      "kind": "package",
+      "scope": "system",
+      "category": "media",
+      "declared": {
+        "file": "hosts/desktop/packages.nix",
+        "line": 18,
+        "origin": "repo",
+        "attr": "gimp",
+        "via": null,
+        "enabled_at": null,
+        "line_match": "out",
+        "path_match": "out",
+        "also": []
+      },
+      "source": {
+        "input": "nixpkgs",
+        "follows": true,
+        "deliberate": false,
+        "how": "position"
+      },
+      "bytes": {
+        "own": 300000000,
+        "exclusive": 300000000,
+        "attributed": 358592593,
+        "closure": 546000000
+      },
+      "drag": 1.82,
+      "last_used": null,
+      "families": [
+        "fam:glib",
+        "fam:glibc",
+        "fam:gtk+3",
+        "fam:python3"
+      ]
+    },
+    {
+      "id": "app:firefox",
+      "name": "firefox",
+      "version": "148.0",
+      "node": "n:hxlwx3gmqaabpfs8pdzj2yfg0fhdhrr5",
+      "kind": "package",
+      "scope": "system",
+      "category": "net",
+      "declared": {
+        "file": "hosts/desktop/packages.nix",
+        "line": 16,
+        "origin": "repo",
+        "attr": "firefox",
+        "via": null,
+        "enabled_at": null,
+        "line_match": "out",
+        "path_match": "out",
+        "also": []
+      },
+      "source": {
+        "input": "nixpkgs",
+        "follows": true,
+        "deliberate": false,
+        "how": "position"
+      },
+      "bytes": {
+        "own": 260000000,
+        "exclusive": 320000000,
+        "attributed": 349481482,
+        "closure": 505000000
+      },
+      "drag": 1.94,
+      "last_used": null,
+      "families": [
+        "fam:ffmpeg",
+        "fam:glib",
+        "fam:glibc",
+        "fam:gtk+3",
+        "fam:icu4c"
+      ]
+    },
+    {
+      "id": "app:mesa",
+      "name": "mesa",
+      "version": "26.3.1",
+      "node": "n:8c632a9i8gdvfipqs8yx24mlqqgn75by",
+      "kind": "package",
+      "scope": "system",
+      "category": "base",
+      "declared": {
+        "file": "hosts/desktop/packages.nix",
+        "line": 25,
+        "origin": "repo",
+        "attr": "mesa",
+        "via": null,
+        "enabled_at": null,
+        "line_match": "out",
+        "path_match": "out",
+        "also": []
+      },
+      "source": {
+        "input": "nixpkgs",
+        "follows": true,
+        "deliberate": false,
+        "how": "position"
+      },
+      "bytes": {
+        "own": 577000000,
+        "exclusive": 0,
+        "attributed": 346925926,
+        "closure": 1098000000
+      },
+      "drag": 1.9,
+      "last_used": null,
+      "families": [
+        "fam:glibc",
+        "fam:llvm"
+      ]
+    },
+    {
+      "id": "app:noto-fonts",
+      "name": "noto-fonts",
+      "version": "2026.12.01",
+      "node": "n:vbfhqjbhcxp9lq1p5jxs9xhbksh08civ",
+      "kind": "package",
+      "scope": "system",
+      "category": "fonts",
+      "declared": {
+        "file": "modules/fonts.nix",
+        "line": 30,
+        "origin": "repo",
+        "attr": "noto-fonts",
+        "via": null,
+        "enabled_at": null,
+        "line_match": "out",
+        "path_match": "out",
+        "also": []
+      },
+      "source": {
+        "input": "nixpkgs",
+        "follows": true,
+        "deliberate": false,
+        "how": "position"
+      },
+      "bytes": {
+        "own": 300000000,
+        "exclusive": 300000000,
+        "attributed": 300000000,
+        "closure": 300000000
+      },
+      "drag": 1.0,
+      "last_used": null,
+      "families": []
+    },
+    {
+      "id": "app:nwg-look",
+      "name": "nwg-look",
+      "version": "1.0.6",
+      "node": "n:90lshvjdsazniwqvn1m8isj4g915hdjq",
+      "kind": "package",
+      "scope": "system",
+      "category": "desktop",
+      "declared": {
+        "file": "hosts/desktop/packages.nix",
+        "line": 31,
+        "origin": "repo",
+        "attr": "nwg-look",
+        "via": null,
+        "enabled_at": null,
+        "line_match": "out",
+        "path_match": "out",
+        "also": []
+      },
+      "source": {
+        "input": "nixpkgs",
+        "follows": true,
+        "deliberate": false,
+        "how": "position"
+      },
+      "bytes": {
+        "own": 3000000,
+        "exclusive": 253000000,
+        "attributed": 269481481,
+        "closure": 368000000
+      },
+      "drag": 122.67,
+      "last_used": null,
+      "families": [
+        "fam:glib",
+        "fam:glibc",
+        "fam:gtk+3"
+      ]
+    },
+    {
+      "id": "app:linux",
+      "name": "linux",
+      "version": "7.3.5",
+      "node": "n:c4mmg75rma0m6p5naxc73y7m6m2pmpgi",
+      "kind": "kernel",
+      "scope": "system",
+      "category": "base",
+      "declared": null,
+      "source": null,
+      "bytes": {
+        "own": 140000000,
+        "exclusive": 140000000,
+        "attributed": 140000000,
+        "closure": 140000000
+      },
+      "drag": 1.0,
+      "last_used": null,
+      "families": []
+    },
+    {
+      "id": "app:systemd",
+      "name": "systemd",
+      "version": "258.2",
+      "node": "n:f2jpaylg4wyz3hkam4acf9zs1gvsysay",
+      "kind": "base",
+      "scope": "system",
+      "category": "base",
+      "declared": {
+        "file": "hosts/desktop/packages.nix",
+        "line": 38,
+        "origin": "repo",
+        "attr": "systemd",
+        "via": null,
+        "enabled_at": null,
+        "line_match": "out",
+        "path_match": "out",
+        "also": []
+      },
+      "source": {
+        "input": "nixpkgs",
+        "follows": true,
+        "deliberate": false,
+        "how": "position"
+      },
+      "bytes": {
+        "own": 90000000,
+        "exclusive": 0,
+        "attributed": 94731481,
+        "closure": 145000000
+      },
+      "drag": 1.61,
+      "last_used": null,
+      "families": [
+        "fam:glibc"
+      ]
+    },
+    {
+      "id": "app:nodejs",
+      "name": "nodejs",
+      "version": "24.22.2",
+      "node": "n:w6ksdp506k8kjg9a9ps0m92qd6ranz0k",
+      "kind": "package",
+      "scope": "home",
+      "category": "dev",
+      "declared": {
+        "file": "home/packages.nix",
+        "line": 29,
+        "origin": "repo",
+        "attr": "nodejs",
+        "via": null,
+        "enabled_at": null,
+        "line_match": "out",
+        "path_match": "out",
+        "also": []
+      },
+      "source": {
+        "input": "nixpkgs",
+        "follows": true,
+        "deliberate": false,
+        "how": "position"
+      },
+      "bytes": {
+        "own": 80000000,
+        "exclusive": 80000000,
+        "attributed": 94481481,
+        "closure": 190000000
+      },
+      "drag": 2.38,
+      "last_used": null,
+      "families": [
+        "fam:glibc",
+        "fam:icu4c"
+      ]
+    },
+    {
+      "id": "app:kitty",
+      "name": "kitty",
+      "version": "0.45.0",
+      "node": "n:r2dfxj6fv5f5p7vpwhr5ccbg4i8jas80",
+      "kind": "package",
+      "scope": "home",
+      "category": "desktop",
+      "declared": {
+        "file": "home/packages.nix",
+        "line": 21,
+        "origin": "repo",
+        "attr": "kitty",
+        "via": null,
+        "enabled_at": null,
+        "line_match": "out",
+        "path_match": "out",
+        "also": []
+      },
+      "source": {
+        "input": "nixpkgs",
+        "follows": true,
+        "deliberate": false,
+        "how": "position"
+      },
+      "bytes": {
+        "own": 40000000,
+        "exclusive": 40000000,
+        "attributed": 83592593,
+        "closure": 211000000
+      },
+      "drag": 5.28,
+      "last_used": null,
+      "families": [
+        "fam:glibc",
+        "fam:python3"
+      ]
+    },
+    {
+      "id": "app:thunar",
+      "name": "thunar",
+      "version": "4.20.4",
+      "node": "n:c7wrx4hq1f6k7qjq456fb7wqwlpi397n",
+      "kind": "package",
+      "scope": "system",
+      "category": "desktop",
+      "declared": {
+        "file": "hosts/desktop/packages.nix",
+        "line": 40,
+        "origin": "repo",
+        "attr": "thunar",
+        "via": null,
+        "enabled_at": null,
+        "line_match": "out",
+        "path_match": "out",
+        "also": []
+      },
+      "source": {
+        "input": "nixpkgs",
+        "follows": true,
+        "deliberate": false,
+        "how": "position"
+      },
+      "bytes": {
+        "own": 20000000,
+        "exclusive": 35000000,
+        "attributed": 51481481,
+        "closure": 150000000
+      },
+      "drag": 7.5,
+      "last_used": null,
+      "families": [
+        "fam:glib",
+        "fam:glibc",
+        "fam:gtk+3",
+        "fam:gvfs"
+      ]
+    },
+    {
+      "id": "app:python3",
+      "name": "python3",
+      "version": "3.14.10",
+      "node": "n:cnim0vn1fc17hp7ag7qydjf2aski807z",
+      "kind": "package",
+      "scope": "system",
+      "category": "dev",
+      "declared": {
+        "file": "hosts/desktop/packages.nix",
+        "line": 35,
+        "origin": "repo",
+        "attr": "python3",
+        "via": null,
+        "enabled_at": null,
+        "line_match": "out",
+        "path_match": "out",
+        "also": []
+      },
+      "source": {
+        "input": "nixpkgs",
+        "follows": true,
+        "deliberate": false,
+        "how": "position"
+      },
+      "bytes": {
+        "own": 120000000,
+        "exclusive": 0,
+        "attributed": 43592592,
+        "closure": 171000000
+      },
+      "drag": 1.43,
+      "last_used": null,
+      "families": [
+        "fam:glibc",
+        "fam:python3"
+      ]
+    },
+    {
+      "id": "app:cargo",
+      "name": "cargo",
+      "version": "1.99.1",
+      "node": "n:n35k5r0vh6nknry6i4xbxz28fqjc9g98",
+      "kind": "package",
+      "scope": "system",
+      "category": "dev",
+      "declared": {
+        "file": "hosts/desktop/packages.nix",
+        "line": 13,
+        "origin": "repo",
+        "attr": "cargo",
+        "via": null,
+        "enabled_at": null,
+        "line_match": "out",
+        "path_match": "out",
+        "also": []
+      },
+      "source": {
+        "input": "nixpkgs",
+        "follows": true,
+        "deliberate": false,
+        "how": "position"
+      },
+      "bytes": {
+        "own": 40000000,
+        "exclusive": 40000000,
+        "attributed": 43481482,
+        "closure": 90000000
+      },
+      "drag": 2.25,
+      "last_used": null,
+      "families": [
+        "fam:glibc"
+      ]
+    },
+    {
+      "id": "app:_system",
+      "name": "_system",
+      "version": null,
+      "node": null,
+      "kind": "base",
+      "scope": "system",
+      "category": "base",
+      "declared": null,
+      "source": null,
+      "bytes": {
+        "own": 0,
+        "exclusive": 0,
+        "attributed": 39000000,
+        "closure": 22280000000
+      },
+      "drag": null,
+      "last_used": null,
+      "families": []
+    },
+    {
+      "id": "app:neovim",
+      "name": "neovim",
+      "version": "0.12.1",
+      "node": "n:0gdfglmrpjg5d5piybd163kkd2z3wyfq",
+      "kind": "package",
+      "scope": "home",
+      "category": "dev",
+      "declared": {
+        "file": "home/packages.nix",
+        "line": 26,
+        "origin": "repo",
+        "attr": "neovim",
+        "via": null,
+        "enabled_at": null,
+        "line_match": "out",
+        "path_match": "out",
+        "also": []
+      },
+      "source": {
+        "input": "nixpkgs",
+        "follows": true,
+        "deliberate": false,
+        "how": "position"
+      },
+      "bytes": {
+        "own": 30000000,
+        "exclusive": 32000000,
+        "attributed": 33481481,
+        "closure": 72000000
+      },
+      "drag": 2.4,
+      "last_used": null,
+      "families": [
+        "fam:glibc"
+      ]
+    },
+    {
+      "id": "app:coreutils",
+      "name": "coreutils",
+      "version": "9.8",
+      "node": "n:f6mirnaysr9zhnzvknaqjbb5qqkj4f0n",
+      "kind": "base",
+      "scope": "system",
+      "category": "base",
+      "declared": {
+        "file": "hosts/desktop/packages.nix",
+        "line": 15,
+        "origin": "repo",
+        "attr": "coreutils",
+        "via": null,
+        "enabled_at": null,
+        "line_match": "out",
+        "path_match": "out",
+        "also": []
+      },
+      "source": {
+        "input": "nixpkgs",
+        "follows": true,
+        "deliberate": false,
+        "how": "position"
+      },
+      "bytes": {
+        "own": 15000000,
+        "exclusive": 15000000,
+        "attributed": 16481482,
+        "closure": 55000000
+      },
+      "drag": 3.67,
+      "last_used": null,
+      "families": [
+        "fam:glibc"
+      ]
+    },
+    {
+      "id": "app:yazi",
+      "name": "yazi",
+      "version": "26.1.22",
+      "node": "n:jcb2yrb61vyk0kmsgilpbkgc1kdbh997",
+      "kind": "package",
+      "scope": "home",
+      "category": "desktop",
+      "declared": {
+        "file": "home/packages.nix",
+        "line": 42,
+        "origin": "repo",
+        "attr": "yazi",
+        "via": null,
+        "enabled_at": null,
+        "line_match": "out",
+        "path_match": "out",
+        "also": []
+      },
+      "source": {
+        "input": "nixpkgs",
+        "follows": true,
+        "deliberate": false,
+        "how": "position"
+      },
+      "bytes": {
+        "own": 10000000,
+        "exclusive": 10000000,
+        "attributed": 11481481,
+        "closure": 50000000
+      },
+      "drag": 5.0,
+      "last_used": null,
+      "families": [
+        "fam:glibc"
+      ]
+    },
+    {
+      "id": "app:bash",
+      "name": "bash",
+      "version": "5.3p3",
+      "node": "n:rmg0frwnljb4d2m71l717i1mvaydl9d2",
+      "kind": "base",
+      "scope": "system",
+      "category": "base",
+      "declared": {
+        "file": "hosts/desktop/packages.nix",
+        "line": 11,
+        "origin": "repo",
+        "attr": "bash",
+        "via": null,
+        "enabled_at": null,
+        "line_match": "out",
+        "path_match": "out",
+        "also": []
+      },
+      "source": {
+        "input": "nixpkgs",
+        "follows": true,
+        "deliberate": false,
+        "how": "position"
+      },
+      "bytes": {
+        "own": 8000000,
+        "exclusive": 8000000,
+        "attributed": 9481482,
+        "closure": 48000000
+      },
+      "drag": 6.0,
+      "last_used": null,
+      "families": [
+        "fam:glibc"
+      ]
+    }
+  ],
+  "families": [
+    {
+      "id": "fam:llvm",
+      "name": "llvm",
+      "label": "LLVM",
+      "duplication": 870000000,
+      "keep": "23.1.3",
+      "versions": [
+        {
+          "id": "fam:llvm@21.1.8",
+          "version": "21.1.8",
+          "nodes": [
+            "n:115ignkg07vqda34hdy4irqw7c5r0gvc"
+          ],
+          "size": 430000000,
+          "exclusive": 430000000,
+          "pulled_by": [
+            "app:clang-wrapper"
+          ]
+        },
+        {
+          "id": "fam:llvm@22.0.0",
+          "version": "22.0.0",
+          "nodes": [
+            "n:p1idqs9xml73bxiqidqd4xhlhdlw1rvr"
+          ],
+          "size": 440000000,
+          "exclusive": 440000000,
+          "pulled_by": [
+            "app:rustc"
+          ]
+        },
+        {
+          "id": "fam:llvm@23.1.3",
+          "version": "23.1.3",
+          "nodes": [
+            "n:wmyi37w7zlqr9dq7wqlid622j9r7ingj"
+          ],
+          "size": 450000000,
+          "exclusive": 450000000,
+          "pulled_by": [
+            "app:kdenlive",
+            "app:mesa",
+            "app:obs-studio"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fam:gvfs",
+      "name": "gvfs",
+      "label": "GVfs",
+      "duplication": 270000000,
+      "keep": "1.58.0",
+      "versions": [
+        {
+          "id": "fam:gvfs@1.54.2",
+          "version": "1.54.2",
+          "nodes": [
+            "n:l6a448n9vr1hzsckm5qfczf6vb8bnv9c"
+          ],
+          "size": 15000000,
+          "exclusive": 270000000,
+          "pulled_by": [
+            "app:ags"
+          ]
+        },
+        {
+          "id": "fam:gvfs@1.58.0",
+          "version": "1.58.0",
+          "nodes": [
+            "n:hbvlygfiz6lw7c02hz9q0q1ad9rfvwqg"
+          ],
+          "size": 15000000,
+          "exclusive": 15000000,
+          "pulled_by": [
+            "app:thunar"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fam:qtbase",
+      "name": "qtbase",
+      "label": "Qt",
+      "duplication": 158000000,
+      "keep": "6.12.0",
+      "versions": [
+        {
+          "id": "fam:qtbase@5.15.19",
+          "version": "5.15.19",
+          "nodes": [
+            "n:z9cijvcb62y2i173prcdaaxdbnfi9sd6"
+          ],
+          "size": 120000000,
+          "exclusive": 158000000,
+          "pulled_by": [
+            "app:onlyoffice-desktopeditors"
+          ]
+        },
+        {
+          "id": "fam:qtbase@6.12.0",
+          "version": "6.12.0",
+          "nodes": [
+            "n:b481rrcyqjckxcnf64hdq85y46xhya04"
+          ],
+          "size": 140000000,
+          "exclusive": 140000000,
+          "pulled_by": [
+            "app:kdenlive",
+            "app:obs-studio"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fam:python3",
+      "name": "python3",
+      "label": "Python",
+      "duplication": 115000000,
+      "keep": "3.14.10",
+      "versions": [
+        {
+          "id": "fam:python3@3.12.5",
+          "version": "3.12.5",
+          "nodes": [
+            "n:bn0nki3bs77w4jx3s1yz9szha584hnyj"
+          ],
+          "size": 115000000,
+          "exclusive": 115000000,
+          "pulled_by": [
+            "app:ags"
+          ]
+        },
+        {
+          "id": "fam:python3@3.14.10",
+          "version": "3.14.10",
+          "nodes": [
+            "n:cnim0vn1fc17hp7ag7qydjf2aski807z"
+          ],
+          "size": 120000000,
+          "exclusive": 120000000,
+          "pulled_by": [
+            "app:gimp",
+            "app:kitty",
+            "app:python3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fam:ffmpeg",
+      "name": "ffmpeg",
+      "label": "FFmpeg",
+      "duplication": 55000000,
+      "keep": "9.0.2",
+      "versions": [
+        {
+          "id": "fam:ffmpeg@8.1.3",
+          "version": "8.1.3",
+          "nodes": [
+            "n:zl4wijw7zf98j00gmzrkk2b0s6s99r21"
+          ],
+          "size": 55000000,
+          "exclusive": 55000000,
+          "pulled_by": [
+            "app:obs-studio"
+          ]
+        },
+        {
+          "id": "fam:ffmpeg@9.0.2",
+          "version": "9.0.2",
+          "nodes": [
+            "n:1zvvadszgi3djrk4xnavmfkbnv0scbq9"
+          ],
+          "size": 60000000,
+          "exclusive": 60000000,
+          "pulled_by": [
+            "app:firefox"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fam:gtk+3",
+      "name": "gtk+3",
+      "label": "GTK",
+      "duplication": 55000000,
+      "keep": "3.24.52",
+      "versions": [
+        {
+          "id": "fam:gtk+3@3.24.43",
+          "version": "3.24.43",
+          "nodes": [
+            "n:7dlmpmvc7hxzifmfvih99l2iqzzvaj69"
+          ],
+          "size": 55000000,
+          "exclusive": 55000000,
+          "pulled_by": [
+            "app:ags"
+          ]
+        },
+        {
+          "id": "fam:gtk+3@3.24.52",
+          "version": "3.24.52",
+          "nodes": [
+            "n:z6ilqzchnfza5s0lpp7a78ws0k1wx7vp"
+          ],
+          "size": 60000000,
+          "exclusive": 60000000,
+          "pulled_by": [
+            "app:firefox",
+            "app:gimp",
+            "app:nwg-look",
+            "app:thunar",
+            "app:vscode"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fam:glibc",
+      "name": "glibc",
+      "label": "glibc",
+      "duplication": 40000000,
+      "keep": "2.42-47",
+      "versions": [
+        {
+          "id": "fam:glibc@2.39-52",
+          "version": "2.39-52",
+          "nodes": [
+            "n:zh7abzfmdg7arc9sxklib8qvw9211j7l"
+          ],
+          "size": 40000000,
+          "exclusive": 40000000,
+          "pulled_by": [
+            "app:ags"
+          ]
+        },
+        {
+          "id": "fam:glibc@2.42-47",
+          "version": "2.42-47",
+          "nodes": [
+            "n:qfi7y2jy409bdrvd8p7va96mjh3l3hrm"
+          ],
+          "size": 40000000,
+          "exclusive": 40000000,
+          "pulled_by": [
+            "app:bash",
+            "app:beeper",
+            "app:cargo",
+            "app:clang-wrapper",
+            "app:coreutils",
+            "app:firefox",
+            "app:ghc",
+            "app:gimp",
+            "app:julia-bin",
+            "app:kdenlive",
+            "app:kitty",
+            "app:lean4",
+            "app:mesa",
+            "app:neovim",
+            "app:nodejs",
+            "app:nwg-look",
+            "app:obs-studio",
+            "app:onlyoffice-desktopeditors",
+            "app:pdfsam",
+            "app:python3",
+            "app:rustc",
+            "app:simplex-chat-desktop",
+            "app:systemd",
+            "app:tesseract",
+            "app:thunar",
+            "app:vscode",
+            "app:yazi"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fam:icu4c",
+      "name": "icu4c",
+      "label": "ICU",
+      "duplication": 38000000,
+      "keep": "78.3",
+      "versions": [
+        {
+          "id": "fam:icu4c@77.1",
+          "version": "77.1",
+          "nodes": [
+            "n:dv3afjfbjn4ak7qdh58b75syb607fx6w"
+          ],
+          "size": 38000000,
+          "exclusive": 38000000,
+          "pulled_by": [
+            "app:onlyoffice-desktopeditors"
+          ]
+        },
+        {
+          "id": "fam:icu4c@78.3",
+          "version": "78.3",
+          "nodes": [
+            "n:qy1vk75gij7n4kqxpndm3a2hmrx26kr1"
+          ],
+          "size": 40000000,
+          "exclusive": 40000000,
+          "pulled_by": [
+            "app:firefox",
+            "app:kdenlive",
+            "app:nodejs",
+            "app:obs-studio"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fam:glib",
+      "name": "glib",
+      "label": "GLib",
+      "duplication": 14000000,
+      "keep": "2.86.1",
+      "versions": [
+        {
+          "id": "fam:glib@2.80.4",
+          "version": "2.80.4",
+          "nodes": [
+            "n:7hb0pi41h3f4l4zi4vg8ig5y6j8v6f1v"
+          ],
+          "size": 14000000,
+          "exclusive": 14000000,
+          "pulled_by": [
+            "app:ags"
+          ]
+        },
+        {
+          "id": "fam:glib@2.86.1",
+          "version": "2.86.1",
+          "nodes": [
+            "n:9yj6hydkajn1f83kniijsaf438z22vsl"
+          ],
+          "size": 15000000,
+          "exclusive": 15000000,
+          "pulled_by": [
+            "app:firefox",
+            "app:gimp",
+            "app:nwg-look",
+            "app:thunar",
+            "app:vscode"
+          ]
+        }
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "id": "n:0375b08hwbknbzvznbizf4g1qcy34q2c",
+      "name": "beeper",
+      "version": "4.3.308-extracted",
+      "output": "out",
+      "size": 952000000,
+      "family": null,
+      "app": "app:beeper",
+      "dom": null,
+      "refs": [
+        62
+      ]
+    },
+    {
+      "id": "n:0gdfglmrpjg5d5piybd163kkd2z3wyfq",
+      "name": "neovim",
+      "version": "0.12.1",
+      "output": "out",
+      "size": 30000000,
+      "family": null,
+      "app": "app:neovim",
+      "dom": "n:2n7sq8d8laq9fgn66k3ahhxjsf39i2kd",
+      "refs": [
+        15
+      ]
+    },
+    {
+      "id": "n:115ignkg07vqda34hdy4irqw7c5r0gvc",
+      "name": "llvm",
+      "version": "21.1.8",
+      "output": "lib",
+      "size": 430000000,
+      "family": "fam:llvm",
+      "app": "app:clang-wrapper",
+      "dom": "n:g74h458j48ab7szib6i7xdialz181x1d",
+      "refs": [
+        12,
+        19
+      ]
+    },
+    {
+      "id": "n:1lrqi26jb8xyzfggd767lb1cajjaiyqy",
+      "name": "obs-studio",
+      "version": "32.0.1",
+      "output": "out",
+      "size": 120000000,
+      "family": null,
+      "app": "app:obs-studio",
+      "dom": null,
+      "refs": [
+        30,
+        80
+      ]
+    },
+    {
+      "id": "n:1zvvadszgi3djrk4xnavmfkbnv0scbq9",
+      "name": "ffmpeg",
+      "version": "9.0.2",
+      "output": "out",
+      "size": 60000000,
+      "family": "fam:ffmpeg",
+      "app": "app:firefox",
+      "dom": null,
+      "refs": [
+        62
+      ]
+    },
+    {
+      "id": "n:21kgn3rpfl2zdabkfmahkvvz27vsqgqh",
+      "name": "openssl",
+      "version": "3.6.0",
+      "output": "out",
+      "size": 10000000,
+      "family": null,
+      "app": null,
+      "dom": null,
+      "refs": [
+        62
+      ]
+    },
+    {
+      "id": "n:2f5pb2agncw64if0imhzkxn6rnrc9fa5",
+      "name": "nixos-system-desktop",
+      "version": "26.11-prev",
+      "output": "out",
+      "size": 1000000,
+      "family": null,
+      "app": null,
+      "dom": null,
+      "refs": [
+        11,
+        18,
+        40,
+        56,
+        69
+      ]
+    },
+    {
+      "id": "n:2n7sq8d8laq9fgn66k3ahhxjsf39i2kd",
+      "name": "home-manager-path",
+      "version": null,
+      "output": "out",
+      "size": 1000000,
+      "family": null,
+      "app": null,
+      "dom": "n:5m3hfqni1h125n02m2pdzxkvwykk4ifg",
+      "refs": [
+        1,
+        54,
+        64,
+        72
+      ]
+    },
+    {
+      "id": "n:354qg2s2nwn1d08y67ijkj629f08cpqy",
+      "name": "firefox",
+      "version": "145.0",
+      "output": "out",
+      "size": 255000000,
+      "family": null,
+      "app": null,
+      "dom": "n:s529p86azqdzqd867hvqayicdihmikb7",
+      "refs": [
+        4,
+        41,
+        77
+      ]
+    },
+    {
+      "id": "n:41bhf2arqmi3i92wfpnhxirh94h9n58i",
+      "name": "pdfsam",
+      "version": "5.4.0",
+      "output": "out",
+      "size": 30000000,
+      "family": null,
+      "app": "app:pdfsam",
+      "dom": null,
+      "refs": [
+        48
+      ]
+    },
+    {
+      "id": "n:5m3hfqni1h125n02m2pdzxkvwykk4ifg",
+      "name": "home-manager-generation",
+      "version": null,
+      "output": "out",
+      "size": 1000000,
+      "family": null,
+      "app": null,
+      "dom": null,
+      "refs": [
+        7
+      ]
+    },
+    {
+      "id": "n:5qxprf1lqa4wlwnsc41rkmsgkcmz5ayn",
+      "name": "linux-firmware",
+      "version": "20260914-zstd",
+      "output": "out",
+      "size": 860000000,
+      "family": null,
+      "app": null,
+      "dom": "n:2f5pb2agncw64if0imhzkxn6rnrc9fa5",
+      "refs": []
+    },
+    {
+      "id": "n:5rqhk82kj97z80vr0a712gjy0s8pwya7",
+      "name": "zlib",
+      "version": "1.3.1",
+      "output": "out",
+      "size": 1000000,
+      "family": null,
+      "app": null,
+      "dom": null,
+      "refs": [
+        62
+      ]
+    },
+    {
+      "id": "n:64chncq0zmvhvbmidqiqimph9qs1hc0i",
+      "name": "system-path",
+      "version": null,
+      "output": "out",
+      "size": 1000000,
+      "family": null,
+      "app": null,
+      "dom": "n:wrv7l92y8jsh1mim7yh53njl7kdp7k0n",
+      "refs": [
+        0,
+        3,
+        9,
+        14,
+        20,
+        22,
+        33,
+        34,
+        36,
+        37,
+        38,
+        42,
+        43,
+        44,
+        45,
+        46,
+        50,
+        51,
+        52,
+        59,
+        60,
+        66,
+        67,
+        68,
+        70,
+        71,
+        74
+      ]
+    },
+    {
+      "id": "n:6acmgxkz7r45k5pwvldijag9dclzv4qa",
+      "name": "simplex-chat-desktop",
+      "version": "7.1.4-extracted",
+      "output": "out",
+      "size": 916000000,
+      "family": null,
+      "app": "app:simplex-chat-desktop",
+      "dom": null,
+      "refs": [
+        62
+      ]
+    },
+    {
+      "id": "n:6r99ijwqcy53ra51038zsjv32jb2g8sw",
+      "name": "luajit",
+      "version": "2.1.1741730670",
+      "output": "out",
+      "size": 2000000,
+      "family": null,
+      "app": "app:neovim",
+      "dom": "n:0gdfglmrpjg5d5piybd163kkd2z3wyfq",
+      "refs": [
+        62
+      ]
+    },
+    {
+      "id": "n:7dlmpmvc7hxzifmfvih99l2iqzzvaj69",
+      "name": "gtk+3",
+      "version": "3.24.43",
+      "output": "out",
+      "size": 55000000,
+      "family": "fam:gtk+3",
+      "app": "app:ags",
+      "dom": "n:fsq3j3sngmplw1n91vdv77fwhxc8yk88",
+      "refs": [
+        17
+      ]
+    },
+    {
+      "id": "n:7hb0pi41h3f4l4zi4vg8ig5y6j8v6f1v",
+      "name": "glib",
+      "version": "2.80.4",
+      "output": "out",
+      "size": 14000000,
+      "family": "fam:glib",
+      "app": "app:ags",
+      "dom": "n:fsq3j3sngmplw1n91vdv77fwhxc8yk88",
+      "refs": [
+        79
+      ]
+    },
+    {
+      "id": "n:7j9mh6gw24rc1hh4wyzznprz9k4nx7gp",
+      "name": "etc",
+      "version": null,
+      "output": "out",
+      "size": 5000000,
+      "family": null,
+      "app": null,
+      "dom": null,
+      "refs": [
+        42
+      ]
+    },
+    {
+      "id": "n:883z50rr8lm7ws7jnf0s4pl9lprr4459",
+      "name": "gcc",
+      "version": "16.2.0",
+      "output": "lib",
+      "size": 30000000,
+      "family": null,
+      "app": null,
+      "dom": null,
+      "refs": [
+        62
+      ]
+    },
+    {
+      "id": "n:8c632a9i8gdvfipqs8yx24mlqqgn75by",
+      "name": "mesa",
+      "version": "26.3.1",
+      "output": "out",
+      "size": 577000000,
+      "family": null,
+      "app": null,
+      "dom": null,
+      "refs": [
+        73
+      ]
+    },
+    {
+      "id": "n:8v9p6xsgcfjwwf8xaxw81bvqqi4drrgz",
+      "name": "nodejs",
+      "version": "20.19.5",
+      "output": "out",
+      "size": 70000000,
+      "family": null,
+      "app": null,
+      "dom": "n:jff7h38hjja1w79hccgnk7ysvw9ybb3r",
+      "refs": [
+        27
+      ]
+    },
+    {
+      "id": "n:90lshvjdsazniwqvn1m8isj4g915hdjq",
+      "name": "nwg-look",
+      "version": "1.0.6",
+      "output": "out",
+      "size": 3000000,
+      "family": null,
+      "app": "app:nwg-look",
+      "dom": null,
+      "refs": [
+        31,
+        77
+      ]
+    },
+    {
+      "id": "n:9idmr8njkdm7qpag4b6c8z6s8vcgz9fn",
+      "name": "all",
+      "version": null,
+      "output": "out",
+      "size": 1064000000,
+      "family": null,
+      "app": "app:tesseract",
+      "dom": "n:fannxgs9yqsb4jikbij739q624901abc",
+      "refs": []
+    },
+    {
+      "id": "n:9n9rrgb60bfriaqj0n97hznwsb0zy4j5",
+      "name": "dbus",
+      "version": "1.16.2",
+      "output": "out",
+      "size": 5000000,
+      "family": null,
+      "app": null,
+      "dom": null,
+      "refs": [
+        62
+      ]
+    },
+    {
+      "id": "n:9yj6hydkajn1f83kniijsaf438z22vsl",
+      "name": "glib",
+      "version": "2.86.1",
+      "output": "out",
+      "size": 15000000,
+      "family": "fam:glib",
+      "app": null,
+      "dom": null,
+      "refs": [
+        62
+      ]
+    },
+    {
+      "id": "n:apkjg1j3vlx7hxn9j60hhs3jmgxaa9xn",
+      "name": "gdb",
+      "version": "16.3",
+      "output": "out",
+      "size": 30000000,
+      "family": null,
+      "app": null,
+      "dom": "n:aykcv7z2cvdsm8z2m3gh1bix3nvyyphs",
+      "refs": [
+        38
+      ]
+    },
+    {
+      "id": "n:avhdwn9zcb590nqlfa7aygp640amdzqm",
+      "name": "icu4c",
+      "version": "74.2",
+      "output": "out",
+      "size": 36000000,
+      "family": null,
+      "app": null,
+      "dom": "n:8v9p6xsgcfjwwf8xaxw81bvqqi4drrgz",
+      "refs": [
+        19
+      ]
+    },
+    {
+      "id": "n:aykcv7z2cvdsm8z2m3gh1bix3nvyyphs",
+      "name": "nix-shell-env",
+      "version": null,
+      "output": "out",
+      "size": 1000000,
+      "family": null,
+      "app": null,
+      "dom": null,
+      "refs": [
+        26,
+        52,
+        60
+      ]
+    },
+    {
+      "id": "n:b2zr3w61shviz75rqc8dfcfpm4ybrr9m",
+      "name": "leptonica",
+      "version": "1.85.0",
+      "output": "out",
+      "size": 10000000,
+      "family": null,
+      "app": "app:tesseract",
+      "dom": "n:fannxgs9yqsb4jikbij739q624901abc",
+      "refs": [
+        62
+      ]
+    },
+    {
+      "id": "n:b481rrcyqjckxcnf64hdq85y46xhya04",
+      "name": "qtbase",
+      "version": "6.12.0",
+      "output": "out",
+      "size": 140000000,
+      "family": "fam:qtbase",
+      "app": null,
+      "dom": null,
+      "refs": [
+        20,
+        24,
+        63
+      ]
+    },
+    {
+      "id": "n:b7aqf7xc4kr9wavfph8rg1ibnh2zfi1f",
+      "name": "go",
+      "version": "1.25.4",
+      "output": "out",
+      "size": 250000000,
+      "family": null,
+      "app": "app:nwg-look",
+      "dom": "n:90lshvjdsazniwqvn1m8isj4g915hdjq",
+      "refs": [
+        62
+      ]
+    },
+    {
+      "id": "n:bn0nki3bs77w4jx3s1yz9szha584hnyj",
+      "name": "python3",
+      "version": "3.12.5",
+      "output": "out",
+      "size": 115000000,
+      "family": "fam:python3",
+      "app": "app:ags",
+      "dom": "n:rf40rx447px6slammlmms6vhv7na04qx",
+      "refs": [
+        79
+      ]
+    },
+    {
+      "id": "n:bz2jgrcx3qhjnq82g8nddljwfngycniw",
+      "name": "julia-bin",
+      "version": "1.13.3",
+      "output": "out",
+      "size": 1083000000,
+      "family": null,
+      "app": "app:julia-bin",
+      "dom": null,
+      "refs": [
+        62
+      ]
+    },
+    {
+      "id": "n:c49yqbm5jkk1g1lq459y2pmnfifvr8jj",
+      "name": "nerd-fonts-iosevka-term",
+      "version": "3.5.0",
+      "output": "out",
+      "size": 1193000000,
+      "family": null,
+      "app": "app:nerd-fonts-iosevka-term",
+      "dom": null,
+      "refs": []
+    },
+    {
+      "id": "n:c4mmg75rma0m6p5naxc73y7m6m2pmpgi",
+      "name": "linux",
+      "version": "7.3.5",
+      "output": "out",
+      "size": 140000000,
+      "family": null,
+      "app": "app:linux",
+      "dom": "n:wrv7l92y8jsh1mim7yh53njl7kdp7k0n",
+      "refs": []
+    },
+    {
+      "id": "n:c7wrx4hq1f6k7qjq456fb7wqwlpi397n",
+      "name": "thunar",
+      "version": "4.20.4",
+      "output": "out",
+      "size": 20000000,
+      "family": null,
+      "app": "app:thunar",
+      "dom": null,
+      "refs": [
+        49,
+        77
+      ]
+    },
+    {
+      "id": "n:ck77xcxn5raahnkszi6f2b825akmbcy6",
+      "name": "lean4",
+      "version": "4.35.0",
+      "output": "out",
+      "size": 2945000000,
+      "family": null,
+      "app": "app:lean4",
+      "dom": null,
+      "refs": [
+        19
+      ]
+    },
+    {
+      "id": "n:cnim0vn1fc17hp7ag7qydjf2aski807z",
+      "name": "python3",
+      "version": "3.14.10",
+      "output": "out",
+      "size": 120000000,
+      "family": "fam:python3",
+      "app": null,
+      "dom": null,
+      "refs": [
+        5,
+        12,
+        62
+      ]
+    },
+    {
+      "id": "n:ddz64j1c357xndfdxshlsqknk3v7d766",
+      "name": "ffmpeg-full",
+      "version": "9.0.2",
+      "output": "out",
+      "size": 180000000,
+      "family": null,
+      "app": "app:kdenlive",
+      "dom": "n:vq75mxmjiasb8l4gzpgpq02qbfxyh4fp",
+      "refs": [
+        62
+      ]
+    },
+    {
+      "id": "n:dlkshrispabk0f1fd9r1lp52b61bkhlb",
+      "name": "linux",
+      "version": "7.3.2",
+      "output": "out",
+      "size": 140000000,
+      "family": null,
+      "app": null,
+      "dom": "n:2f5pb2agncw64if0imhzkxn6rnrc9fa5",
+      "refs": []
+    },
+    {
+      "id": "n:dv3afjfbjn4ak7qdh58b75syb607fx6w",
+      "name": "icu4c",
+      "version": "77.1",
+      "output": "out",
+      "size": 38000000,
+      "family": "fam:icu4c",
+      "app": "app:onlyoffice-desktopeditors",
+      "dom": null,
+      "refs": [
+        19
+      ]
+    },
+    {
+      "id": "n:f2jpaylg4wyz3hkam4acf9zs1gvsysay",
+      "name": "systemd",
+      "version": "258.2",
+      "output": "out",
+      "size": 90000000,
+      "family": null,
+      "app": null,
+      "dom": null,
+      "refs": [
+        5,
+        24,
+        62
+      ]
+    },
+    {
+      "id": "n:f34py61n3wix4k8yglfvd02rj719gsic",
+      "name": "nerd-fonts-iosevka",
+      "version": "3.5.0",
+      "output": "out",
+      "size": 1194000000,
+      "family": null,
+      "app": "app:nerd-fonts-iosevka",
+      "dom": null,
+      "refs": []
+    },
+    {
+      "id": "n:f6mirnaysr9zhnzvknaqjbb5qqkj4f0n",
+      "name": "coreutils",
+      "version": "9.8",
+      "output": "out",
+      "size": 15000000,
+      "family": null,
+      "app": "app:coreutils",
+      "dom": null,
+      "refs": [
+        62
+      ]
+    },
+    {
+      "id": "n:fannxgs9yqsb4jikbij739q624901abc",
+      "name": "tesseract",
+      "version": "5.5.4",
+      "output": "out",
+      "size": 30000000,
+      "family": null,
+      "app": "app:tesseract",
+      "dom": null,
+      "refs": [
+        23,
+        29
+      ]
+    },
+    {
+      "id": "n:fsq3j3sngmplw1n91vdv77fwhxc8yk88",
+      "name": "ags",
+      "version": "1.9.0",
+      "output": "out",
+      "size": 25000000,
+      "family": null,
+      "app": "app:ags",
+      "dom": null,
+      "refs": [
+        16,
+        57,
+        79
+      ]
+    },
+    {
+      "id": "n:g74h458j48ab7szib6i7xdialz181x1d",
+      "name": "clang",
+      "version": "21.1.8",
+      "output": "lib",
+      "size": 870000000,
+      "family": null,
+      "app": "app:clang-wrapper",
+      "dom": "n:ml8zkpis4drcinkh8sgkqf71y9j9n7qc",
+      "refs": [
+        2
+      ]
+    },
+    {
+      "id": "n:h2rshhjfi87x07310579k5xv8n6rdk4i",
+      "name": "openjdk",
+      "version": "25.0.5",
+      "output": "out",
+      "size": 688000000,
+      "family": null,
+      "app": "app:pdfsam",
+      "dom": "n:41bhf2arqmi3i92wfpnhxirh94h9n58i",
+      "refs": [
+        12,
+        62
+      ]
+    },
+    {
+      "id": "n:hbvlygfiz6lw7c02hz9q0q1ad9rfvwqg",
+      "name": "gvfs",
+      "version": "1.58.0",
+      "output": "out",
+      "size": 15000000,
+      "family": "fam:gvfs",
+      "app": "app:thunar",
+      "dom": "n:c7wrx4hq1f6k7qjq456fb7wqwlpi397n",
+      "refs": [
+        25
+      ]
+    },
+    {
+      "id": "n:hhm0hll1wdadnpsljmgzvyxjpz7fpd76",
+      "name": "onlyoffice-desktopeditors",
+      "version": "10.0.0",
+      "output": "out",
+      "size": 1096000000,
+      "family": null,
+      "app": "app:onlyoffice-desktopeditors",
+      "dom": null,
+      "refs": [
+        78
+      ]
+    },
+    {
+      "id": "n:hxlwx3gmqaabpfs8pdzj2yfg0fhdhrr5",
+      "name": "firefox",
+      "version": "148.0",
+      "output": "out",
+      "size": 260000000,
+      "family": null,
+      "app": "app:firefox",
+      "dom": "n:64chncq0zmvhvbmidqiqimph9qs1hc0i",
+      "refs": [
+        4,
+        63,
+        77
+      ]
+    },
+    {
+      "id": "n:ijcvsyqn03kd0azdaz076bq4qq382n4p",
+      "name": "rustc",
+      "version": "1.99.1",
+      "output": "out",
+      "size": 1111000000,
+      "family": null,
+      "app": "app:rustc",
+      "dom": null,
+      "refs": [
+        19,
+        61
+      ]
+    },
+    {
+      "id": "n:inigs5xx3gv10zn0zidv26gy5h8fylx8",
+      "name": "gmp",
+      "version": "6.3.0",
+      "output": "out",
+      "size": 2000000,
+      "family": null,
+      "app": "app:ghc",
+      "dom": "n:rkywygxg2p7i8rqkhjsb9hghhy8q1aiz",
+      "refs": [
+        62
+      ]
+    },
+    {
+      "id": "n:jcb2yrb61vyk0kmsgilpbkgc1kdbh997",
+      "name": "yazi",
+      "version": "26.1.22",
+      "output": "out",
+      "size": 10000000,
+      "family": null,
+      "app": "app:yazi",
+      "dom": "n:2n7sq8d8laq9fgn66k3ahhxjsf39i2kd",
+      "refs": [
+        62
+      ]
+    },
+    {
+      "id": "n:jff7h38hjja1w79hccgnk7ysvw9ybb3r",
+      "name": "old-tool",
+      "version": "0.1.0",
+      "output": "out",
+      "size": 5000000,
+      "family": null,
+      "app": null,
+      "dom": null,
+      "refs": [
+        21
+      ]
+    },
+    {
+      "id": "n:kijh914q4mbf6xbrr5rki6bwb2lpwisx",
+      "name": "initrd-linux",
+      "version": "7.3.5",
+      "output": "out",
+      "size": 30000000,
+      "family": null,
+      "app": null,
+      "dom": null,
+      "refs": [
+        42
+      ]
+    },
+    {
+      "id": "n:l6a448n9vr1hzsckm5qfczf6vb8bnv9c",
+      "name": "gvfs",
+      "version": "1.54.2",
+      "output": "out",
+      "size": 15000000,
+      "family": "fam:gvfs",
+      "app": "app:ags",
+      "dom": "n:fsq3j3sngmplw1n91vdv77fwhxc8yk88",
+      "refs": [
+        17,
+        65
+      ]
+    },
+    {
+      "id": "n:m6xbz7b7bzmlmshczq8qf8yvl8qln2bs",
+      "name": "mlt",
+      "version": "7.30.0",
+      "output": "out",
+      "size": 40000000,
+      "family": null,
+      "app": "app:kdenlive",
+      "dom": "n:vq75mxmjiasb8l4gzpgpq02qbfxyh4fp",
+      "refs": [
+        39
+      ]
+    },
+    {
+      "id": "n:ml8zkpis4drcinkh8sgkqf71y9j9n7qc",
+      "name": "clang-wrapper",
+      "version": "21.1.8",
+      "output": "out",
+      "size": 1000000,
+      "family": null,
+      "app": "app:clang-wrapper",
+      "dom": null,
+      "refs": [
+        47
+      ]
+    },
+    {
+      "id": "n:n35k5r0vh6nknry6i4xbxz28fqjc9g98",
+      "name": "cargo",
+      "version": "1.99.1",
+      "output": "out",
+      "size": 40000000,
+      "family": null,
+      "app": "app:cargo",
+      "dom": null,
+      "refs": [
+        5
+      ]
+    },
+    {
+      "id": "n:p1idqs9xml73bxiqidqd4xhlhdlw1rvr",
+      "name": "llvm",
+      "version": "22.0.0",
+      "output": "lib",
+      "size": 440000000,
+      "family": "fam:llvm",
+      "app": "app:rustc",
+      "dom": "n:ijcvsyqn03kd0azdaz076bq4qq382n4p",
+      "refs": [
+        12,
+        19
+      ]
+    },
+    {
+      "id": "n:qfi7y2jy409bdrvd8p7va96mjh3l3hrm",
+      "name": "glibc",
+      "version": "2.42-47",
+      "output": "out",
+      "size": 40000000,
+      "family": "fam:glibc",
+      "app": null,
+      "dom": null,
+      "refs": []
+    },
+    {
+      "id": "n:qy1vk75gij7n4kqxpndm3a2hmrx26kr1",
+      "name": "icu4c",
+      "version": "78.3",
+      "output": "out",
+      "size": 40000000,
+      "family": "fam:icu4c",
+      "app": null,
+      "dom": null,
+      "refs": [
+        19
+      ]
+    },
+    {
+      "id": "n:r2dfxj6fv5f5p7vpwhr5ccbg4i8jas80",
+      "name": "kitty",
+      "version": "0.45.0",
+      "output": "out",
+      "size": 40000000,
+      "family": null,
+      "app": "app:kitty",
+      "dom": "n:2n7sq8d8laq9fgn66k3ahhxjsf39i2kd",
+      "refs": [
+        38
+      ]
+    },
+    {
+      "id": "n:rf40rx447px6slammlmms6vhv7na04qx",
+      "name": "samba",
+      "version": "4.20.4",
+      "output": "out",
+      "size": 140000000,
+      "family": null,
+      "app": "app:ags",
+      "dom": "n:l6a448n9vr1hzsckm5qfczf6vb8bnv9c",
+      "refs": [
+        32,
+        79
+      ]
+    },
+    {
+      "id": "n:rkywygxg2p7i8rqkhjsb9hghhy8q1aiz",
+      "name": "ghc",
+      "version": "9.10.3",
+      "output": "out",
+      "size": 1934000000,
+      "family": null,
+      "app": "app:ghc",
+      "dom": null,
+      "refs": [
+        19,
+        53
+      ]
+    },
+    {
+      "id": "n:rmg0frwnljb4d2m71l717i1mvaydl9d2",
+      "name": "bash",
+      "version": "5.3p3",
+      "output": "out",
+      "size": 8000000,
+      "family": null,
+      "app": "app:bash",
+      "dom": null,
+      "refs": [
+        62
+      ]
+    },
+    {
+      "id": "n:s3q93a20s4p9zx8vmc7p9lz8n0g8r92k",
+      "name": "vscode",
+      "version": "1.147.0",
+      "output": "out",
+      "size": 1129000000,
+      "family": null,
+      "app": "app:vscode",
+      "dom": null,
+      "refs": [
+        62,
+        77
+      ]
+    },
+    {
+      "id": "n:s529p86azqdzqd867hvqayicdihmikb7",
+      "name": "system-path-prev",
+      "version": null,
+      "output": "out",
+      "size": 1000000,
+      "family": null,
+      "app": null,
+      "dom": "n:2f5pb2agncw64if0imhzkxn6rnrc9fa5",
+      "refs": [
+        0,
+        3,
+        8,
+        9,
+        14,
+        20,
+        22,
+        33,
+        34,
+        36,
+        37,
+        38,
+        42,
+        43,
+        44,
+        45,
+        46,
+        50,
+        52,
+        59,
+        60,
+        66,
+        67,
+        68,
+        70,
+        71,
+        74
+      ]
+    },
+    {
+      "id": "n:vbfhqjbhcxp9lq1p5jxs9xhbksh08civ",
+      "name": "noto-fonts",
+      "version": "2026.12.01",
+      "output": "out",
+      "size": 300000000,
+      "family": null,
+      "app": "app:noto-fonts",
+      "dom": null,
+      "refs": []
+    },
+    {
+      "id": "n:vq75mxmjiasb8l4gzpgpq02qbfxyh4fp",
+      "name": "kdenlive",
+      "version": "25.12.0",
+      "output": "out",
+      "size": 150000000,
+      "family": null,
+      "app": "app:kdenlive",
+      "dom": null,
+      "refs": [
+        30,
+        39,
+        58
+      ]
+    },
+    {
+      "id": "n:w6ksdp506k8kjg9a9ps0m92qd6ranz0k",
+      "name": "nodejs",
+      "version": "24.22.2",
+      "output": "out",
+      "size": 80000000,
+      "family": null,
+      "app": "app:nodejs",
+      "dom": "n:2n7sq8d8laq9fgn66k3ahhxjsf39i2kd",
+      "refs": [
+        63
+      ]
+    },
+    {
+      "id": "n:wmyi37w7zlqr9dq7wqlid622j9r7ingj",
+      "name": "llvm",
+      "version": "23.1.3",
+      "output": "lib",
+      "size": 450000000,
+      "family": "fam:llvm",
+      "app": null,
+      "dom": "n:8c632a9i8gdvfipqs8yx24mlqqgn75by",
+      "refs": [
+        12,
+        19
+      ]
+    },
+    {
+      "id": "n:wnybk88g6lal78lw9y4knsz6lws3s9dr",
+      "name": "gimp",
+      "version": "3.0.6",
+      "output": "out",
+      "size": 300000000,
+      "family": null,
+      "app": "app:gimp",
+      "dom": null,
+      "refs": [
+        38,
+        77
+      ]
+    },
+    {
+      "id": "n:wrv7l92y8jsh1mim7yh53njl7kdp7k0n",
+      "name": "nixos-system-desktop",
+      "version": "26.11",
+      "output": "out",
+      "size": 1000000,
+      "family": null,
+      "app": null,
+      "dom": null,
+      "refs": [
+        13,
+        18,
+        35,
+        56,
+        76
+      ]
+    },
+    {
+      "id": "n:y60xs6ad16400yk930fcgdxz4zdbw9pw",
+      "name": "linux-firmware",
+      "version": "20261019-zstd",
+      "output": "out",
+      "size": 865000000,
+      "family": null,
+      "app": "app:linux-firmware",
+      "dom": "n:wrv7l92y8jsh1mim7yh53njl7kdp7k0n",
+      "refs": []
+    },
+    {
+      "id": "n:z6ilqzchnfza5s0lpp7a78ws0k1wx7vp",
+      "name": "gtk+3",
+      "version": "3.24.52",
+      "output": "out",
+      "size": 60000000,
+      "family": "fam:gtk+3",
+      "app": null,
+      "dom": null,
+      "refs": [
+        25
+      ]
+    },
+    {
+      "id": "n:z9cijvcb62y2i173prcdaaxdbnfi9sd6",
+      "name": "qtbase",
+      "version": "5.15.19",
+      "output": "out",
+      "size": 120000000,
+      "family": "fam:qtbase",
+      "app": "app:onlyoffice-desktopeditors",
+      "dom": "n:hhm0hll1wdadnpsljmgzvyxjpz7fpd76",
+      "refs": [
+        24,
+        41
+      ]
+    },
+    {
+      "id": "n:zh7abzfmdg7arc9sxklib8qvw9211j7l",
+      "name": "glibc",
+      "version": "2.39-52",
+      "output": "out",
+      "size": 40000000,
+      "family": "fam:glibc",
+      "app": "app:ags",
+      "dom": "n:fsq3j3sngmplw1n91vdv77fwhxc8yk88",
+      "refs": []
+    },
+    {
+      "id": "n:zl4wijw7zf98j00gmzrkk2b0s6s99r21",
+      "name": "ffmpeg",
+      "version": "8.1.3",
+      "output": "out",
+      "size": 55000000,
+      "family": "fam:ffmpeg",
+      "app": "app:obs-studio",
+      "dom": "n:1lrqi26jb8xyzfggd767lb1cajjaiyqy",
+      "refs": [
+        62
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "f:heavy_own:lean4",
+      "detector": "heavy_own",
+      "severity": "info",
+      "title": "lean4 weighs 2.9 GB by itself",
+      "explanation": "Its own files, not its dependencies. If you no longer use it, removing it frees 2.9 GB.",
+      "recoverable": 2945000000,
+      "confidence": "estimated",
+      "risk": "low",
+      "subject": [
+        "app:lean4"
+      ],
+      "evidence": {
+        "chain": [
+          "app:lean4"
+        ]
+      },
+      "actions": [
+        "a:remove:lean4"
+      ]
+    },
+    {
+      "id": "f:heavy_own:ghc",
+      "detector": "heavy_own",
+      "severity": "info",
+      "title": "ghc weighs 1.9 GB by itself",
+      "explanation": "Its own files, not its dependencies. If you no longer use it, removing it frees 1.9 GB.",
+      "recoverable": 1936000000,
+      "confidence": "estimated",
+      "risk": "low",
+      "subject": [
+        "app:ghc"
+      ],
+      "evidence": {
+        "chain": [
+          "app:ghc"
+        ]
+      },
+      "actions": [
+        "a:remove:ghc"
+      ]
+    },
+    {
+      "id": "f:old_generations:system",
+      "detector": "old_generations",
+      "severity": "suggest",
+      "title": "Old generations keep 1.3 GB",
+      "explanation": "System generation 3 keeps things the current one no longer uses, such as linux-firmware 20260914-zstd. Deleting it loses the option to roll back to it from the boot menu or with nixos-rebuild --rollback.",
+      "recoverable": 1257000000,
+      "confidence": "estimated",
+      "risk": "medium",
+      "subject": [
+        "r:system-3"
+      ],
+      "evidence": {
+        "chain": [
+          "r:system-3",
+          "n:5qxprf1lqa4wlwnsc41rkmsgkcmz5ayn"
+        ]
+      },
+      "actions": [
+        "a:gens:system"
+      ]
+    },
+    {
+      "id": "f:heavy_own:onlyoffice-desktopeditors",
+      "detector": "heavy_own",
+      "severity": "info",
+      "title": "onlyoffice-desktopeditors weighs 1.1 GB by itself",
+      "explanation": "Its own files, not its dependencies. If you no longer use it, removing it frees 1.3 GB.",
+      "recoverable": 1254000000,
+      "confidence": "estimated",
+      "risk": "low",
+      "subject": [
+        "app:onlyoffice-desktopeditors"
+      ],
+      "evidence": {
+        "chain": [
+          "app:onlyoffice-desktopeditors"
+        ]
+      },
+      "actions": [
+        "a:remove:onlyoffice-desktopeditors"
+      ]
+    },
+    {
+      "id": "f:heavy_own:nerd-fonts-iosevka",
+      "detector": "heavy_own",
+      "severity": "info",
+      "title": "nerd-fonts-iosevka weighs 1.2 GB by itself",
+      "explanation": "Its own files, not its dependencies. If you no longer use it, removing it frees 1.2 GB.",
+      "recoverable": 1194000000,
+      "confidence": "estimated",
+      "risk": "low",
+      "subject": [
+        "app:nerd-fonts-iosevka"
+      ],
+      "evidence": {
+        "chain": [
+          "app:nerd-fonts-iosevka"
+        ]
+      },
+      "actions": [
+        "a:remove:nerd-fonts-iosevka"
+      ]
+    },
+    {
+      "id": "f:twin_variants:nerd-fonts-iosevka",
+      "detector": "twin_variants",
+      "severity": "suggest",
+      "title": "2 almost identical variants of nerd-fonts-iosevka",
+      "explanation": "nerd-fonts-iosevka and nerd-fonts-iosevka-term are variants of the same package. Keeping only nerd-fonts-iosevka frees about 1.2 GB.",
+      "recoverable": 1193000000,
+      "confidence": "estimated",
+      "risk": "low",
+      "subject": [
+        "app:nerd-fonts-iosevka",
+        "app:nerd-fonts-iosevka-term"
+      ],
+      "evidence": {
+        "chain": [
+          "app:nerd-fonts-iosevka",
+          "app:nerd-fonts-iosevka-term"
+        ],
+        "keep": "app:nerd-fonts-iosevka",
+        "relation": "variant",
+        "also": [
+          "f:heavy_own:nerd-fonts-iosevka-term"
+        ]
+      },
+      "actions": [
+        "a:remove:nerd-fonts-iosevka-term"
+      ]
+    },
+    {
+      "id": "f:bundled_runtime:chromium",
+      "detector": "bundled_runtime",
+      "severity": "info",
+      "title": "2 apps carry their own browser engine",
+      "explanation": "VS Code and Beeper each ship a private copy of Chromium (2.1 GB together). Nothing to deduplicate: only removing one of them saves space.",
+      "recoverable": 1129000000,
+      "confidence": "estimated",
+      "risk": "low",
+      "subject": [
+        "app:vscode",
+        "app:beeper"
+      ],
+      "evidence": {
+        "chain": [
+          "app:vscode",
+          "app:beeper"
+        ],
+        "nodes": [
+          "n:s3q93a20s4p9zx8vmc7p9lz8n0g8r92k",
+          "n:0375b08hwbknbzvznbizf4g1qcy34q2c"
+        ],
+        "how": {
+          "app:vscode": "name",
+          "app:beeper": "name"
+        },
+        "also": [
+          "f:heavy_own:vscode"
+        ]
+      },
+      "actions": [
+        "a:remove:vscode",
+        "a:remove:beeper"
+      ]
+    },
+    {
+      "id": "f:heavy_own:julia-bin",
+      "detector": "heavy_own",
+      "severity": "info",
+      "title": "julia-bin weighs 1.1 GB by itself",
+      "explanation": "Its own files, not its dependencies. If you no longer use it, removing it frees 1.1 GB.",
+      "recoverable": 1083000000,
+      "confidence": "estimated",
+      "risk": "low",
+      "subject": [
+        "app:julia-bin"
+      ],
+      "evidence": {
+        "chain": [
+          "app:julia-bin"
+        ]
+      },
+      "actions": [
+        "a:remove:julia-bin"
+      ]
+    },
+    {
+      "id": "f:bloated_data:tesseract",
+      "detector": "bloated_data",
+      "severity": "suggest",
+      "title": "Tesseract has every OCR language",
+      "explanation": "All 127 languages take 1.1 GB. Keeping English and Spanish is enough for most people.",
+      "recoverable": 1034000000,
+      "confidence": "estimated",
+      "risk": "low",
+      "subject": [
+        "app:tesseract"
+      ],
+      "evidence": {
+        "chain": [
+          "app:tesseract",
+          "n:9idmr8njkdm7qpag4b6c8z6s8vcgz9fn"
+        ]
+      },
+      "actions": [
+        "a:trim:tesseract"
+      ]
+    },
+    {
+      "id": "f:bundled_runtime:java",
+      "detector": "bundled_runtime",
+      "severity": "info",
+      "title": "SimpleX carries its own Java runtime",
+      "explanation": "SimpleX ships a private copy of Java (916.0 MB). No other app can share it: only removing it saves space.",
+      "recoverable": 916000000,
+      "confidence": "estimated",
+      "risk": "low",
+      "subject": [
+        "app:simplex-chat-desktop"
+      ],
+      "evidence": {
+        "chain": [
+          "app:simplex-chat-desktop"
+        ],
+        "nodes": [
+          "n:6acmgxkz7r45k5pwvldijag9dclzv4qa"
+        ],
+        "how": {
+          "app:simplex-chat-desktop": "name"
+        }
+      },
+      "actions": [
+        "a:remove:simplex-chat-desktop"
+      ]
+    },
+    {
+      "id": "f:drag:pdfsam",
+      "detector": "drag",
+      "severity": "suggest",
+      "title": "pdfsam drags openjdk",
+      "explanation": "pdfsam weighs 30.0 MB itself but needs openjdk 25.0.5 (688.0 MB), which no other program uses. Removing it frees about 718.0 MB.",
+      "recoverable": 718000000,
+      "confidence": "estimated",
+      "risk": "low",
+      "subject": [
+        "app:pdfsam"
+      ],
+      "evidence": {
+        "chain": [
+          "app:pdfsam",
+          "n:h2rshhjfi87x07310579k5xv8n6rdk4i"
+        ]
+      },
+      "actions": [
+        "a:remove:pdfsam"
+      ]
+    },
+    {
+      "id": "f:runtime_versions:llvm",
+      "detector": "runtime_versions",
+      "severity": "suggest",
+      "title": "You have 3 versions of LLVM",
+      "explanation": "LLVM 21: clang-wrapper (declared); LLVM 22: rustc; LLVM 23: kdenlive, mesa and obs-studio. Using clang_23 instead of clang-wrapper frees about 401.0 MB.",
+      "recoverable": 401000000,
+      "confidence": "estimated",
+      "risk": "medium",
+      "subject": [
+        "fam:llvm"
+      ],
+      "evidence": {
+        "chain": [
+          "app:clang-wrapper",
+          "n:g74h458j48ab7szib6i7xdialz181x1d",
+          "n:115ignkg07vqda34hdy4irqw7c5r0gvc"
+        ]
+      },
+      "actions": [
+        "a:swap:clang-wrapper",
+        "a:unify:llvm"
+      ]
+    },
+    {
+      "id": "f:build_leak:nwg-look",
+      "detector": "build_leak",
+      "severity": "info",
+      "title": "nwg-look keeps go at run time",
+      "explanation": "go 1.25.4 is a build tool or development file, yet nwg-look references it directly, adding 250.0 MB that nothing in your config asks for. It's usually a packaging bug, worth reporting upstream; removing nwg-look frees it.",
+      "recoverable": 253000000,
+      "confidence": "estimated",
+      "risk": "low",
+      "subject": [
+        "app:nwg-look"
+      ],
+      "evidence": {
+        "chain": [
+          "app:nwg-look",
+          "n:b7aqf7xc4kr9wavfph8rg1ibnh2zfi1f"
+        ]
+      },
+      "actions": [
+        "a:remove:nwg-look"
+      ]
+    },
+    {
+      "id": "f:nixpkgs_universe:ags",
+      "detector": "nixpkgs_universe",
+      "severity": "warn",
+      "title": "ags brings its own nixpkgs",
+      "explanation": "ags is built against an older nixpkgs (glibc 2.39) and drags its own Samba, Python, GTK and 2 more. Making ags follow your nixpkgs frees about 239.0 MB.",
+      "recoverable": 239000000,
+      "confidence": "estimated",
+      "risk": "medium",
+      "subject": [
+        "app:ags"
+      ],
+      "evidence": {
+        "chain": [
+          "app:ags",
+          "n:zh7abzfmdg7arc9sxklib8qvw9211j7l"
+        ]
+      },
+      "actions": [
+        "a:follows:ags"
+      ]
+    },
+    {
+      "id": "f:runtime_versions:python3",
+      "detector": "runtime_versions",
+      "severity": "suggest",
+      "title": "An old Python 3.12 lives next to 3.14",
+      "explanation": "ags pulls Samba, which pulls Python 3.12 from the copy of nixpkgs that ags pins.",
+      "recoverable": 239000000,
+      "confidence": "estimated",
+      "risk": "medium",
+      "subject": [
+        "fam:python3"
+      ],
+      "evidence": {
+        "chain": [
+          "app:ags",
+          "n:l6a448n9vr1hzsckm5qfczf6vb8bnv9c",
+          "n:rf40rx447px6slammlmms6vhv7na04qx",
+          "n:bn0nki3bs77w4jx3s1yz9szha584hnyj"
+        ],
+        "universes": [
+          "f:nixpkgs_universe:ags"
+        ]
+      },
+      "actions": [
+        "a:follows:ags"
+      ]
+    },
+    {
+      "id": "f:forgotten_root:result-old-project",
+      "detector": "forgotten_root",
+      "severity": "suggest",
+      "title": "A forgotten build result keeps 111.0 MB",
+      "explanation": "~/src/old-project/result keeps nodejs 20.19.5 alive. Deleting the link (not the project) frees it.",
+      "recoverable": 111000000,
+      "confidence": "estimated",
+      "risk": "low",
+      "subject": [
+        "r:result-old-project"
+      ],
+      "evidence": {
+        "chain": [
+          "r:result-old-project",
+          "n:8v9p6xsgcfjwwf8xaxw81bvqqi4drrgz"
+        ]
+      },
+      "actions": [
+        "a:drop:result-old-project"
+      ]
+    },
+    {
+      "id": "f:forgotten_root:direnv-rust-sandbox",
+      "detector": "forgotten_root",
+      "severity": "suggest",
+      "title": "A direnv environment keeps 31.0 MB",
+      "explanation": "~/src/rust-sandbox/.direnv keeps gdb 16.3 alive. Deleting the link (not the project) frees it.",
+      "recoverable": 31000000,
+      "confidence": "estimated",
+      "risk": "low",
+      "subject": [
+        "r:direnv-rust-sandbox"
+      ],
+      "evidence": {
+        "chain": [
+          "r:direnv-rust-sandbox",
+          "n:apkjg1j3vlx7hxn9j60hhs3jmgxaa9xn"
+        ]
+      },
+      "actions": [
+        "a:drop:direnv-rust-sandbox"
+      ]
+    },
+    {
+      "id": "f:heavy_own:rustc",
+      "detector": "heavy_own",
+      "severity": "info",
+      "title": "rustc weighs 1.1 GB by itself",
+      "explanation": "Its own files, not its dependencies. If you no longer use it, removing it frees 1.6 GB.",
+      "recoverable": 0,
+      "confidence": "estimated",
+      "risk": "low",
+      "subject": [
+        "app:rustc"
+      ],
+      "evidence": {
+        "chain": [
+          "app:rustc"
+        ]
+      },
+      "actions": [
+        "a:remove:rustc"
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "a:drop:direnv-rust-sandbox",
+      "kind": "drop_root",
+      "label": "Delete the direnv link",
+      "params": {
+        "root": "r:direnv-rust-sandbox"
+      },
+      "targets": [
+        "r:direnv-rust-sandbox"
+      ],
+      "recoverable": 31000000,
+      "risk": "low",
+      "edits_repo": false
+    },
+    {
+      "id": "a:drop:result-old-project",
+      "kind": "drop_root",
+      "label": "Delete the result link",
+      "params": {
+        "root": "r:result-old-project"
+      },
+      "targets": [
+        "r:result-old-project"
+      ],
+      "recoverable": 111000000,
+      "risk": "low",
+      "edits_repo": false
+    },
+    {
+      "id": "a:follows:ags",
+      "kind": "add_follows",
+      "label": "Make ags follow your nixpkgs",
+      "params": {
+        "input": "ags",
+        "apps": [
+          "app:ags"
+        ],
+        "replacement": 165000000
+      },
+      "targets": [
+        "app:ags"
+      ],
+      "recoverable": 239000000,
+      "risk": "medium",
+      "edits_repo": true
+    },
+    {
+      "id": "a:gens:system",
+      "kind": "delete_generations",
+      "label": "Delete old system generations",
+      "params": {
+        "profile": "system",
+        "keep_current": true,
+        "roots": [
+          "r:system-3"
+        ]
+      },
+      "targets": [
+        "r:system-3"
+      ],
+      "recoverable": 1257000000,
+      "risk": "medium",
+      "edits_repo": false
+    },
+    {
+      "id": "a:remove:beeper",
+      "kind": "remove_app",
+      "label": "Remove beeper",
+      "params": {
+        "app": "app:beeper"
+      },
+      "targets": [
+        "app:beeper"
+      ],
+      "recoverable": 952000000,
+      "risk": "low",
+      "edits_repo": true
+    },
+    {
+      "id": "a:remove:ghc",
+      "kind": "remove_app",
+      "label": "Remove ghc",
+      "params": {
+        "app": "app:ghc"
+      },
+      "targets": [
+        "app:ghc"
+      ],
+      "recoverable": 1936000000,
+      "risk": "low",
+      "edits_repo": true
+    },
+    {
+      "id": "a:remove:julia-bin",
+      "kind": "remove_app",
+      "label": "Remove julia-bin",
+      "params": {
+        "app": "app:julia-bin"
+      },
+      "targets": [
+        "app:julia-bin"
+      ],
+      "recoverable": 1083000000,
+      "risk": "low",
+      "edits_repo": true
+    },
+    {
+      "id": "a:remove:lean4",
+      "kind": "remove_app",
+      "label": "Remove lean4",
+      "params": {
+        "app": "app:lean4"
+      },
+      "targets": [
+        "app:lean4"
+      ],
+      "recoverable": 2945000000,
+      "risk": "low",
+      "edits_repo": true
+    },
+    {
+      "id": "a:remove:nerd-fonts-iosevka",
+      "kind": "remove_app",
+      "label": "Remove nerd-fonts-iosevka",
+      "params": {
+        "app": "app:nerd-fonts-iosevka"
+      },
+      "targets": [
+        "app:nerd-fonts-iosevka"
+      ],
+      "recoverable": 1194000000,
+      "risk": "low",
+      "edits_repo": true
+    },
+    {
+      "id": "a:remove:nerd-fonts-iosevka-term",
+      "kind": "remove_app",
+      "label": "Remove nerd-fonts-iosevka-term",
+      "params": {
+        "app": "app:nerd-fonts-iosevka-term"
+      },
+      "targets": [
+        "app:nerd-fonts-iosevka-term"
+      ],
+      "recoverable": 1193000000,
+      "risk": "low",
+      "edits_repo": true
+    },
+    {
+      "id": "a:remove:nwg-look",
+      "kind": "remove_app",
+      "label": "Remove nwg-look",
+      "params": {
+        "app": "app:nwg-look"
+      },
+      "targets": [
+        "app:nwg-look"
+      ],
+      "recoverable": 253000000,
+      "risk": "low",
+      "edits_repo": true
+    },
+    {
+      "id": "a:remove:onlyoffice-desktopeditors",
+      "kind": "remove_app",
+      "label": "Remove onlyoffice-desktopeditors",
+      "params": {
+        "app": "app:onlyoffice-desktopeditors"
+      },
+      "targets": [
+        "app:onlyoffice-desktopeditors"
+      ],
+      "recoverable": 1254000000,
+      "risk": "low",
+      "edits_repo": true
+    },
+    {
+      "id": "a:remove:pdfsam",
+      "kind": "remove_app",
+      "label": "Remove pdfsam",
+      "params": {
+        "app": "app:pdfsam"
+      },
+      "targets": [
+        "app:pdfsam"
+      ],
+      "recoverable": 718000000,
+      "risk": "low",
+      "edits_repo": true
+    },
+    {
+      "id": "a:remove:rustc",
+      "kind": "remove_app",
+      "label": "Remove rustc",
+      "params": {
+        "app": "app:rustc"
+      },
+      "targets": [
+        "app:rustc"
+      ],
+      "recoverable": 0,
+      "risk": "low",
+      "edits_repo": true
+    },
+    {
+      "id": "a:remove:simplex-chat-desktop",
+      "kind": "remove_app",
+      "label": "Remove simplex-chat-desktop",
+      "params": {
+        "app": "app:simplex-chat-desktop"
+      },
+      "targets": [
+        "app:simplex-chat-desktop"
+      ],
+      "recoverable": 916000000,
+      "risk": "low",
+      "edits_repo": true
+    },
+    {
+      "id": "a:remove:vscode",
+      "kind": "remove_app",
+      "label": "Remove vscode",
+      "params": {
+        "app": "app:vscode"
+      },
+      "targets": [
+        "app:vscode"
+      ],
+      "recoverable": 1129000000,
+      "risk": "low",
+      "edits_repo": true
+    },
+    {
+      "id": "a:swap:clang-wrapper",
+      "kind": "swap_package",
+      "label": "Use clang_23 instead of clang-wrapper",
+      "params": {
+        "app": "app:clang-wrapper",
+        "to": "clang_23",
+        "replacement": 900000000
+      },
+      "targets": [
+        "app:clang-wrapper"
+      ],
+      "recoverable": 401000000,
+      "risk": "low",
+      "edits_repo": true
+    },
+    {
+      "id": "a:trim:tesseract",
+      "kind": "trim_data",
+      "label": "Keep only English and Spanish",
+      "params": {
+        "app": "app:tesseract",
+        "node": "n:9idmr8njkdm7qpag4b6c8z6s8vcgz9fn",
+        "keep": [
+          "eng",
+          "spa"
+        ],
+        "replacement": 30000000,
+        "recipe": "(tesseract.override { enableLanguages = [ \"eng\" \"spa\" ]; })"
+      },
+      "targets": [
+        "app:tesseract",
+        "n:9idmr8njkdm7qpag4b6c8z6s8vcgz9fn"
+      ],
+      "recoverable": 1034000000,
+      "risk": "low",
+      "edits_repo": true
+    },
+    {
+      "id": "a:unify:llvm",
+      "kind": "unify_family",
+      "label": "Build everything with LLVM 23",
+      "params": {
+        "family": "fam:llvm",
+        "keep": "23.1.3"
+      },
+      "targets": [
+        "fam:llvm@21.1.8",
+        "fam:llvm@22.0.0"
+      ],
+      "recoverable": 430000000,
+      "risk": "high",
+      "edits_repo": true
+    }
+  ],
+  "generations": {
+    "system": [
+      {
+        "number": 4,
+        "date": "2026-12-15T20:10:00Z",
+        "current": true,
+        "booted": true,
+        "root": "r:system-4",
+        "exclusive": 1267000000
+      },
+      {
+        "number": 3,
+        "date": "2026-12-08T18:02:00Z",
+        "current": false,
+        "booted": false,
+        "root": "r:system-3",
+        "exclusive": 1257000000
+      }
+    ],
+    "home": [
+      {
+        "number": 87,
+        "date": "2026-12-15T20:11:00Z",
+        "current": true,
+        "booted": false,
+        "root": "r:home-87",
+        "exclusive": 164000000
+      }
+    ]
+  },
+  "history": [
+    {
+      "t": "2026-09-22T04:00:00Z",
+      "bytes": 27579000000
+    },
+    {
+      "t": "2026-09-29T04:00:00Z",
+      "bytes": 29279000000
+    },
+    {
+      "t": "2026-10-06T04:00:00Z",
+      "bytes": 30879000000
+    },
+    {
+      "t": "2026-10-13T04:00:00Z",
+      "bytes": 25479000000
+    },
+    {
+      "t": "2026-10-20T04:00:00Z",
+      "bytes": 26979000000
+    },
+    {
+      "t": "2026-10-27T04:00:00Z",
+      "bytes": 29779000000
+    },
+    {
+      "t": "2026-11-03T04:00:00Z",
+      "bytes": 32479000000
+    },
+    {
+      "t": "2026-11-10T04:00:00Z",
+      "bytes": 26079000000
+    },
+    {
+      "t": "2026-11-17T04:00:00Z",
+      "bytes": 28379000000
+    },
+    {
+      "t": "2026-11-24T04:00:00Z",
+      "bytes": 33079000000
+    },
+    {
+      "t": "2026-12-01T04:00:00Z",
+      "bytes": 28779000000
+    },
+    {
+      "t": "2026-12-08T04:00:00Z",
+      "bytes": 25279000000
+    },
+    {
+      "t": "2026-12-15T04:00:00Z",
+      "bytes": 25779000000
+    }
+  ],
+  "provenance": {
+    "inputs": {
+      "ags": {
+        "node": "ags",
+        "follows": false,
+        "nixpkgs": "nixpkgs_2",
+        "rev": "574d1ea",
+        "last_modified": 1716000000,
+        "same_rev": false,
+        "is_nixpkgs": false,
+        "flake": true,
+        "deliberate": false,
+        "comment": null
+      },
+      "home-manager": {
+        "node": "home-manager",
+        "follows": true,
+        "nixpkgs": "nixpkgs",
+        "rev": "2786a2a",
+        "last_modified": 1763700000,
+        "same_rev": true,
+        "is_nixpkgs": false,
+        "flake": true,
+        "deliberate": false,
+        "comment": null
+      },
+      "nixpkgs": {
+        "node": "nixpkgs",
+        "follows": true,
+        "nixpkgs": "nixpkgs",
+        "rev": "2786a2a",
+        "last_modified": 1763700000,
+        "same_rev": true,
+        "is_nixpkgs": true,
+        "flake": true,
+        "deliberate": false,
+        "comment": null
+      }
+    },
+    "nixpkgs": {
+      "nixpkgs_2": {
+        "rev": "574d1ea",
+        "last_modified": 1716000000,
+        "main": false,
+        "inputs": [
+          "ags"
+        ]
+      },
+      "nixpkgs": {
+        "rev": "2786a2a",
+        "last_modified": 1763700000,
+        "main": true,
+        "inputs": [
+          "home-manager",
+          "nixpkgs"
+        ]
+      }
+    }
+  }
+}

@@ -19,7 +19,7 @@ nixctl-helper = "nixctl_lib.helper:main"
 test = ["pytest"]
 
 [tool.setuptools]
-packages = ["nixctl_lib"]
+packages = ["nixctl_lib", "nixctl_lib.storage", "nixctl_lib.storage.detectors"]
 
 [tool.setuptools.package-data]
 nixctl_lib = ["i18n/*/*.json"]

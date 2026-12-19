@@ -268,7 +268,10 @@ def _host_cmd(args) -> int:
     if args.name not in names:
         raise NixctlError("unknown_host", t("state.unknown_host", host=args.name, hosts=", ".join(names)))
     save_config(host=args.name)
-    print(t("state.host_saved", host=args.name))
+    if args.json:
+        emit({"schema": 1, "host": args.name})
+    else:
+        print(t("state.host_saved", host=args.name))
     return 0
 
 
@@ -302,6 +305,7 @@ def register(sub) -> None:
     p = sub.add_parser("host", help=t("state.cmd_host"))
     p.add_argument("action", choices=["set"])
     p.add_argument("name")
+    p.add_argument("--json", action="store_true")
     p.set_defaults(func=_host_cmd)
 
     p = sub.add_parser("generations", help=t("state.cmd_generations"))

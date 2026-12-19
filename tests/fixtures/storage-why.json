@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "query": "n:bn0nki3bs77w4jx3s1yz9szha584hnyj",
+  "focus": "n:bn0nki3bs77w4jx3s1yz9szha584hnyj",
+  "up": [
+    {
+      "chain": [
+        "app:ags",
+        "n:l6a448n9vr1hzsckm5qfczf6vb8bnv9c",
+        "n:rf40rx447px6slammlmms6vhv7na04qx",
+        "n:bn0nki3bs77w4jx3s1yz9szha584hnyj"
+      ]
+    }
+  ],
+  "down": {
+    "id": "n:bn0nki3bs77w4jx3s1yz9szha584hnyj",
+    "children": [
+      {
+        "id": "n:zh7abzfmdg7arc9sxklib8qvw9211j7l",
+        "children": [],
+        "more": 0
+      }
+    ],
+    "more": 0
+  },
+  "nodes": {
+    "n:bn0nki3bs77w4jx3s1yz9szha584hnyj": {
+      "name": "python3",
+      "version": "3.12.5",
+      "output": "out",
+      "size": 115000000,
+      "family": "fam:python3"
+    },
+    "n:l6a448n9vr1hzsckm5qfczf6vb8bnv9c": {
+      "name": "gvfs",
+      "version": "1.54.2",
+      "output": "out",
+      "size": 15000000,
+      "family": "fam:gvfs"
+    },
+    "n:rf40rx447px6slammlmms6vhv7na04qx": {
+      "name": "samba",
+      "version": "4.20.4",
+      "output": "out",
+      "size": 140000000,
+      "family": null
+    },
+    "n:zh7abzfmdg7arc9sxklib8qvw9211j7l": {
+      "name": "glibc",
+      "version": "2.39-52",
+      "output": "out",
+      "size": 40000000,
+      "family": "fam:glibc"
+    }
+  }
+}

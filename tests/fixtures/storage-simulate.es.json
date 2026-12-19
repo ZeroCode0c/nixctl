@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "lang": "es",
+  "actions": [
+    "a:trim:tesseract",
+    "a:remove:nerd-fonts-iosevka-term",
+    "a:drop:result-old-project"
+  ],
+  "recoverable": 2338000000,
+  "removed": [
+    "app:nerd-fonts-iosevka-term",
+    "r:result-old-project",
+    "n:9idmr8njkdm7qpag4b6c8z6s8vcgz9fn",
+    "n:8v9p6xsgcfjwwf8xaxw81bvqqi4drrgz"
+  ],
+  "by_category": {
+    "fonts": 1193000000,
+    "office": 1064000000,
+    "other": 111000000
+  },
+  "confidence": "estimated",
+  "requires": [
+    "apply",
+    "gc",
+    "drop_root"
+  ],
+  "notes": [
+    {
+      "code": "needs_gc",
+      "message": "El espacio vuelve tras aplicar y limpiar las generaciones viejas."
+    }
+  ]
+}

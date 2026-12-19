@@ -567,8 +567,9 @@ def step_rollback(ctx: Context, step: dict) -> str:
 
 def step_gc(ctx: Context, step: dict) -> str:
     ctx.events.write("step", step=step["id"], state="running", message=t("actions.msg.authorise"))
-    days = int(step.get("days") or ctx.config.gc_older_than_days)
-    if _privileged(ctx, "gc", str(days)):
+    retention = "current" if step.get("keep_current") is True else str(
+        int(step.get("days") or ctx.config.gc_older_than_days))
+    if _privileged(ctx, "gc", retention):
         raise StepFailed("gc_failed", t("actions.msg.gc_failed"))
     return t("actions.msg.gc_done")
 

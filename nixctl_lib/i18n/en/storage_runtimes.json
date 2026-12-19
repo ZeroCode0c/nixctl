@@ -1,0 +1,42 @@
+{
+  "_meta": {
+    "name": "English"
+  },
+  "storage_runtimes.older": "older",
+  "storage_runtimes.newer": "different",
+  "storage_runtimes.nothing_declared": "Nothing you declared",
+  "storage_runtimes.declared": " (declared)",
+  "storage_runtimes.the_system": "the system",
+  "storage_runtimes.u_title": "{input} brings its own nixpkgs",
+  "storage_runtimes.u_title_noinput": {
+    "one": "{apps} is built from another nixpkgs",
+    "other": "{apps} are built from another nixpkgs"
+  },
+  "storage_runtimes.u_body": {
+    "one": "{apps} is built against an {age} nixpkgs (glibc {glibc}) and drags its own {parallel}.",
+    "other": "{apps} are built against an {age} nixpkgs (glibc {glibc}) and drag their own {parallel}."
+  },
+  "storage_runtimes.u_body_bare": {
+    "one": "{apps} is built against an {age} nixpkgs (glibc {glibc}).",
+    "other": "{apps} are built against an {age} nixpkgs (glibc {glibc})."
+  },
+  "storage_runtimes.u_fix": "Making {input} follow your nixpkgs frees about {size}.",
+  "storage_runtimes.u_fix_guess": "Making its input ({input}?) follow your nixpkgs frees about {size}.",
+  "storage_runtimes.u_fix_noinput": "It does not come from a flake input (an old pinned package?); building it from your nixpkgs would free about {size}.",
+  "storage_runtimes.a_follows": "Make {input} follow your nixpkgs",
+  "storage_runtimes.a_use_main": "Use your nixpkgs instead of {input}",
+  "storage_runtimes.r_title": {
+    "one": "You have {count} version of {label}",
+    "other": "You have {count} versions of {label}"
+  },
+  "storage_runtimes.r_pulled": "{label} {version}: {apps}",
+  "storage_runtimes.r_fix_swap": "Using {to} instead of {app} frees about {size}.",
+  "storage_runtimes.r_fix_unify": "Building everything with {label} {keep} would free about {size}, but it needs overrides.",
+  "storage_runtimes.r_also_foreign": "{label} {version} also comes from the nixpkgs of {input} (see that finding).",
+  "storage_runtimes.a_swap": "Use {to} instead of {app}",
+  "storage_runtimes.a_unify": "Build everything with {label} {keep}",
+  "storage_runtimes.p_title_old": "An old {label} {version} lives next to {main}",
+  "storage_runtimes.p_title": "A second {label} {version} lives next to {main}",
+  "storage_runtimes.p_body_via": "{app} pulls {via}, which pulls {label} {version} from the copy of nixpkgs that {input} pins.",
+  "storage_runtimes.p_body": "{app} pulls {label} {version} from the copy of nixpkgs that {input} pins."
+}

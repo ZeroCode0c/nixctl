@@ -183,7 +183,9 @@ def make_plan(goal: str, status: dict, config, decisions: dict | None = None, *,
     if goal == "rollback":
         steps.append(_step("rollback", "rollback", t("actions.step.rollback")))
         steps.append(_step("verify", "verify", t("actions.step.verify"), target="system"))
-    if goal == "gc":
+    if goal == "gc" and options.get("keep_current") is True:
+        steps.append(_step("gc", "gc", t("actions.step.keep_current"), keep_current=True))
+    elif goal == "gc":
         days = parse_days(options.get("older_than"), getattr(config, "gc_older_than_days", 14))
         steps.append(_step("gc", "gc", t("actions.step.gc", days=days), days=days))
     if goal == "optimise":
@@ -258,6 +260,8 @@ def _plan_cmd(args) -> int:
     fetch = args.fetch if args.fetch is not None else args.goal in FETCH_GOALS
     status = collect_status(config, fetch)
     options = {"older_than": args.older_than} if args.older_than else {}
+    if args.keep_current:
+        options["keep_current"] = True
     plan = make_plan(args.goal, status, config, parse_decide(args.decide), host=args.host, options=options)
     if args.json:
         emit(plan)
@@ -271,7 +275,9 @@ def add_plan_args(p) -> None:
     p.add_argument("--json", action="store_true")
     p.add_argument("--host")
     p.add_argument("--decide", action="append", metavar="ID=OPTION")
-    p.add_argument("--older-than", metavar="DAYS", help=t("actions.opt_older_than"))
+    gc = p.add_mutually_exclusive_group()
+    gc.add_argument("--keep-current", action="store_true", help=t("actions.step.keep_current"))
+    gc.add_argument("--older-than", metavar="DAYS", help=t("actions.opt_older_than"))
     g = p.add_mutually_exclusive_group()
     g.add_argument("--fetch", dest="fetch", action="store_true", default=None)
     g.add_argument("--no-fetch", dest="fetch", action="store_false")

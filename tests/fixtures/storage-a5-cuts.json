@@ -1,0 +1,223 @@
+{
+  "schema": 1,
+  "generated_at": "2026-12-15T21:00:00Z",
+  "cuts": {
+    "a:drop:direnv-rust-sandbox": {
+      "blocked": [],
+      "cut_edges": [],
+      "dropped": [
+        "r:direnv-rust-sandbox"
+      ],
+      "needs_apply": false,
+      "replacement": 0
+    },
+    "a:drop:result-old-project": {
+      "blocked": [],
+      "cut_edges": [],
+      "dropped": [
+        "r:result-old-project"
+      ],
+      "needs_apply": false,
+      "replacement": 0
+    },
+    "a:follows:ags": {
+      "blocked": [
+        "n:7dlmpmvc7hxzifmfvih99l2iqzzvaj69",
+        "n:7hb0pi41h3f4l4zi4vg8ig5y6j8v6f1v",
+        "n:bn0nki3bs77w4jx3s1yz9szha584hnyj",
+        "n:fsq3j3sngmplw1n91vdv77fwhxc8yk88",
+        "n:l6a448n9vr1hzsckm5qfczf6vb8bnv9c",
+        "n:rf40rx447px6slammlmms6vhv7na04qx",
+        "n:zh7abzfmdg7arc9sxklib8qvw9211j7l"
+      ],
+      "cut_edges": [],
+      "dropped": [],
+      "needs_apply": true,
+      "replacement": 165000000
+    },
+    "a:gens:system": {
+      "blocked": [],
+      "cut_edges": [],
+      "dropped": [
+        "r:system-3"
+      ],
+      "needs_apply": false,
+      "replacement": 0
+    },
+    "a:remove:beeper": {
+      "blocked": [],
+      "cut_edges": [
+        [
+          "n:64chncq0zmvhvbmidqiqimph9qs1hc0i",
+          "n:0375b08hwbknbzvznbizf4g1qcy34q2c"
+        ]
+      ],
+      "dropped": [],
+      "needs_apply": true,
+      "replacement": 0
+    },
+    "a:remove:ghc": {
+      "blocked": [],
+      "cut_edges": [
+        [
+          "n:64chncq0zmvhvbmidqiqimph9qs1hc0i",
+          "n:rkywygxg2p7i8rqkhjsb9hghhy8q1aiz"
+        ]
+      ],
+      "dropped": [],
+      "needs_apply": true,
+      "replacement": 0
+    },
+    "a:remove:julia-bin": {
+      "blocked": [],
+      "cut_edges": [
+        [
+          "n:64chncq0zmvhvbmidqiqimph9qs1hc0i",
+          "n:bz2jgrcx3qhjnq82g8nddljwfngycniw"
+        ]
+      ],
+      "dropped": [],
+      "needs_apply": true,
+      "replacement": 0
+    },
+    "a:remove:lean4": {
+      "blocked": [],
+      "cut_edges": [
+        [
+          "n:64chncq0zmvhvbmidqiqimph9qs1hc0i",
+          "n:ck77xcxn5raahnkszi6f2b825akmbcy6"
+        ]
+      ],
+      "dropped": [],
+      "needs_apply": true,
+      "replacement": 0
+    },
+    "a:remove:nerd-fonts-iosevka": {
+      "blocked": [],
+      "cut_edges": [
+        [
+          "n:64chncq0zmvhvbmidqiqimph9qs1hc0i",
+          "n:f34py61n3wix4k8yglfvd02rj719gsic"
+        ]
+      ],
+      "dropped": [],
+      "needs_apply": true,
+      "replacement": 0
+    },
+    "a:remove:nerd-fonts-iosevka-term": {
+      "blocked": [],
+      "cut_edges": [
+        [
+          "n:64chncq0zmvhvbmidqiqimph9qs1hc0i",
+          "n:c49yqbm5jkk1g1lq459y2pmnfifvr8jj"
+        ]
+      ],
+      "dropped": [],
+      "needs_apply": true,
+      "replacement": 0
+    },
+    "a:remove:nwg-look": {
+      "blocked": [],
+      "cut_edges": [
+        [
+          "n:64chncq0zmvhvbmidqiqimph9qs1hc0i",
+          "n:90lshvjdsazniwqvn1m8isj4g915hdjq"
+        ]
+      ],
+      "dropped": [],
+      "needs_apply": true,
+      "replacement": 0
+    },
+    "a:remove:onlyoffice-desktopeditors": {
+      "blocked": [],
+      "cut_edges": [
+        [
+          "n:64chncq0zmvhvbmidqiqimph9qs1hc0i",
+          "n:hhm0hll1wdadnpsljmgzvyxjpz7fpd76"
+        ]
+      ],
+      "dropped": [],
+      "needs_apply": true,
+      "replacement": 0
+    },
+    "a:remove:pdfsam": {
+      "blocked": [],
+      "cut_edges": [
+        [
+          "n:64chncq0zmvhvbmidqiqimph9qs1hc0i",
+          "n:41bhf2arqmi3i92wfpnhxirh94h9n58i"
+        ]
+      ],
+      "dropped": [],
+      "needs_apply": true,
+      "replacement": 0
+    },
+    "a:remove:rustc": {
+      "blocked": [],
+      "cut_edges": [
+        [
+          "n:64chncq0zmvhvbmidqiqimph9qs1hc0i",
+          "n:ijcvsyqn03kd0azdaz076bq4qq382n4p"
+        ]
+      ],
+      "dropped": [],
+      "needs_apply": true,
+      "replacement": 0
+    },
+    "a:remove:simplex-chat-desktop": {
+      "blocked": [],
+      "cut_edges": [
+        [
+          "n:64chncq0zmvhvbmidqiqimph9qs1hc0i",
+          "n:6acmgxkz7r45k5pwvldijag9dclzv4qa"
+        ]
+      ],
+      "dropped": [],
+      "needs_apply": true,
+      "replacement": 0
+    },
+    "a:remove:vscode": {
+      "blocked": [],
+      "cut_edges": [
+        [
+          "n:64chncq0zmvhvbmidqiqimph9qs1hc0i",
+          "n:s3q93a20s4p9zx8vmc7p9lz8n0g8r92k"
+        ]
+      ],
+      "dropped": [],
+      "needs_apply": true,
+      "replacement": 0
+    },
+    "a:swap:clang-wrapper": {
+      "blocked": [],
+      "cut_edges": [
+        [
+          "n:64chncq0zmvhvbmidqiqimph9qs1hc0i",
+          "n:ml8zkpis4drcinkh8sgkqf71y9j9n7qc"
+        ]
+      ],
+      "dropped": [],
+      "needs_apply": true,
+      "replacement": 900000000
+    },
+    "a:trim:tesseract": {
+      "blocked": [
+        "n:9idmr8njkdm7qpag4b6c8z6s8vcgz9fn"
+      ],
+      "cut_edges": [],
+      "dropped": [],
+      "needs_apply": true,
+      "replacement": 30000000
+    },
+    "a:unify:llvm": {
+      "blocked": [
+        "n:115ignkg07vqda34hdy4irqw7c5r0gvc",
+        "n:p1idqs9xml73bxiqidqd4xhlhdlw1rvr"
+      ],
+      "cut_edges": [],
+      "dropped": [],
+      "needs_apply": true,
+      "replacement": 0
+    }
+  }
+}

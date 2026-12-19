@@ -40,6 +40,57 @@ function M.argv(args)
   return argv
 end
 
+-- The Storage tab's external viewer (setting `storage_advanced_view`): a fresh argv copy
+-- to pass to runAsync as is, or nil when unset or empty. Anything but a list of strings
+-- whose first one names a program is ignored and logged once (until it changes).
+local warnedView = nil
+
+function M.advancedView()
+  local v = noctalia.getConfig("storage_advanced_view")
+  if v == nil or (type(v) == "table" and next(v) == nil) then
+    warnedView = nil
+    return nil
+  end
+  local argv = nil
+  if type(v) == "table" then
+    -- A proper list: only keys 1..n (no holes, no names), every value a string.
+    local count = 0
+    argv = {}
+    for k, w in pairs(v) do
+      count += 1
+      if type(k) ~= "number" or type(w) ~= "string" then
+        argv = nil
+        break
+      end
+    end
+    if argv then
+      for i = 1, #v do
+        argv[i] = v[i]
+      end
+      if count ~= #v or noctalia.string.trim(argv[1] or "") == "" then
+        argv = nil
+      end
+    end
+  end
+  if argv == nil then
+    local shown = tostring(v)
+    if type(v) == "table" then
+      local ok, text = pcall(noctalia.json.encode, v)
+      shown = ok and tostring(text) or "table"
+    end
+    if warnedView ~= shown then
+      warnedView = shown
+      noctalia.log(`nixctl: ignoring storage_advanced_view, expected a list of strings (program first), got {type(v)}: {shown}`)
+    end
+    return nil
+  end
+  warnedView = nil
+  if string.sub(argv[1], 1, 1) == "~" then
+    argv[1] = noctalia.expandPath(argv[1])
+  end
+  return argv
+end
+
 -- POSIX single-quote quoting, for runStream's command string only.
 function M.quote(word)
   return "'" .. string.gsub(tostring(word), "'", "'\\''") .. "'"

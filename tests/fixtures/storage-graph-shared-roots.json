@@ -1,0 +1,89 @@
+{
+  "schema": 1,
+  "roots": [
+    {
+      "id": "r:sys",
+      "kind": "system",
+      "path": "/nix/store/7yxjjfkwizvchrlkmc607kagnlgfpxvp-sys-1",
+      "label": "r:sys",
+      "link": null,
+      "generation": null,
+      "current": true,
+      "protected": true
+    },
+    {
+      "id": "r:old",
+      "kind": "generation",
+      "path": "/nix/store/ai42i7jrdwv7g2aqj07mqqrknsyb6mk2-old-1",
+      "label": "r:old",
+      "link": null,
+      "generation": null,
+      "current": false,
+      "protected": false
+    },
+    {
+      "id": "r:res",
+      "kind": "result",
+      "path": "/nix/store/irz3fy8y73sh6n0b5j5s7zl0bnp44fjy-res-1",
+      "label": "r:res",
+      "link": null,
+      "generation": null,
+      "current": false,
+      "protected": false
+    }
+  ],
+  "paths": {
+    "/nix/store/a71n9mrn4p3lrvmm8y6lzfy6yvwygdxz-app-0": {
+      "narSize": 45000000,
+      "references": [
+        "/nix/store/mfnhnizn5hz5gm6frz2ngbsq8a0005q6-lib-1"
+      ]
+    },
+    "/nix/store/05vs9vy8ydjcrxx5iy9dqkp38001yx9m-app-1": {
+      "narSize": 50000000,
+      "references": [
+        "/nix/store/mfnhnizn5hz5gm6frz2ngbsq8a0005q6-lib-1",
+        "/nix/store/w1y3grz19bn7p1khay05w9qxn1xm3v3d-data-1"
+      ]
+    },
+    "/nix/store/j08c9y9b0rs0wr140jjidc9iw7zv0w4z-big-1": {
+      "narSize": 300000000,
+      "references": []
+    },
+    "/nix/store/w1y3grz19bn7p1khay05w9qxn1xm3v3d-data-1": {
+      "narSize": 200000000,
+      "references": []
+    },
+    "/nix/store/mfnhnizn5hz5gm6frz2ngbsq8a0005q6-lib-1": {
+      "narSize": 30000000,
+      "references": []
+    },
+    "/nix/store/ai42i7jrdwv7g2aqj07mqqrknsyb6mk2-old-1": {
+      "narSize": 1000000,
+      "references": [
+        "/nix/store/a71n9mrn4p3lrvmm8y6lzfy6yvwygdxz-app-0",
+        "/nix/store/mfnhnizn5hz5gm6frz2ngbsq8a0005q6-lib-1"
+      ]
+    },
+    "/nix/store/irz3fy8y73sh6n0b5j5s7zl0bnp44fjy-res-1": {
+      "narSize": 1000000,
+      "references": [
+        "/nix/store/g1xhhhmmmzy76byg0xlgzbb66bvdizd2-tool-1"
+      ]
+    },
+    "/nix/store/7yxjjfkwizvchrlkmc607kagnlgfpxvp-sys-1": {
+      "narSize": 1000000,
+      "references": [
+        "/nix/store/05vs9vy8ydjcrxx5iy9dqkp38001yx9m-app-1",
+        "/nix/store/mfnhnizn5hz5gm6frz2ngbsq8a0005q6-lib-1"
+      ]
+    },
+    "/nix/store/g1xhhhmmmzy76byg0xlgzbb66bvdizd2-tool-1": {
+      "narSize": 5000000,
+      "references": [
+        "/nix/store/j08c9y9b0rs0wr140jjidc9iw7zv0w4z-big-1",
+        "/nix/store/mfnhnizn5hz5gm6frz2ngbsq8a0005q6-lib-1"
+      ]
+    }
+  }
+}

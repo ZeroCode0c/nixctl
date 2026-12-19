@@ -1,0 +1,39 @@
+{
+  "storage_drag.a.remove": "Remove {name}",
+  "storage_drag.a.drop_result": "Delete the result link",
+  "storage_drag.a.drop_direnv": "Delete the direnv link",
+  "storage_drag.a.drop_other": "Delete the link",
+  "storage_drag.a.gens_system": "Delete old system generations",
+  "storage_drag.a.gens_home": "Delete old Home Manager generations",
+  "storage_drag.a.gens_profile": "Delete old profile generations",
+  "storage_drag.drag.title": "{app} drags {dep}",
+  "storage_drag.drag.explanation": "{app} weighs {own} itself but needs {dep} ({n}), which no other program uses. Removing it frees about {total}.",
+  "storage_drag.leak.title": "{app} keeps {tool} at run time",
+  "storage_drag.leak.explanation": "{tool} is a build tool or development file; it reaches {app} through {via} and adds {n} that nothing in your config asks for. It's usually a packaging bug, worth reporting upstream; removing {app} frees it.",
+  "storage_drag.leak.explanation_direct": "{tool} is a build tool or development file, yet {app} references it directly, adding {n} that nothing in your config asks for. It's usually a packaging bug, worth reporting upstream; removing {app} frees it.",
+  "storage_drag.heavy.title": "{app} weighs {n} by itself",
+  "storage_drag.heavy.explanation": "Its own files, not its dependencies. If you no longer use it, removing it frees {n}.",
+  "storage_drag.root.title_result": "A forgotten build result keeps {n}",
+  "storage_drag.root.title_direnv": "A direnv environment keeps {n}",
+  "storage_drag.root.title_other": "An extra gc root keeps {n}",
+  "storage_drag.root.explanation": "{link} keeps {dep} alive{age}. Deleting the link (not the project) frees it.",
+  "storage_drag.root.age": {
+    "one": ", untouched for {days} day",
+    "other": ", untouched for {days} days"
+  },
+  "storage_drag.gens.title": "Old generations keep {n}",
+  "storage_drag.gens.explanation_system": {
+    "one": "System generation {numbers} keeps things the current one no longer uses, such as {dep}. Deleting it loses the option to roll back to it from the boot menu or with nixos-rebuild --rollback.",
+    "other": "System generations {numbers} keep things the current one no longer uses, such as {dep}. Deleting them loses the option to roll back to them from the boot menu or with nixos-rebuild --rollback."
+  },
+  "storage_drag.gens.explanation_home": {
+    "one": "Home Manager generation {numbers} keeps things the current one no longer uses, such as {dep}. Deleting it loses the option to roll back to it.",
+    "other": "Home Manager generations {numbers} keep things the current one no longer uses, such as {dep}. Deleting them loses the option to roll back to them."
+  },
+  "storage_drag.gens.explanation_profile": {
+    "one": "Profile generation {numbers} keeps things the current one no longer uses, such as {dep}. Deleting it loses the option to roll back to it.",
+    "other": "Profile generations {numbers} keep things the current one no longer uses, such as {dep}. Deleting them loses the option to roll back to them."
+  },
+  "storage_drag.reboot.title": "Reboot to be able to free {n}",
+  "storage_drag.reboot.explanation": "You are still running generation {booted}, which keeps the previous system alive (after a flake update that is almost everything). Once you reboot into the current one, deleting old generations frees about {later}; today only {now}."
+}

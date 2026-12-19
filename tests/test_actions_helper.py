@@ -68,9 +68,11 @@ def test_switch_validates_path(monkeypatch, fake_store):
 
 
 def test_gc_and_optimise(monkeypatch, fake_store):
+    assert helper.dispatch(["gc", "current"]) == 0
     assert helper.dispatch(["gc", "14"]) == 0
     assert helper.dispatch(["optimise"]) == 0
-    assert fake_store.calls == [["/bin/nix-collect-garbage", "--delete-older-than", "14d"],
+    assert fake_store.calls == [["/bin/nix-collect-garbage", "--delete-old"],
+                                ["/bin/nix-collect-garbage", "--delete-older-than", "14d"],
                                 ["/bin/nix-store", "--optimise"]]
 
 

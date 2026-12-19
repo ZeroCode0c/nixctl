@@ -1,0 +1,25 @@
+{
+  "nodes": {
+    "ags": {
+      "inputs": {"nixpkgs": "nixpkgs_2"},
+      "locked": {"lastModified": 1716000000, "narHash": "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "owner": "Aylur", "repo": "ags", "rev": "574d1ea", "type": "github"},
+      "original": {"owner": "Aylur", "ref": "v1", "repo": "ags", "type": "github"}
+    },
+    "home-manager": {
+      "inputs": {"nixpkgs": ["nixpkgs"]},
+      "locked": {"lastModified": 1763700001, "narHash": "sha256-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=", "owner": "nix-community", "repo": "home-manager", "rev": "h0", "type": "github"},
+      "original": {"owner": "nix-community", "repo": "home-manager", "type": "github"}
+    },
+    "nixpkgs": {
+      "locked": {"lastModified": 1763700000, "narHash": "sha256-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC=", "owner": "nixos", "repo": "nixpkgs", "rev": "2786a2a", "type": "github"},
+      "original": {"owner": "nixos", "ref": "nixos-unstable", "repo": "nixpkgs", "type": "github"}
+    },
+    "nixpkgs_2": {
+      "locked": {"lastModified": 1716000000, "narHash": "sha256-DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD=", "owner": "nixos", "repo": "nixpkgs", "rev": "574d1ea", "type": "github"},
+      "original": {"owner": "nixos", "ref": "nixos-unstable", "repo": "nixpkgs", "type": "github"}
+    },
+    "root": {"inputs": {"ags": "ags", "home-manager": "home-manager", "nixpkgs": "nixpkgs"}}
+  },
+  "root": "root",
+  "version": 7
+}

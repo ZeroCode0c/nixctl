@@ -124,6 +124,8 @@ def dispatch(args: list[str], *, check_validity=True) -> int:
         code = execute([tool("nix-env"), "-p", SYSTEM_PROFILE, "--switch-generation", str(previous[-1])])
         return code or activate(target, "switch")
     if cmd == "gc":
+        if rest == ["current"]:
+            return execute([tool("nix-collect-garbage"), "--delete-old"])
         if len(rest) != 1 or not re.fullmatch(r"[0-9]{1,4}", rest[0]) or not 1 <= int(rest[0]) <= 3650:
             raise Refused("gc takes a number of days (1-3650)")
         return execute([tool("nix-collect-garbage"), "--delete-older-than", f"{int(rest[0])}d"])

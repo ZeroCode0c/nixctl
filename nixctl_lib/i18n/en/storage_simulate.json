@@ -1,0 +1,22 @@
+{
+  "storage_simulate.error_no_actions": "No actions given: pass --action ID or --plan FILE.",
+  "storage_simulate.error_unknown_action": "The storage document has no action {ids}. Run `nixctl storage --refresh` and try again.",
+  "storage_simulate.error_no_cut": "No saved simulation data for {ids}. Run `nixctl storage --refresh`.",
+  "storage_simulate.error_stale_cuts": "The saved simulation data does not match the storage document. Run `nixctl storage --refresh`.",
+  "storage_simulate.note_needs_gc": "The space comes back after applying and collecting old generations.",
+  "storage_simulate.note_gc_only": "The space comes back after the next garbage collection.",
+  "storage_simulate.note_replacement": "The estimate already subtracts what the replacement is expected to take.",
+  "storage_simulate.diff_manual": "Unifying {family} needs overrides across several packages; do it by hand.",
+  "storage_simulate.diff_not_declared": "{app} has no known line in your repo; edit it by hand.",
+  "storage_simulate.diff_ambiguous": "Could not find exactly one {attr} at {file}:{line}; edit it by hand.",
+  "storage_simulate.diff_also": "{app} is also installed by {where}: removing this line alone would not remove it.",
+  "storage_simulate.diff_module": "{app} comes from a module ({via}); turn that option off by hand.",
+  "storage_simulate.diff_no_recipe": "There is no known way to trim {app}'s data; do it by hand.",
+  "storage_simulate.diff_overridden": "{app} already has overrides at {file}:{line}; trim it by hand.",
+  "storage_simulate.diff_conflict": "Another action already edits the same place in {file}; apply them one at a time.",
+  "storage_simulate.diff_no_input": "flake.nix declares no input called {input}.",
+  "storage_simulate.diff_input_ambiguous": "The input {input} is declared in more than one way in flake.nix; edit it by hand.",
+  "storage_simulate.diff_no_nixpkgs": "The input {input} has no nixpkgs input to follow yours.",
+  "storage_simulate.diff_already": "The input {input} already follows a nixpkgs.",
+  "storage_simulate.diff_unknown_kind": "Actions of kind {kind} have no repo edit."
+}

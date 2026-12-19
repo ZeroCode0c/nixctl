@@ -161,6 +161,7 @@ def test_flake_update_blocks_on_dirty_lock():
 
 
 def test_gc_days():
+    assert plan("gc", options={"keep_current": True})["steps"][0]["keep_current"] is True
     assert plan("gc")["steps"][0]["days"] == 14
     assert plan("gc", options={"older_than": "30d"})["steps"][0]["days"] == 30
     assert parse_days("7", 1) == 7

@@ -1,0 +1,617 @@
+{
+  "schema": 1,
+  "roots": [
+    {
+      "id": "r:system-4",
+      "kind": "system",
+      "path": "/nix/store/wrv7l92y8jsh1mim7yh53njl7kdp7k0n-nixos-system-desktop-26.11",
+      "label": "System generation 4",
+      "link": null,
+      "generation": 4,
+      "current": true,
+      "protected": true
+    },
+    {
+      "id": "r:system-3",
+      "kind": "generation",
+      "path": "/nix/store/2f5pb2agncw64if0imhzkxn6rnrc9fa5-nixos-system-desktop-26.11-prev",
+      "label": "System generation 3",
+      "link": null,
+      "generation": 3,
+      "current": false,
+      "protected": false
+    },
+    {
+      "id": "r:home-87",
+      "kind": "home",
+      "path": "/nix/store/5m3hfqni1h125n02m2pdzxkvwykk4ifg-home-manager-generation",
+      "label": "Home Manager generation 87",
+      "link": null,
+      "generation": 87,
+      "current": true,
+      "protected": true
+    },
+    {
+      "id": "r:result-old-project",
+      "kind": "result",
+      "path": "/nix/store/jff7h38hjja1w79hccgnk7ysvw9ybb3r-old-tool-0.1.0",
+      "label": "~/src/old-project/result",
+      "link": "/home/user/src/old-project/result",
+      "generation": null,
+      "current": false,
+      "protected": false
+    },
+    {
+      "id": "r:direnv-rust-sandbox",
+      "kind": "direnv",
+      "path": "/nix/store/aykcv7z2cvdsm8z2m3gh1bix3nvyyphs-nix-shell-env",
+      "label": "~/src/rust-sandbox/.direnv",
+      "link": "/home/user/src/rust-sandbox/.direnv/flake-profile",
+      "generation": null,
+      "current": false,
+      "protected": false
+    }
+  ],
+  "paths": {
+    "/nix/store/fsq3j3sngmplw1n91vdv77fwhxc8yk88-ags-1.9.0": {
+      "narSize": 25000000,
+      "references": [
+        "/nix/store/7dlmpmvc7hxzifmfvih99l2iqzzvaj69-gtk+3-3.24.43",
+        "/nix/store/l6a448n9vr1hzsckm5qfczf6vb8bnv9c-gvfs-1.54.2",
+        "/nix/store/zh7abzfmdg7arc9sxklib8qvw9211j7l-glibc-2.39-52"
+      ]
+    },
+    "/nix/store/9idmr8njkdm7qpag4b6c8z6s8vcgz9fn-all": {
+      "narSize": 1064000000,
+      "references": []
+    },
+    "/nix/store/rmg0frwnljb4d2m71l717i1mvaydl9d2-bash-5.3p3": {
+      "narSize": 8000000,
+      "references": [
+        "/nix/store/qfi7y2jy409bdrvd8p7va96mjh3l3hrm-glibc-2.42-47"
+      ]
+    },
+    "/nix/store/0375b08hwbknbzvznbizf4g1qcy34q2c-beeper-4.3.308-extracted": {
+      "narSize": 952000000,
+      "references": [
+        "/nix/store/qfi7y2jy409bdrvd8p7va96mjh3l3hrm-glibc-2.42-47"
+      ]
+    },
+    "/nix/store/n35k5r0vh6nknry6i4xbxz28fqjc9g98-cargo-1.99.1": {
+      "narSize": 40000000,
+      "references": [
+        "/nix/store/21kgn3rpfl2zdabkfmahkvvz27vsqgqh-openssl-3.6.0"
+      ]
+    },
+    "/nix/store/g74h458j48ab7szib6i7xdialz181x1d-clang-21.1.8-lib": {
+      "narSize": 870000000,
+      "references": [
+        "/nix/store/115ignkg07vqda34hdy4irqw7c5r0gvc-llvm-21.1.8-lib"
+      ]
+    },
+    "/nix/store/ml8zkpis4drcinkh8sgkqf71y9j9n7qc-clang-wrapper-21.1.8": {
+      "narSize": 1000000,
+      "references": [
+        "/nix/store/g74h458j48ab7szib6i7xdialz181x1d-clang-21.1.8-lib"
+      ]
+    },
+    "/nix/store/f6mirnaysr9zhnzvknaqjbb5qqkj4f0n-coreutils-9.8": {
+      "narSize": 15000000,
+      "references": [
+        "/nix/store/qfi7y2jy409bdrvd8p7va96mjh3l3hrm-glibc-2.42-47"
+      ]
+    },
+    "/nix/store/9n9rrgb60bfriaqj0n97hznwsb0zy4j5-dbus-1.16.2": {
+      "narSize": 5000000,
+      "references": [
+        "/nix/store/qfi7y2jy409bdrvd8p7va96mjh3l3hrm-glibc-2.42-47"
+      ]
+    },
+    "/nix/store/7j9mh6gw24rc1hh4wyzznprz9k4nx7gp-etc": {
+      "narSize": 5000000,
+      "references": [
+        "/nix/store/f2jpaylg4wyz3hkam4acf9zs1gvsysay-systemd-258.2"
+      ]
+    },
+    "/nix/store/zl4wijw7zf98j00gmzrkk2b0s6s99r21-ffmpeg-8.1.3": {
+      "narSize": 55000000,
+      "references": [
+        "/nix/store/qfi7y2jy409bdrvd8p7va96mjh3l3hrm-glibc-2.42-47"
+      ]
+    },
+    "/nix/store/1zvvadszgi3djrk4xnavmfkbnv0scbq9-ffmpeg-9.0.2": {
+      "narSize": 60000000,
+      "references": [
+        "/nix/store/qfi7y2jy409bdrvd8p7va96mjh3l3hrm-glibc-2.42-47"
+      ]
+    },
+    "/nix/store/ddz64j1c357xndfdxshlsqknk3v7d766-ffmpeg-full-9.0.2": {
+      "narSize": 180000000,
+      "references": [
+        "/nix/store/qfi7y2jy409bdrvd8p7va96mjh3l3hrm-glibc-2.42-47"
+      ]
+    },
+    "/nix/store/354qg2s2nwn1d08y67ijkj629f08cpqy-firefox-145.0": {
+      "narSize": 255000000,
+      "references": [
+        "/nix/store/1zvvadszgi3djrk4xnavmfkbnv0scbq9-ffmpeg-9.0.2",
+        "/nix/store/dv3afjfbjn4ak7qdh58b75syb607fx6w-icu4c-77.1",
+        "/nix/store/z6ilqzchnfza5s0lpp7a78ws0k1wx7vp-gtk+3-3.24.52"
+      ]
+    },
+    "/nix/store/hxlwx3gmqaabpfs8pdzj2yfg0fhdhrr5-firefox-148.0": {
+      "narSize": 260000000,
+      "references": [
+        "/nix/store/1zvvadszgi3djrk4xnavmfkbnv0scbq9-ffmpeg-9.0.2",
+        "/nix/store/qy1vk75gij7n4kqxpndm3a2hmrx26kr1-icu4c-78.3",
+        "/nix/store/z6ilqzchnfza5s0lpp7a78ws0k1wx7vp-gtk+3-3.24.52"
+      ]
+    },
+    "/nix/store/883z50rr8lm7ws7jnf0s4pl9lprr4459-gcc-16.2.0-lib": {
+      "narSize": 30000000,
+      "references": [
+        "/nix/store/qfi7y2jy409bdrvd8p7va96mjh3l3hrm-glibc-2.42-47"
+      ]
+    },
+    "/nix/store/apkjg1j3vlx7hxn9j60hhs3jmgxaa9xn-gdb-16.3": {
+      "narSize": 30000000,
+      "references": [
+        "/nix/store/cnim0vn1fc17hp7ag7qydjf2aski807z-python3-3.14.10"
+      ]
+    },
+    "/nix/store/rkywygxg2p7i8rqkhjsb9hghhy8q1aiz-ghc-9.10.3": {
+      "narSize": 1934000000,
+      "references": [
+        "/nix/store/883z50rr8lm7ws7jnf0s4pl9lprr4459-gcc-16.2.0-lib",
+        "/nix/store/inigs5xx3gv10zn0zidv26gy5h8fylx8-gmp-6.3.0"
+      ]
+    },
+    "/nix/store/wnybk88g6lal78lw9y4knsz6lws3s9dr-gimp-3.0.6": {
+      "narSize": 300000000,
+      "references": [
+        "/nix/store/cnim0vn1fc17hp7ag7qydjf2aski807z-python3-3.14.10",
+        "/nix/store/z6ilqzchnfza5s0lpp7a78ws0k1wx7vp-gtk+3-3.24.52"
+      ]
+    },
+    "/nix/store/7hb0pi41h3f4l4zi4vg8ig5y6j8v6f1v-glib-2.80.4": {
+      "narSize": 14000000,
+      "references": [
+        "/nix/store/zh7abzfmdg7arc9sxklib8qvw9211j7l-glibc-2.39-52"
+      ]
+    },
+    "/nix/store/9yj6hydkajn1f83kniijsaf438z22vsl-glib-2.86.1": {
+      "narSize": 15000000,
+      "references": [
+        "/nix/store/qfi7y2jy409bdrvd8p7va96mjh3l3hrm-glibc-2.42-47"
+      ]
+    },
+    "/nix/store/zh7abzfmdg7arc9sxklib8qvw9211j7l-glibc-2.39-52": {
+      "narSize": 40000000,
+      "references": []
+    },
+    "/nix/store/qfi7y2jy409bdrvd8p7va96mjh3l3hrm-glibc-2.42-47": {
+      "narSize": 40000000,
+      "references": []
+    },
+    "/nix/store/inigs5xx3gv10zn0zidv26gy5h8fylx8-gmp-6.3.0": {
+      "narSize": 2000000,
+      "references": [
+        "/nix/store/qfi7y2jy409bdrvd8p7va96mjh3l3hrm-glibc-2.42-47"
+      ]
+    },
+    "/nix/store/b7aqf7xc4kr9wavfph8rg1ibnh2zfi1f-go-1.25.4": {
+      "narSize": 250000000,
+      "references": [
+        "/nix/store/qfi7y2jy409bdrvd8p7va96mjh3l3hrm-glibc-2.42-47"
+      ]
+    },
+    "/nix/store/7dlmpmvc7hxzifmfvih99l2iqzzvaj69-gtk+3-3.24.43": {
+      "narSize": 55000000,
+      "references": [
+        "/nix/store/7hb0pi41h3f4l4zi4vg8ig5y6j8v6f1v-glib-2.80.4"
+      ]
+    },
+    "/nix/store/z6ilqzchnfza5s0lpp7a78ws0k1wx7vp-gtk+3-3.24.52": {
+      "narSize": 60000000,
+      "references": [
+        "/nix/store/9yj6hydkajn1f83kniijsaf438z22vsl-glib-2.86.1"
+      ]
+    },
+    "/nix/store/l6a448n9vr1hzsckm5qfczf6vb8bnv9c-gvfs-1.54.2": {
+      "narSize": 15000000,
+      "references": [
+        "/nix/store/7hb0pi41h3f4l4zi4vg8ig5y6j8v6f1v-glib-2.80.4",
+        "/nix/store/rf40rx447px6slammlmms6vhv7na04qx-samba-4.20.4"
+      ]
+    },
+    "/nix/store/hbvlygfiz6lw7c02hz9q0q1ad9rfvwqg-gvfs-1.58.0": {
+      "narSize": 15000000,
+      "references": [
+        "/nix/store/9yj6hydkajn1f83kniijsaf438z22vsl-glib-2.86.1"
+      ]
+    },
+    "/nix/store/5m3hfqni1h125n02m2pdzxkvwykk4ifg-home-manager-generation": {
+      "narSize": 1000000,
+      "references": [
+        "/nix/store/2n7sq8d8laq9fgn66k3ahhxjsf39i2kd-home-manager-path"
+      ]
+    },
+    "/nix/store/2n7sq8d8laq9fgn66k3ahhxjsf39i2kd-home-manager-path": {
+      "narSize": 1000000,
+      "references": [
+        "/nix/store/0gdfglmrpjg5d5piybd163kkd2z3wyfq-neovim-0.12.1",
+        "/nix/store/jcb2yrb61vyk0kmsgilpbkgc1kdbh997-yazi-26.1.22",
+        "/nix/store/r2dfxj6fv5f5p7vpwhr5ccbg4i8jas80-kitty-0.45.0",
+        "/nix/store/w6ksdp506k8kjg9a9ps0m92qd6ranz0k-nodejs-24.22.2"
+      ]
+    },
+    "/nix/store/avhdwn9zcb590nqlfa7aygp640amdzqm-icu4c-74.2": {
+      "narSize": 36000000,
+      "references": [
+        "/nix/store/883z50rr8lm7ws7jnf0s4pl9lprr4459-gcc-16.2.0-lib"
+      ]
+    },
+    "/nix/store/dv3afjfbjn4ak7qdh58b75syb607fx6w-icu4c-77.1": {
+      "narSize": 38000000,
+      "references": [
+        "/nix/store/883z50rr8lm7ws7jnf0s4pl9lprr4459-gcc-16.2.0-lib"
+      ]
+    },
+    "/nix/store/qy1vk75gij7n4kqxpndm3a2hmrx26kr1-icu4c-78.3": {
+      "narSize": 40000000,
+      "references": [
+        "/nix/store/883z50rr8lm7ws7jnf0s4pl9lprr4459-gcc-16.2.0-lib"
+      ]
+    },
+    "/nix/store/kijh914q4mbf6xbrr5rki6bwb2lpwisx-initrd-linux-7.3.5": {
+      "narSize": 30000000,
+      "references": [
+        "/nix/store/f2jpaylg4wyz3hkam4acf9zs1gvsysay-systemd-258.2"
+      ]
+    },
+    "/nix/store/bz2jgrcx3qhjnq82g8nddljwfngycniw-julia-bin-1.13.3": {
+      "narSize": 1083000000,
+      "references": [
+        "/nix/store/qfi7y2jy409bdrvd8p7va96mjh3l3hrm-glibc-2.42-47"
+      ]
+    },
+    "/nix/store/vq75mxmjiasb8l4gzpgpq02qbfxyh4fp-kdenlive-25.12.0": {
+      "narSize": 150000000,
+      "references": [
+        "/nix/store/b481rrcyqjckxcnf64hdq85y46xhya04-qtbase-6.12.0",
+        "/nix/store/ddz64j1c357xndfdxshlsqknk3v7d766-ffmpeg-full-9.0.2",
+        "/nix/store/m6xbz7b7bzmlmshczq8qf8yvl8qln2bs-mlt-7.30.0"
+      ]
+    },
+    "/nix/store/r2dfxj6fv5f5p7vpwhr5ccbg4i8jas80-kitty-0.45.0": {
+      "narSize": 40000000,
+      "references": [
+        "/nix/store/cnim0vn1fc17hp7ag7qydjf2aski807z-python3-3.14.10"
+      ]
+    },
+    "/nix/store/ck77xcxn5raahnkszi6f2b825akmbcy6-lean4-4.35.0": {
+      "narSize": 2945000000,
+      "references": [
+        "/nix/store/883z50rr8lm7ws7jnf0s4pl9lprr4459-gcc-16.2.0-lib"
+      ]
+    },
+    "/nix/store/b2zr3w61shviz75rqc8dfcfpm4ybrr9m-leptonica-1.85.0": {
+      "narSize": 10000000,
+      "references": [
+        "/nix/store/qfi7y2jy409bdrvd8p7va96mjh3l3hrm-glibc-2.42-47"
+      ]
+    },
+    "/nix/store/dlkshrispabk0f1fd9r1lp52b61bkhlb-linux-7.3.2": {
+      "narSize": 140000000,
+      "references": []
+    },
+    "/nix/store/c4mmg75rma0m6p5naxc73y7m6m2pmpgi-linux-7.3.5": {
+      "narSize": 140000000,
+      "references": []
+    },
+    "/nix/store/5qxprf1lqa4wlwnsc41rkmsgkcmz5ayn-linux-firmware-20260914-zstd": {
+      "narSize": 860000000,
+      "references": []
+    },
+    "/nix/store/y60xs6ad16400yk930fcgdxz4zdbw9pw-linux-firmware-20261019-zstd": {
+      "narSize": 865000000,
+      "references": []
+    },
+    "/nix/store/115ignkg07vqda34hdy4irqw7c5r0gvc-llvm-21.1.8-lib": {
+      "narSize": 430000000,
+      "references": [
+        "/nix/store/5rqhk82kj97z80vr0a712gjy0s8pwya7-zlib-1.3.1",
+        "/nix/store/883z50rr8lm7ws7jnf0s4pl9lprr4459-gcc-16.2.0-lib"
+      ]
+    },
+    "/nix/store/p1idqs9xml73bxiqidqd4xhlhdlw1rvr-llvm-22.0.0-lib": {
+      "narSize": 440000000,
+      "references": [
+        "/nix/store/5rqhk82kj97z80vr0a712gjy0s8pwya7-zlib-1.3.1",
+        "/nix/store/883z50rr8lm7ws7jnf0s4pl9lprr4459-gcc-16.2.0-lib"
+      ]
+    },
+    "/nix/store/wmyi37w7zlqr9dq7wqlid622j9r7ingj-llvm-23.1.3-lib": {
+      "narSize": 450000000,
+      "references": [
+        "/nix/store/5rqhk82kj97z80vr0a712gjy0s8pwya7-zlib-1.3.1",
+        "/nix/store/883z50rr8lm7ws7jnf0s4pl9lprr4459-gcc-16.2.0-lib"
+      ]
+    },
+    "/nix/store/6r99ijwqcy53ra51038zsjv32jb2g8sw-luajit-2.1.1741730670": {
+      "narSize": 2000000,
+      "references": [
+        "/nix/store/qfi7y2jy409bdrvd8p7va96mjh3l3hrm-glibc-2.42-47"
+      ]
+    },
+    "/nix/store/8c632a9i8gdvfipqs8yx24mlqqgn75by-mesa-26.3.1": {
+      "narSize": 577000000,
+      "references": [
+        "/nix/store/wmyi37w7zlqr9dq7wqlid622j9r7ingj-llvm-23.1.3-lib"
+      ]
+    },
+    "/nix/store/m6xbz7b7bzmlmshczq8qf8yvl8qln2bs-mlt-7.30.0": {
+      "narSize": 40000000,
+      "references": [
+        "/nix/store/ddz64j1c357xndfdxshlsqknk3v7d766-ffmpeg-full-9.0.2"
+      ]
+    },
+    "/nix/store/0gdfglmrpjg5d5piybd163kkd2z3wyfq-neovim-0.12.1": {
+      "narSize": 30000000,
+      "references": [
+        "/nix/store/6r99ijwqcy53ra51038zsjv32jb2g8sw-luajit-2.1.1741730670"
+      ]
+    },
+    "/nix/store/f34py61n3wix4k8yglfvd02rj719gsic-nerd-fonts-iosevka-3.5.0": {
+      "narSize": 1194000000,
+      "references": []
+    },
+    "/nix/store/c49yqbm5jkk1g1lq459y2pmnfifvr8jj-nerd-fonts-iosevka-term-3.5.0": {
+      "narSize": 1193000000,
+      "references": []
+    },
+    "/nix/store/aykcv7z2cvdsm8z2m3gh1bix3nvyyphs-nix-shell-env": {
+      "narSize": 1000000,
+      "references": [
+        "/nix/store/apkjg1j3vlx7hxn9j60hhs3jmgxaa9xn-gdb-16.3",
+        "/nix/store/ijcvsyqn03kd0azdaz076bq4qq382n4p-rustc-1.99.1",
+        "/nix/store/n35k5r0vh6nknry6i4xbxz28fqjc9g98-cargo-1.99.1"
+      ]
+    },
+    "/nix/store/wrv7l92y8jsh1mim7yh53njl7kdp7k0n-nixos-system-desktop-26.11": {
+      "narSize": 1000000,
+      "references": [
+        "/nix/store/64chncq0zmvhvbmidqiqimph9qs1hc0i-system-path",
+        "/nix/store/7j9mh6gw24rc1hh4wyzznprz9k4nx7gp-etc",
+        "/nix/store/c4mmg75rma0m6p5naxc73y7m6m2pmpgi-linux-7.3.5",
+        "/nix/store/kijh914q4mbf6xbrr5rki6bwb2lpwisx-initrd-linux-7.3.5",
+        "/nix/store/y60xs6ad16400yk930fcgdxz4zdbw9pw-linux-firmware-20261019-zstd"
+      ]
+    },
+    "/nix/store/2f5pb2agncw64if0imhzkxn6rnrc9fa5-nixos-system-desktop-26.11-prev": {
+      "narSize": 1000000,
+      "references": [
+        "/nix/store/5qxprf1lqa4wlwnsc41rkmsgkcmz5ayn-linux-firmware-20260914-zstd",
+        "/nix/store/7j9mh6gw24rc1hh4wyzznprz9k4nx7gp-etc",
+        "/nix/store/dlkshrispabk0f1fd9r1lp52b61bkhlb-linux-7.3.2",
+        "/nix/store/kijh914q4mbf6xbrr5rki6bwb2lpwisx-initrd-linux-7.3.5",
+        "/nix/store/s529p86azqdzqd867hvqayicdihmikb7-system-path-prev"
+      ]
+    },
+    "/nix/store/8v9p6xsgcfjwwf8xaxw81bvqqi4drrgz-nodejs-20.19.5": {
+      "narSize": 70000000,
+      "references": [
+        "/nix/store/avhdwn9zcb590nqlfa7aygp640amdzqm-icu4c-74.2"
+      ]
+    },
+    "/nix/store/w6ksdp506k8kjg9a9ps0m92qd6ranz0k-nodejs-24.22.2": {
+      "narSize": 80000000,
+      "references": [
+        "/nix/store/qy1vk75gij7n4kqxpndm3a2hmrx26kr1-icu4c-78.3"
+      ]
+    },
+    "/nix/store/vbfhqjbhcxp9lq1p5jxs9xhbksh08civ-noto-fonts-2026.12.01": {
+      "narSize": 300000000,
+      "references": []
+    },
+    "/nix/store/90lshvjdsazniwqvn1m8isj4g915hdjq-nwg-look-1.0.6": {
+      "narSize": 3000000,
+      "references": [
+        "/nix/store/b7aqf7xc4kr9wavfph8rg1ibnh2zfi1f-go-1.25.4",
+        "/nix/store/z6ilqzchnfza5s0lpp7a78ws0k1wx7vp-gtk+3-3.24.52"
+      ]
+    },
+    "/nix/store/1lrqi26jb8xyzfggd767lb1cajjaiyqy-obs-studio-32.0.1": {
+      "narSize": 120000000,
+      "references": [
+        "/nix/store/b481rrcyqjckxcnf64hdq85y46xhya04-qtbase-6.12.0",
+        "/nix/store/zl4wijw7zf98j00gmzrkk2b0s6s99r21-ffmpeg-8.1.3"
+      ]
+    },
+    "/nix/store/jff7h38hjja1w79hccgnk7ysvw9ybb3r-old-tool-0.1.0": {
+      "narSize": 5000000,
+      "references": [
+        "/nix/store/8v9p6xsgcfjwwf8xaxw81bvqqi4drrgz-nodejs-20.19.5"
+      ]
+    },
+    "/nix/store/hhm0hll1wdadnpsljmgzvyxjpz7fpd76-onlyoffice-desktopeditors-10.0.0": {
+      "narSize": 1096000000,
+      "references": [
+        "/nix/store/z9cijvcb62y2i173prcdaaxdbnfi9sd6-qtbase-5.15.19"
+      ]
+    },
+    "/nix/store/h2rshhjfi87x07310579k5xv8n6rdk4i-openjdk-25.0.5": {
+      "narSize": 688000000,
+      "references": [
+        "/nix/store/5rqhk82kj97z80vr0a712gjy0s8pwya7-zlib-1.3.1",
+        "/nix/store/qfi7y2jy409bdrvd8p7va96mjh3l3hrm-glibc-2.42-47"
+      ]
+    },
+    "/nix/store/21kgn3rpfl2zdabkfmahkvvz27vsqgqh-openssl-3.6.0": {
+      "narSize": 10000000,
+      "references": [
+        "/nix/store/qfi7y2jy409bdrvd8p7va96mjh3l3hrm-glibc-2.42-47"
+      ]
+    },
+    "/nix/store/41bhf2arqmi3i92wfpnhxirh94h9n58i-pdfsam-5.4.0": {
+      "narSize": 30000000,
+      "references": [
+        "/nix/store/h2rshhjfi87x07310579k5xv8n6rdk4i-openjdk-25.0.5"
+      ]
+    },
+    "/nix/store/bn0nki3bs77w4jx3s1yz9szha584hnyj-python3-3.12.5": {
+      "narSize": 115000000,
+      "references": [
+        "/nix/store/zh7abzfmdg7arc9sxklib8qvw9211j7l-glibc-2.39-52"
+      ]
+    },
+    "/nix/store/cnim0vn1fc17hp7ag7qydjf2aski807z-python3-3.14.10": {
+      "narSize": 120000000,
+      "references": [
+        "/nix/store/21kgn3rpfl2zdabkfmahkvvz27vsqgqh-openssl-3.6.0",
+        "/nix/store/5rqhk82kj97z80vr0a712gjy0s8pwya7-zlib-1.3.1",
+        "/nix/store/qfi7y2jy409bdrvd8p7va96mjh3l3hrm-glibc-2.42-47"
+      ]
+    },
+    "/nix/store/z9cijvcb62y2i173prcdaaxdbnfi9sd6-qtbase-5.15.19": {
+      "narSize": 120000000,
+      "references": [
+        "/nix/store/9n9rrgb60bfriaqj0n97hznwsb0zy4j5-dbus-1.16.2",
+        "/nix/store/dv3afjfbjn4ak7qdh58b75syb607fx6w-icu4c-77.1"
+      ]
+    },
+    "/nix/store/b481rrcyqjckxcnf64hdq85y46xhya04-qtbase-6.12.0": {
+      "narSize": 140000000,
+      "references": [
+        "/nix/store/8c632a9i8gdvfipqs8yx24mlqqgn75by-mesa-26.3.1",
+        "/nix/store/9n9rrgb60bfriaqj0n97hznwsb0zy4j5-dbus-1.16.2",
+        "/nix/store/qy1vk75gij7n4kqxpndm3a2hmrx26kr1-icu4c-78.3"
+      ]
+    },
+    "/nix/store/ijcvsyqn03kd0azdaz076bq4qq382n4p-rustc-1.99.1": {
+      "narSize": 1111000000,
+      "references": [
+        "/nix/store/883z50rr8lm7ws7jnf0s4pl9lprr4459-gcc-16.2.0-lib",
+        "/nix/store/p1idqs9xml73bxiqidqd4xhlhdlw1rvr-llvm-22.0.0-lib"
+      ]
+    },
+    "/nix/store/rf40rx447px6slammlmms6vhv7na04qx-samba-4.20.4": {
+      "narSize": 140000000,
+      "references": [
+        "/nix/store/bn0nki3bs77w4jx3s1yz9szha584hnyj-python3-3.12.5",
+        "/nix/store/zh7abzfmdg7arc9sxklib8qvw9211j7l-glibc-2.39-52"
+      ]
+    },
+    "/nix/store/6acmgxkz7r45k5pwvldijag9dclzv4qa-simplex-chat-desktop-7.1.4-extracted": {
+      "narSize": 916000000,
+      "references": [
+        "/nix/store/qfi7y2jy409bdrvd8p7va96mjh3l3hrm-glibc-2.42-47"
+      ]
+    },
+    "/nix/store/64chncq0zmvhvbmidqiqimph9qs1hc0i-system-path": {
+      "narSize": 1000000,
+      "references": [
+        "/nix/store/0375b08hwbknbzvznbizf4g1qcy34q2c-beeper-4.3.308-extracted",
+        "/nix/store/1lrqi26jb8xyzfggd767lb1cajjaiyqy-obs-studio-32.0.1",
+        "/nix/store/41bhf2arqmi3i92wfpnhxirh94h9n58i-pdfsam-5.4.0",
+        "/nix/store/6acmgxkz7r45k5pwvldijag9dclzv4qa-simplex-chat-desktop-7.1.4-extracted",
+        "/nix/store/8c632a9i8gdvfipqs8yx24mlqqgn75by-mesa-26.3.1",
+        "/nix/store/90lshvjdsazniwqvn1m8isj4g915hdjq-nwg-look-1.0.6",
+        "/nix/store/bz2jgrcx3qhjnq82g8nddljwfngycniw-julia-bin-1.13.3",
+        "/nix/store/c49yqbm5jkk1g1lq459y2pmnfifvr8jj-nerd-fonts-iosevka-term-3.5.0",
+        "/nix/store/c7wrx4hq1f6k7qjq456fb7wqwlpi397n-thunar-4.20.4",
+        "/nix/store/ck77xcxn5raahnkszi6f2b825akmbcy6-lean4-4.35.0",
+        "/nix/store/cnim0vn1fc17hp7ag7qydjf2aski807z-python3-3.14.10",
+        "/nix/store/f2jpaylg4wyz3hkam4acf9zs1gvsysay-systemd-258.2",
+        "/nix/store/f34py61n3wix4k8yglfvd02rj719gsic-nerd-fonts-iosevka-3.5.0",
+        "/nix/store/f6mirnaysr9zhnzvknaqjbb5qqkj4f0n-coreutils-9.8",
+        "/nix/store/fannxgs9yqsb4jikbij739q624901abc-tesseract-5.5.4",
+        "/nix/store/fsq3j3sngmplw1n91vdv77fwhxc8yk88-ags-1.9.0",
+        "/nix/store/hhm0hll1wdadnpsljmgzvyxjpz7fpd76-onlyoffice-desktopeditors-10.0.0",
+        "/nix/store/hxlwx3gmqaabpfs8pdzj2yfg0fhdhrr5-firefox-148.0",
+        "/nix/store/ijcvsyqn03kd0azdaz076bq4qq382n4p-rustc-1.99.1",
+        "/nix/store/ml8zkpis4drcinkh8sgkqf71y9j9n7qc-clang-wrapper-21.1.8",
+        "/nix/store/n35k5r0vh6nknry6i4xbxz28fqjc9g98-cargo-1.99.1",
+        "/nix/store/rkywygxg2p7i8rqkhjsb9hghhy8q1aiz-ghc-9.10.3",
+        "/nix/store/rmg0frwnljb4d2m71l717i1mvaydl9d2-bash-5.3p3",
+        "/nix/store/s3q93a20s4p9zx8vmc7p9lz8n0g8r92k-vscode-1.147.0",
+        "/nix/store/vbfhqjbhcxp9lq1p5jxs9xhbksh08civ-noto-fonts-2026.12.01",
+        "/nix/store/vq75mxmjiasb8l4gzpgpq02qbfxyh4fp-kdenlive-25.12.0",
+        "/nix/store/wnybk88g6lal78lw9y4knsz6lws3s9dr-gimp-3.0.6"
+      ]
+    },
+    "/nix/store/s529p86azqdzqd867hvqayicdihmikb7-system-path-prev": {
+      "narSize": 1000000,
+      "references": [
+        "/nix/store/0375b08hwbknbzvznbizf4g1qcy34q2c-beeper-4.3.308-extracted",
+        "/nix/store/1lrqi26jb8xyzfggd767lb1cajjaiyqy-obs-studio-32.0.1",
+        "/nix/store/354qg2s2nwn1d08y67ijkj629f08cpqy-firefox-145.0",
+        "/nix/store/41bhf2arqmi3i92wfpnhxirh94h9n58i-pdfsam-5.4.0",
+        "/nix/store/6acmgxkz7r45k5pwvldijag9dclzv4qa-simplex-chat-desktop-7.1.4-extracted",
+        "/nix/store/8c632a9i8gdvfipqs8yx24mlqqgn75by-mesa-26.3.1",
+        "/nix/store/90lshvjdsazniwqvn1m8isj4g915hdjq-nwg-look-1.0.6",
+        "/nix/store/bz2jgrcx3qhjnq82g8nddljwfngycniw-julia-bin-1.13.3",
+        "/nix/store/c49yqbm5jkk1g1lq459y2pmnfifvr8jj-nerd-fonts-iosevka-term-3.5.0",
+        "/nix/store/c7wrx4hq1f6k7qjq456fb7wqwlpi397n-thunar-4.20.4",
+        "/nix/store/ck77xcxn5raahnkszi6f2b825akmbcy6-lean4-4.35.0",
+        "/nix/store/cnim0vn1fc17hp7ag7qydjf2aski807z-python3-3.14.10",
+        "/nix/store/f2jpaylg4wyz3hkam4acf9zs1gvsysay-systemd-258.2",
+        "/nix/store/f34py61n3wix4k8yglfvd02rj719gsic-nerd-fonts-iosevka-3.5.0",
+        "/nix/store/f6mirnaysr9zhnzvknaqjbb5qqkj4f0n-coreutils-9.8",
+        "/nix/store/fannxgs9yqsb4jikbij739q624901abc-tesseract-5.5.4",
+        "/nix/store/fsq3j3sngmplw1n91vdv77fwhxc8yk88-ags-1.9.0",
+        "/nix/store/hhm0hll1wdadnpsljmgzvyxjpz7fpd76-onlyoffice-desktopeditors-10.0.0",
+        "/nix/store/ijcvsyqn03kd0azdaz076bq4qq382n4p-rustc-1.99.1",
+        "/nix/store/ml8zkpis4drcinkh8sgkqf71y9j9n7qc-clang-wrapper-21.1.8",
+        "/nix/store/n35k5r0vh6nknry6i4xbxz28fqjc9g98-cargo-1.99.1",
+        "/nix/store/rkywygxg2p7i8rqkhjsb9hghhy8q1aiz-ghc-9.10.3",
+        "/nix/store/rmg0frwnljb4d2m71l717i1mvaydl9d2-bash-5.3p3",
+        "/nix/store/s3q93a20s4p9zx8vmc7p9lz8n0g8r92k-vscode-1.147.0",
+        "/nix/store/vbfhqjbhcxp9lq1p5jxs9xhbksh08civ-noto-fonts-2026.12.01",
+        "/nix/store/vq75mxmjiasb8l4gzpgpq02qbfxyh4fp-kdenlive-25.12.0",
+        "/nix/store/wnybk88g6lal78lw9y4knsz6lws3s9dr-gimp-3.0.6"
+      ]
+    },
+    "/nix/store/f2jpaylg4wyz3hkam4acf9zs1gvsysay-systemd-258.2": {
+      "narSize": 90000000,
+      "references": [
+        "/nix/store/21kgn3rpfl2zdabkfmahkvvz27vsqgqh-openssl-3.6.0",
+        "/nix/store/9n9rrgb60bfriaqj0n97hznwsb0zy4j5-dbus-1.16.2",
+        "/nix/store/qfi7y2jy409bdrvd8p7va96mjh3l3hrm-glibc-2.42-47"
+      ]
+    },
+    "/nix/store/fannxgs9yqsb4jikbij739q624901abc-tesseract-5.5.4": {
+      "narSize": 30000000,
+      "references": [
+        "/nix/store/9idmr8njkdm7qpag4b6c8z6s8vcgz9fn-all",
+        "/nix/store/b2zr3w61shviz75rqc8dfcfpm4ybrr9m-leptonica-1.85.0"
+      ]
+    },
+    "/nix/store/c7wrx4hq1f6k7qjq456fb7wqwlpi397n-thunar-4.20.4": {
+      "narSize": 20000000,
+      "references": [
+        "/nix/store/hbvlygfiz6lw7c02hz9q0q1ad9rfvwqg-gvfs-1.58.0",
+        "/nix/store/z6ilqzchnfza5s0lpp7a78ws0k1wx7vp-gtk+3-3.24.52"
+      ]
+    },
+    "/nix/store/s3q93a20s4p9zx8vmc7p9lz8n0g8r92k-vscode-1.147.0": {
+      "narSize": 1129000000,
+      "references": [
+        "/nix/store/qfi7y2jy409bdrvd8p7va96mjh3l3hrm-glibc-2.42-47",
+        "/nix/store/z6ilqzchnfza5s0lpp7a78ws0k1wx7vp-gtk+3-3.24.52"
+      ]
+    },
+    "/nix/store/jcb2yrb61vyk0kmsgilpbkgc1kdbh997-yazi-26.1.22": {
+      "narSize": 10000000,
+      "references": [
+        "/nix/store/qfi7y2jy409bdrvd8p7va96mjh3l3hrm-glibc-2.42-47"
+      ]
+    },
+    "/nix/store/5rqhk82kj97z80vr0a712gjy0s8pwya7-zlib-1.3.1": {
+      "narSize": 1000000,
+      "references": [
+        "/nix/store/qfi7y2jy409bdrvd8p7va96mjh3l3hrm-glibc-2.42-47"
+      ]
+    }
+  }
+}

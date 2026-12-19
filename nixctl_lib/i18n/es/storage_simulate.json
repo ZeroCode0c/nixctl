@@ -1,0 +1,22 @@
+{
+  "storage_simulate.error_no_actions": "No se indicó ninguna acción: usa --action ID o --plan ARCHIVO.",
+  "storage_simulate.error_unknown_action": "El documento de almacenamiento no tiene la acción {ids}. Ejecuta `nixctl storage --refresh` y vuelve a intentarlo.",
+  "storage_simulate.error_no_cut": "No hay datos de simulación guardados para {ids}. Ejecuta `nixctl storage --refresh`.",
+  "storage_simulate.error_stale_cuts": "Los datos de simulación guardados no corresponden al documento de almacenamiento. Ejecuta `nixctl storage --refresh`.",
+  "storage_simulate.note_needs_gc": "El espacio vuelve tras aplicar y limpiar las generaciones viejas.",
+  "storage_simulate.note_gc_only": "El espacio vuelve tras la próxima recolección de basura.",
+  "storage_simulate.note_replacement": "La estimación ya descuenta lo que se espera que ocupe el reemplazo.",
+  "storage_simulate.diff_manual": "Unificar {family} requiere overrides en varios paquetes; hazlo a mano.",
+  "storage_simulate.diff_not_declared": "No se sabe en qué línea de tu repo se declara {app}; edítalo a mano.",
+  "storage_simulate.diff_ambiguous": "No se encontró exactamente un {attr} en {file}:{line}; edítalo a mano.",
+  "storage_simulate.diff_also": "{app} también lo instala {where}: quitar solo esta línea no lo quitaría.",
+  "storage_simulate.diff_module": "{app} viene de un módulo ({via}); desactiva esa opción a mano.",
+  "storage_simulate.diff_no_recipe": "No hay una forma conocida de recortar los datos de {app}; hazlo a mano.",
+  "storage_simulate.diff_overridden": "{app} ya tiene overrides en {file}:{line}; recórtalo a mano.",
+  "storage_simulate.diff_conflict": "Otra acción ya edita el mismo sitio de {file}; aplícalas de una en una.",
+  "storage_simulate.diff_no_input": "flake.nix no declara ningún input llamado {input}.",
+  "storage_simulate.diff_input_ambiguous": "El input {input} se declara de más de una forma en flake.nix; edítalo a mano.",
+  "storage_simulate.diff_no_nixpkgs": "El input {input} no tiene un input nixpkgs que pueda seguir al tuyo.",
+  "storage_simulate.diff_already": "El input {input} ya sigue a un nixpkgs.",
+  "storage_simulate.diff_unknown_kind": "Las acciones de tipo {kind} no editan el repo."
+}

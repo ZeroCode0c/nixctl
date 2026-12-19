@@ -1,0 +1,62 @@
+{
+  "_meta": {
+    "name": "Español"
+  },
+  "storage_bundled.bundled.title": {
+    "one": "{name} lleva su propio {runtime}",
+    "other": "{count} apps llevan su propio {runtime}"
+  },
+  "storage_bundled.bundled.explanation": {
+    "one": "{names} trae su copia privada de {engine} ({size}). Ninguna otra app puede compartirla: solo quitarla ahorra espacio.",
+    "other": "{names} traen cada una su copia privada de {engine} ({size} en total). No se puede deduplicar: solo quitar alguna ahorra espacio."
+  },
+  "storage_bundled.runtime.chromium": "motor de navegador",
+  "storage_bundled.runtime.java": "entorno de Java",
+  "storage_bundled.runtime.python": "Python",
+  "storage_bundled.runtime.qt": "juego de bibliotecas Qt",
+  "storage_bundled.runtime.dotnet": "entorno de .NET",
+  "storage_bundled.runtime.nodejs": "Node.js",
+  "storage_bundled.engine.chromium": "Chromium",
+  "storage_bundled.engine.java": "Java",
+  "storage_bundled.engine.python": "Python",
+  "storage_bundled.engine.qt": "Qt",
+  "storage_bundled.engine.dotnet": ".NET",
+  "storage_bundled.engine.nodejs": "Node.js",
+  "storage_bundled.twins.title": {
+    "one": "Variantes casi idénticas de {name}",
+    "other": "{count} variantes casi idénticas de {name}"
+  },
+  "storage_bundled.twins.variant": "{names} son variantes del mismo paquete. Quedarte solo con {keep} libera unos {n}.",
+  "storage_bundled.twins.patched": "{names} son la misma fuente, parcheada y sin parchear. Quedarte solo con {keep} libera unos {n}.",
+  "storage_bundled.twins.equivalent": "{names} hacen lo mismo. Si solo usas {keep}, quitar las demás libera unos {n}.",
+  "storage_bundled.twins.versions": "{names} son dos versiones del mismo paquete. Quedarte solo con {keep} libera unos {n}.",
+  "storage_bundled.twins.no_action": "Vienen de fonts.packages; quita allí las que no uses.",
+  "storage_bundled.lang.eng": "inglés",
+  "storage_bundled.lang.spa": "español",
+  "storage_bundled.lang.fra": "francés",
+  "storage_bundled.lang.deu": "alemán",
+  "storage_bundled.lang.por": "portugués",
+  "storage_bundled.lang.ita": "italiano",
+  "storage_bundled.data.keep": "Dejar solo {langs}",
+  "storage_bundled.data.tesseract.title": "Tesseract tiene todos los idiomas de OCR",
+  "storage_bundled.data.tesseract.explanation": "Los {count} idiomas ocupan {n}. Con {langs} basta para la mayoría.",
+  "storage_bundled.data.keep_voices": "Dejar solo las voces {voices}",
+  "storage_bundled.data.mbrola.title": "Están instaladas todas las voces de MBROLA",
+  "storage_bundled.data.mbrola.explanation": "{apps} arrastra todas las voces de síntesis de MBROLA ({n}). Basta con una voz por idioma que uses; el cambio recompila espeak-ng en tu máquina.",
+  "storage_bundled.data.locales.title": "Están instalados todos los locales de glibc",
+  "storage_bundled.data.locales.explanation": "Todos los locales ocupan {n}. Unos pocos pesan apenas unos MB.",
+  "storage_bundled.data.locales.fhs": "Los entornos FHS de {apps} traen todos los locales ({n}). No hay opción para recortarlos sin recompilar muchos paquetes.",
+  "storage_bundled.data.keep_locales": "Dejar solo {locales}",
+  "storage_bundled.data.outputs.label": "Poner {option} en false",
+  "storage_bundled.data.outputs.title_doc": "Se instala la documentación de todos los paquetes del sistema",
+  "storage_bundled.data.outputs.title_info": "Se instalan los manuales info de todos los paquetes del sistema",
+  "storage_bundled.data.outputs.title_devdoc": "Se instala la documentación para desarrolladores de todos los paquetes del sistema",
+  "storage_bundled.data.outputs.title_debug": "Se instalan los símbolos de depuración de todos los paquetes del sistema",
+  "storage_bundled.data.outputs.explanation": "{count} salidas ({top}…) ocupan {n}. Las instala {option}; desactivarla conserva los programas y sus páginas man.",
+  "storage_bundled.data.texlive.title": "TeX Live es el esquema completo",
+  "storage_bundled.data.texlive.explanation": "scheme-full ocupa {n}. texliveMedium, o texlive.combine con los paquetes que usas, es mucho más pequeño.",
+  "storage_bundled.data.dicts.title": "Muchos diccionarios ortográficos",
+  "storage_bundled.data.dicts.explanation": "{count} diccionarios ocupan {n}. A la mayoría le bastan uno o dos.",
+  "storage_bundled.data.generic.title": "{name} es un paquete de datos grande",
+  "storage_bundled.data.generic.explanation": "Ocupa {n} y viene con {apps}, que es mucho más pequeño. Mira si su paquete permite instalar solo una parte."
+}

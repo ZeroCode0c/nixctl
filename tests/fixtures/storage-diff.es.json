@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "lang": "es",
+  "edits": [
+    {
+      "file": "hosts/desktop/packages.nix",
+      "diff": "--- a/hosts/desktop/packages.nix\n+++ b/hosts/desktop/packages.nix\n@@ -36,7 +36,7 @@\n     rustc\n     simplex-chat-desktop\n     systemd\n-    tesseract\n+    (tesseract.override { enableLanguages = [ \"eng\" \"spa\" ]; })\n     thunar\n     vscode\n   ];\n"
+    },
+    {
+      "file": "modules/fonts.nix",
+      "diff": "--- a/modules/fonts.nix\n+++ b/modules/fonts.nix\n@@ -25,7 +25,6 @@\n     # declared in another file\n     # declared in another file\n     nerd-fonts.iosevka\n-    nerd-fonts.iosevka-term\n     # declared in another file\n     noto-fonts\n   ];\n"
+    }
+  ],
+  "unsupported": [
+    {
+      "action": "a:unify:llvm",
+      "code": "manual",
+      "message": "Unificar LLVM requiere overrides en varios paquetes; hazlo a mano."
+    }
+  ]
+}
