@@ -151,6 +151,7 @@ M.GOAL_RISK = {
   apply = "medium",
   update = "medium",
   ["flake-update"] = "medium",
+  commit = "low",
   sync = "high",
   publish = "high",
   rollback = "high",

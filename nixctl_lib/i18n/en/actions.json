@@ -139,6 +139,8 @@
   "actions.msg.rebased": "Up to date with GitHub ({ahead} to send)",
   "actions.issue.rebase_conflict": "Another machine changed the same lines in: {paths}. Nothing was changed; resolve it in a terminal.",
   "actions.issue.nothing_to_sync": "Nothing to sync: no local changes and up to date with GitHub.",
+  "actions.issue.nothing_to_commit": "There are no uncommitted changes.",
+  "actions.done.commit": "Changes saved in a commit.",
   "actions.done.sync": "Synced with GitHub.",
   "actions.cmd_report": "prints a run as plain text (steps and the full log), to paste it somewhere",
   "actions.report_title": "nixctl · {goal} · {host}",

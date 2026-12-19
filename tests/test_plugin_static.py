@@ -142,7 +142,7 @@ def test_literal_translation_keys_exist():
 
 def test_dynamic_translation_families_are_complete():
     en = catalogs()["en"]
-    goals = ("update", "receive", "apply", "apply-home", "publish", "rollback", "gc", "optimise", "flake-update")
+    goals = ("update", "receive", "apply", "apply-home", "publish", "rollback", "gc", "optimise", "flake-update", "commit", "sync")
     for g in goals:
         assert f"goal.{g}" in en and f"goal_hint.{g}" in en, g
     for level in ("ok", "info", "warn", "error", "unknown"):

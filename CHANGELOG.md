@@ -7,6 +7,7 @@ All notable changes are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Goal `commit` («Guardar en un commit» in the panel): commits everything pending on this machine, named after it, and stops there: no fetch, no push, nothing applied. It is blocked when there is nothing to commit.
 - Goal `clean`, a custom cleanup where every step is opt-in: delete generations (`--keep N`, `--older-than DAYS`, both — a generation stays if either keeps it — or `--keep-current`), rewrite the boot menu without them (`--boot-entries`), collect garbage (`--collect`) and deduplicate (`--optimise`). The plan lists, per profile, which generations go and which stay, and warns when no rollback is left, when deleting frees nothing without collecting, when the boot menu would keep dead entries and when `auto-optimise-store` makes optimising pointless. The current generation and the booted system always stay. `gc --keep N` deletes by count and then collects.
 - Helper calls `generations current | keep N [days D] | days D` (the helper decides again, as root, what goes), `collect` (`nix-store --gc`) and `bootloader` (`switch-to-configuration boot` of the current system, no new generation). The user's own profiles (`~/.local/state/nix/profiles`) are cleaned as the user.
 - Engine: `status`, `stats`, `hosts`, `generations`, `plan`, `run`, `watch`, `runs`, `cancel`, `dots` and `lang`, all with `--json`.

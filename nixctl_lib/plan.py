@@ -11,7 +11,7 @@ import sys
 from .common import NixctlError, emit, load_config, t
 
 GOALS = ("update", "sync", "receive", "apply", "apply-home", "publish", "rollback", "gc",
-         "optimise", "clean", "flake-update")
+         "optimise", "clean", "flake-update", "commit")
 NEEDS_HOST = {"update", "apply", "apply-home"}
 WITH_DOTS = {"update", "apply", "apply-home"}
 PRIVILEGED_KINDS = {"switch", "rollback", "gc", "optimise", "generations", "collect", "bootloader"}
@@ -212,6 +212,8 @@ def make_plan(goal: str, status: dict, config, decisions: dict | None = None, *,
         warnings.append(_issue("apply_behind", n=behind))
     if goal in ("update", "apply", "apply-home") and dirty and not any(b["code"] == "dirty_tree" for b in blockers):
         warnings.append(_issue("dirty_build", paths=changes))
+    if goal == "commit" and not dirty:
+        blockers.append(_issue("nothing_to_commit"))
     if goal == "flake-update" and "flake.lock" in changes:
         blockers.append(_issue("lock_dirty", paths=["flake.lock"], resolutions=["commit", "open_terminal"]))
 
@@ -241,7 +243,7 @@ def make_plan(goal: str, status: dict, config, decisions: dict | None = None, *,
     steps: list[dict] = []
     head = (repo.get("head") or {}).get("short")
     newest = _newest(remote.get("incoming") or [])
-    if goal == "sync":
+    if goal in ("sync", "commit"):
         steps.append(_step("commit", "commit", t("actions.step.commit", n=len(changes))))
     if goal in ("update", "sync", "receive", "publish"):
         steps.append(_step("fetch", "fetch", t("actions.step.fetch")))

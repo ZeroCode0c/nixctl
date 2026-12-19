@@ -139,6 +139,8 @@
   "actions.msg.rebased": "Al día con GitHub ({ahead} por enviar)",
   "actions.issue.rebase_conflict": "Otro equipo cambió las mismas líneas en: {paths}. No se cambió nada; resuélvelo en una terminal.",
   "actions.issue.nothing_to_sync": "Nada que sincronizar: sin cambios locales y al día con GitHub.",
+  "actions.issue.nothing_to_commit": "No hay cambios sin commit.",
+  "actions.done.commit": "Cambios guardados en un commit.",
   "actions.done.sync": "Sincronizado con GitHub.",
   "actions.cmd_report": "muestra una ejecución como texto (pasos y registro completo) para pegarla en otro sitio",
   "actions.report_title": "nixctl · {goal} · {host}",

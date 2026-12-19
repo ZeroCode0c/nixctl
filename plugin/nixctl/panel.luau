@@ -564,6 +564,8 @@ local function statusTab()
   for _, action in ipairs({
     { goal = "apply-home" },
     { goal = "receive", enabled = behind > 0, badge = behind > 0 and noctalia.trp("risk.new", behind) or nil },
+    { goal = "commit", enabled = #(repo.changes or {}) > 0,
+      badge = #(repo.changes or {}) > 0 and noctalia.trp("risk.pending", #(repo.changes or {})) or nil },
     { goal = "update", badge = behind > 0 and noctalia.trp("risk.new", behind) or nil },
     { goal = "flake-update" },
     { goal = "sync", badge = pendingCount > 0 and noctalia.trp("risk.pending", pendingCount) or nil },

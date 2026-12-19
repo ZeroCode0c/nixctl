@@ -36,6 +36,8 @@ def test_every_goal_plans_on_a_clean_machine(goal):
     assert p["steps"], goal
     if goal == "publish":  # nothing to send on an up-to-date machine
         assert codes(p["blockers"]) == ["nothing_to_publish"]
+    elif goal == "commit":  # a clean tree has nothing to commit
+        assert codes(p["blockers"]) == ["nothing_to_commit"]
     else:
         assert p["ok"], p["blockers"]
 
@@ -160,6 +162,17 @@ def test_flake_update_blocks_on_dirty_lock():
         s["repo"]["dirty"] = True
         s["repo"]["changes"] = [{"path": "flake.lock", "status": "M"}]
     assert codes(plan("flake-update", mutate=dirty_lock)["blockers"]) == ["lock_dirty"]
+
+
+def test_commit_only_commits():
+    def dirty(s):
+        s["repo"]["dirty"] = True
+        s["repo"]["changes"] = [{"path": "flake.lock", "status": "M"}, {"path": "dots/x", "status": "??"}]
+    p = plan("commit", "status-behind.json", mutate=dirty)
+    # behind GitHub, but committing is local: nothing fetched, pushed or applied
+    assert p["ok"] and kinds(p) == ["commit"] and not p["blockers"]
+    assert not any(s.get("privileged") for s in p["steps"])
+    assert codes(plan("commit")["blockers"]) == ["nothing_to_commit"]
 
 
 def test_gc_days():

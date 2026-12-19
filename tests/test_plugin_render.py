@@ -454,7 +454,7 @@ def test_actions_start_with_apply_and_go_from_least_to_most_risky(tmp_path):
       end
       walk(OBS.tree)
       expect(primary == "primary", "Apply system is the highlighted action")
-      expect(table.concat(order, ",") == "apply,apply-home,receive,update,flake-update,sync,rollback",
+      expect(table.concat(order, ",") == "apply,apply-home,receive,commit,update,flake-update,sync,rollback",
         "order: " .. table.concat(order, ","))
       expect(hasText("Guardar y subir a GitHub"), "sync says it commits and pushes")
       expect(hasText("Riesgo alto"), "risk shown")

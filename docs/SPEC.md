@@ -100,7 +100,8 @@ problem (e.g. plan has blockers), 2 error.
 
 Goals: `update` (receive + apply system; the self-correcting path),
 `receive`, `apply` (system), `apply-home`, `publish`, `rollback`,
-`gc` (`--older-than 14d` default from config), `optimise`, `flake-update`.
+`gc` (`--older-than 14d` default from config), `optimise`, `flake-update`,
+`commit` (commit everything pending, named after the machine; no fetch, no push).
 
 ## 5. Status document (`nixctl status --json`)
 

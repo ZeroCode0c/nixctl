@@ -79,6 +79,8 @@
   "state.step_running.none": "starting",
   "state.goal.sync": "Sync",
   "state.goal_running.sync": "Syncing",
+  "state.goal.commit": "Commit",
+  "state.goal_running.commit": "Committing",
   "state.goal.clean": "custom cleanup",
   "state.goal_running.clean": "Cleaning up (custom)"
 }
