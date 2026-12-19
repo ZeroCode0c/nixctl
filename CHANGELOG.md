@@ -17,6 +17,12 @@ All notable changes are documented here. The format follows
 - NixOS and Home Manager modules; English and Spanish messages.
 
 ### Fixed
+- `storage`: a wrapper with the same name and version as what it wraps (neovim's symlink farm around haskell-language-server, an app's `wrapProgram`, `quickshell-0.3.2-multimedia`) was counted as a second copy, so families reported gigabytes of duplication that did not exist (5.5 GB of 16.8 GB on a real desktop). A version that reaches another version of its family now joins it.
+
+### Added
+- `storage`: every family version says why it is a copy (`cause`: `release`, `build`, `flavour`, or `keep`) and which of the document's actions remove it (`freed_by`), so a family shows that, say, an input's `follows` already drops its old Python.
+
+### Fixed
 - `sync` no longer fails with "Could not commit:" when another git process holds `.git/index.lock`: read-only queries (the panel's status poll) no longer take optional locks, and `add`/`commit` wait up to ~5 s for a busy index.
 - A failed commit now says why (git's own error), and a lock that never goes away names the file to remove.
 - Commit messages name paths with spaces or accents unquoted.

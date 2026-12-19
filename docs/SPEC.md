@@ -429,7 +429,8 @@ what `storage --json` prints.
   "families": [{"id": "fam:llvm", "name": "llvm", "label": "LLVM", "duplication": 0,
                 "keep": "23.1.3",
                 "versions": [{"id": "fam:llvm@21.1.8", "version": "21.1.8", "nodes": ["n:…"], "size": 0, "exclusive": 0,
-                              "pulled_by": ["app:clang-wrapper"]}]}],
+                              "pulled_by": ["app:clang-wrapper"], "cause": "release",
+                              "freed_by": ["a:unify:llvm"]}]}],
   "nodes": [{"id": "n:<hash>", "name": "llvm", "version": "21.1.8", "output": "lib",
              "size": 0, "family": "fam:llvm", "app": "app:clang-wrapper", "dom": "n:…|null",
              "refs": [12, 40]}],
@@ -535,6 +536,19 @@ what `storage --json` prints.
   same version under another hash; its `version` gets the suffix `#<hash[:4]>`.
   `keep` is the version pulled by the most apps (tie → newest);
   `duplication` = Σ exclusive of the other versions.
+  A version that reaches another version of its family wraps it (a symlink
+  farm, `wrapProgram`, a build around the plain one): it is not a copy, so its
+  nodes join the version it reaches (the largest when several) and it is not
+  listed on its own; a family left with one version is not listed. No version
+  reaches another.
+- **versions[].cause**: why the version is a copy of `keep` — `keep` (the
+  kept one), `release` (another release), `build` (the same release built
+  again: other inputs, overrides, another architecture) or `flavour` (a
+  flavoured build such as `22.0.0-rocm`).
+- **versions[].freed_by**: ids of the document's actions whose cut frees every
+  node of the version (the same simulation as `recoverable`, §14.5), sorted;
+  `[]` for `keep`. An action needs not name the family: `add_follows` or
+  `remove_app` often remove copies.
 - **totals**: `live`/`current` = bytes reachable in each scope;
   `old_generations` / `other_roots` = bytes only non-current generation roots /
   other roots keep alive (exclusive of the set, not a sum of exclusives).

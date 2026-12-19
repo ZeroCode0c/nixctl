@@ -245,6 +245,62 @@ def test_variants_get_a_hash_suffix_and_targets_map_to_them():
         assert v["id"] == f"fam:foo@{v['version']}" and len(v["nodes"]) == 1
 
 
+def _rename(g, name, path):
+    i = g.index(sp(name))
+    g.paths[i] = path
+    g._index = {p: k for k, p in enumerate(g.paths)}
+
+
+def _doc(g):
+    doc, _ = build_document(Cfg(), graph=g, provenance=P.Provenance({}, {}, {}, P.E_NO_HOST), now=0,
+                            machine=quiet_machine())
+    assert validate(doc) == []
+    return doc
+
+
+def test_a_wrapper_is_not_a_second_version_of_what_it_wraps():
+    # neovim wraps haskell-language-server in a 1 KB symlink farm with the
+    # same name and version: one copy, not 2 × 300 MB "duplicated"
+    g = small({"neovim-1": (1, ["hls-2.15-wrap"]), "ghcup-1": (1, ["haskell-language-server-2.15"]),
+               "hls-2.15-wrap": (0.001, ["haskell-language-server-2.15"]),
+               "haskell-language-server-2.15": (300, [])},
+              ["neovim-1", "ghcup-1"])
+    _rename(g, "hls-2.15-wrap", "/nix/store/" + "w" * 32 + "-haskell-language-server-2.15")
+    doc = _doc(g)
+    assert [f["name"] for f in doc["families"]] == []
+    assert all(n["family"] is None for n in doc["nodes"] if n["name"] == "haskell-language-server")
+
+
+def test_a_wrapper_joins_the_version_it_wraps_and_the_rest_stay_copies():
+    # foo 1.0 wrapped (same name and version) plus a real foo 2.0
+    g = small({"app-a-1": (1, ["foo-wrap"]), "app-b-1": (1, ["foo-1.0"]), "app-c-1": (1, ["foo-2.0"]),
+               "foo-wrap": (0.001, ["foo-1.0"]), "foo-1.0": (10, []), "foo-2.0": (12, [])},
+              ["app-a-1", "app-b-1", "app-c-1"])
+    _rename(g, "foo-wrap", "/nix/store/" + "w" * 32 + "-foo-1.0")
+    fam = next(f for f in _doc(g)["families"] if f["name"] == "foo")
+    assert [v["version"] for v in fam["versions"]] == ["1.0", "2.0"]
+    one = fam["versions"][0]
+    assert len(one["nodes"]) == 2 and one["size"] == int(10.001 * MB)
+    assert sorted(one["pulled_by"]) == ["app:app-a", "app:app-b"]
+    assert fam["duplication"] == sum(v["exclusive"] for v in fam["versions"] if v["version"] != fam["keep"])
+
+
+def test_versions_say_why_they_are_a_copy():
+    assert builder._cause("2.0", "2.0") == "keep"
+    assert builder._cause("1.0", "2.0") == "release"
+    assert builder._cause("2.0#ab12", "2.0") == "build"
+    assert builder._cause("2.0", "2.0#ab12") == "build"
+    assert builder._cause("22.0.0-rocm", "23.1.6") == "flavour"
+
+
+def test_freed_by_names_the_actions_that_remove_each_copy(demo):
+    doc = demo.document("en")
+    py = next(f for f in doc["families"] if f["name"] == "python3")
+    old = next(v for v in py["versions"] if v["version"] == "3.12.5")
+    assert old["cause"] == "release" and old["freed_by"] == ["a:follows:ags"]
+    assert all(v["freed_by"] == [] for v in py["versions"] if v["cause"] == "keep")
+
+
 def test_freed_sets_matches_the_oracle_on_random_graphs():
     rng = random.Random(5)
     for _ in range(600):

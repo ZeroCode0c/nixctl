@@ -388,6 +388,28 @@ class Demo:
         if (t["live"], t["current"], t["nodes"]) != (O.total(g, self.live_set), O.total(g, self.current_set),
                                                      len(self.live_set)):
             bad.append("totals")
+        # a version never reaches another version of its family (wrappers are
+        # folded into what they wrap, §14.3)
+        for f in doc["families"]:
+            mine = {v["id"]: {nid[n] for n in v["nodes"]} for v in f["versions"]}
+            for vid, ns in mine.items():
+                seen = O.reach(g, ns)
+                if any(seen & other for o, other in mine.items() if o != vid):
+                    bad.append(f"{vid} reaches another version of {f['id']}")
+        freed_by: dict[str, set[str]] = {}
+        for x in doc["actions"]:
+            c = cuts["cuts"][x["id"]]
+            _, gone = self.simulate(blocked={nid[n] for n in c["blocked"]}, dropped=set(c["dropped"]),
+                                    needs_gc=c["needs_apply"], replacement=c["replacement"],
+                                    cut_edges={(nid[p], nid[q]) for p, q in c["cut_edges"]})
+            for f in doc["families"]:
+                for v in f["versions"]:
+                    if v["version"] != f["keep"] and v["nodes"] and {nid[n] for n in v["nodes"]} <= gone:
+                        freed_by.setdefault(v["id"], set()).add(x["id"])
+        for f in doc["families"]:
+            for v in f["versions"]:
+                if set(v["freed_by"]) != freed_by.get(v["id"], set()):
+                    bad.append(f"{v['id']} freed_by {v['freed_by']} != oracle {sorted(freed_by.get(v['id'], ()))}")
         for x in doc["actions"]:
             c = cuts["cuts"][x["id"]]
             rec, _ = self.simulate(blocked={nid[n] for n in c["blocked"]}, dropped=set(c["dropped"]),

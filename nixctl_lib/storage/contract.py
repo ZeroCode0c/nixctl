@@ -30,6 +30,8 @@ ENUMS = {
                           "old_generations", "reboot_pending", "unused"},
 }
 
+# families[].versions[].cause (§14.3)
+CAUSES = {"keep", "release", "build", "flavour"}
 MOUNT = {"mount": STR, "source": STR_N, "size": INT, "used": INT, "free": INT}
 SHAPE = {
     "schema": INT, "lang": STR, "generated_at": STR, "host": STR_N,
@@ -50,7 +52,7 @@ SHAPE = {
               "drag": NUM_N, "last_used": STR_N, "families": [STR]}],
     "families": [{"id": STR, "name": STR, "label": STR, "duplication": INT, "keep": STR,
                   "versions": [{"id": STR, "version": STR, "nodes": [STR], "size": INT, "exclusive": INT,
-                                "pulled_by": [STR]}]}],
+                                "pulled_by": [STR], "cause": STR, "freed_by": [STR]}]}],
     "nodes": [{"id": STR, "name": STR, "version": STR_N, "output": STR, "size": INT,
                "family": STR_N, "app": STR_N, "dom": STR_N, "refs": [INT]}],
     "findings": [{"id": STR, "detector": STR, "severity": STR, "title": STR, "explanation": STR,
@@ -174,6 +176,14 @@ def validate(doc) -> list[str]:
                 must(n, ("nodes",), f"families {fam['id']}.versions.nodes")
             for p in v["pulled_by"]:
                 must(p, ("apps",), f"families {fam['id']}.versions.pulled_by")
+            if v["cause"] not in CAUSES:
+                out.append(f"families {v['id']}.cause: {v['cause']!r}")
+            elif (v["cause"] == "keep") != (v["version"] == fam["keep"]):
+                out.append(f"families {v['id']}.cause: keep must mark exactly the kept version")
+            for x in v["freed_by"]:
+                must(x, ("actions",), f"families {v['id']}.freed_by")
+            if v["cause"] == "keep" and v["freed_by"]:
+                out.append(f"families {v['id']}.freed_by: the kept version is not a copy")
     for r in doc["roots"]:
         must(r["node"], ("nodes",), f"roots {r['id']}.node")
     for n in doc["nodes"]:

@@ -373,6 +373,7 @@ def _families(a: Analysis, masks: list[int]) -> tuple[list[dict], dict[int, str]
             entries.append((fam, version, version, sorted(primary, key=lambda i: node_id(g.paths[i]))))
             for i in sorted(extra, key=lambda i: node_id(g.paths[i])):
                 entries.append((fam, f"{version}#{store_hash(g.paths[i])[:4]}", version, [i]))
+    entries = _fold_wrappers(g, entries)
     excl = freed_sets(g, a.current, [e[3] for e in entries]) if entries else []
 
     fams: dict[str, list[dict]] = {}
@@ -394,11 +395,95 @@ def _families(a: Analysis, masks: list[int]) -> tuple[list[dict], dict[int, str]
     for fam, vs in fams.items():
         keep = max(vs, key=lambda v: (len(v["pulled_by"]), "#" not in v["version"], vkey(v["version"]),
                                       v["version"]))["version"]
+        for v in vs:
+            v["cause"] = _cause(v["version"], keep)
+            v["freed_by"] = []
         out.append({"id": f"fam:{fam}", "name": fam, "label": LABELS.get(fam, fam),
                     "duplication": sum(v["exclusive"] for v in vs if v["version"] != keep),
                     "keep": keep, "versions": vs})
     out.sort(key=lambda f: (-f["duplication"], f["id"]))
     return out, node_fam, targets
+
+
+_FLAVOUR = re.compile(r"-[A-Za-z]")
+
+
+def _cause(version: str, keep: str) -> str:
+    """Why a version is a copy of the kept one (§14.3): `keep` itself, a
+    `flavour` (another build on purpose: `22.0.0-rocm`), the same release
+    built again (`build`: other inputs or overrides) or another `release`."""
+    if version == keep:
+        return "keep"
+    plain, kept = version.split("#")[0], keep.split("#")[0]
+    if _FLAVOUR.search(plain):
+        return "flavour"
+    return "build" if plain == kept else "release"
+
+
+def _fold_wrappers(g: Graph, entries: list[tuple[str, str, str, list[int]]]):
+    """Entries without the wrappers. An entry that reaches another entry of its
+    family wraps it (a symlink farm, `wrapProgram`, a `-multimedia` build around
+    the plain one): it is not a second copy, so its nodes join the entry it
+    reaches (the largest when several) and it is not a version of its own.
+    A family left with one version and no variants is no longer listed, and a
+    release whose plain entry was folded gives its name to the next one."""
+    by_fam: dict[str, list[int]] = {}
+    for k, e in enumerate(entries):
+        by_fam.setdefault(e[0], []).append(k)
+    into: dict[int, int] = {}
+    for ks in by_fam.values():
+        if len(ks) < 2:
+            continue
+        owner = {i: k for k in ks for i in entries[k][3]}
+        for k in ks:
+            m = reach_mask(g, entries[k][3])
+            hit = {owner[i] for i in owner if m[i] and owner[i] != k}
+            if hit:
+                into[k] = max(hit, key=lambda h: (sum(g.size[i] for i in entries[h][3]), entries[h][1]))
+
+    def final(k):
+        seen = set()
+        while k in into and k not in seen:
+            seen.add(k)
+            k = into[k]
+        return k
+
+    nodes = {k: list(e[3]) for k, e in enumerate(entries)}
+    for k in into:
+        nodes[final(k)] += entries[k][3]
+    out: list[tuple[str, str, str, list[int]]] = []
+    for ks in by_fam.values():
+        ks = [k for k in ks if k not in into]
+        if len(ks) < 2:
+            continue
+        labels = {entries[k][1] for k in ks}
+        for k in ks:
+            fam, label, plain, _ = entries[k]
+            if label != plain and plain not in labels:
+                labels.add(plain)
+                label = plain
+            out.append((fam, label, plain, sorted(set(nodes[k]), key=lambda i: node_id(g.paths[i]))))
+    order = {e[0]: k for k, e in reversed(list(enumerate(entries)))}
+    out.sort(key=lambda e: (order[e[0]], vkey(e[2]), e[2], "#" in e[1], e[1]))
+    return out
+
+
+def _link_actions(g: Graph, families: list[dict], raw_actions: list[dict]) -> None:
+    """`versions[].freed_by`: the actions whose cut frees every node of the
+    version (§14.3), so a family shows what already removes each copy even
+    when the action names an app or an input (`add_follows`), not the family."""
+    copies = [v for f in families for v in f["versions"] if v["cause"] != "keep" and v["nodes"]]
+    if not copies:
+        return
+    for x in sorted(raw_actions, key=lambda x: x["id"]):
+        cut = x.get("_cut")
+        if cut is None:
+            continue
+        _, freed = simulate_cut(g, cut.blocked, cut.dropped, cut.needs_apply, cut.replacement, cut.cut_edges)
+        gone = {node_id(g.paths[i]) for i in freed}
+        for v in copies:
+            if all(n in gone for n in v["nodes"]):
+                v["freed_by"].append(x["id"])
 
 
 def _apps(a: Analysis, masks: list[int], node_fam: dict[int, str], prov_ok: bool) -> list[dict]:
@@ -684,6 +769,7 @@ def build_document(config=None, *, graph: Graph | None = None, provenance=None, 
 
     families, node_fam, targets = _families(a, masks)
     findings, actions, raw_actions = finish_findings(a, found, targets)
+    _link_actions(g, families, raw_actions)
     roots = _roots(a, lang, progress)
     live = total(g, a.live_mask)
 
