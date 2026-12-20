@@ -56,6 +56,8 @@ nixctl manages the flake checkout given by `programs.nixctl.repo` (Home Manager)
 | `nixctl plan clean --keep 5 --collect --boot-entries` | Custom cleanup: pick the steps, see which generations go |
 | `nixctl watch --current` | Follow the running action (NDJSON events) |
 | `nixctl runs`, `stats`, `generations`, `hosts`, `host set NAME` | History, storage, generations, profiles |
+| `nixctl graph [HOST [PRIMITIVE]]`, `check`, `explain HOST P.S` | The configuration graph, when the flake publishes one (with `nixctl.lib.compiler`, SPEC §16): what each machine is made of and why |
+| `nixctl spec set\|add\|attach … --yes` | Edit the spec files behind the graph; an edit that breaks the build is undone |
 
 Every command takes `--json`. Exit codes: 0 ok, 1 the plan has blockers, 2 error.
 

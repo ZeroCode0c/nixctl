@@ -47,6 +47,8 @@ own; if you need something from another part, use the contract or ask.
 | `plugin/nixctl/**`, `nix/home.nix`, `tools/fake-nixctl`, `tests/test_plugin_*.py` | **C — Noctalia** |
 | `nixctl_lib/dots.py`, `nixctl_lib/i18n/*/dots.json`, `tests/test_dots_*.py`, and in the config repo `scripts/nix-dots.py`, `modules/home/dots.nix`, `flake.nix` (`configurationRevision` only) | **D — dotfiles** |
 | `nixctl_lib/storage/**`, `nixctl_lib/i18n/*/storage.json`, `tests/test_storage_*.py`, `tests/storage_oracle.py`, `tests/fixtures/storage*.json`, `tools/make-storage-fixtures.py` | **E — storage** (§14) |
+| `nixctl_lib/{graph,tomledit}.py`, `nixctl_lib/i18n/*/graph.json`, `tests/test_graph_*.py`, `tests/fixtures/graph.json` | **F — configuration graph** (§15) |
+| `nix/compiler/**`, `nixctl_lib/i18n/*/compiler.json`, `tests/test_compiler.py`, `tools/test-compiler.sh` | **F — configuration compiler** (§16) |
 
 Nobody commits. The lead reviews and commits.
 
@@ -97,6 +99,10 @@ problem (e.g. plan has blockers), 2 error.
 | `lang [CODE\|--reset]` | core | shipshape language command |
 | `storage [--json] [--refresh] [--progress]` | E | §14.2 storage document (cached; `--refresh` recomputes) |
 | `storage why\|simulate\|diff …` | E | §14.4 / §14.5 |
+| `graph [HOST [PRIMITIVE]] [--sets] [--json]` | F | §15.3 views of the configuration graph |
+| `check [--json]` | F | §15.3 errors and warnings of every machine's spec; exit 1 if any error |
+| `explain HOST PRIMITIVE.SLOT [--user U] [--json]` | F | §15.3 a slot's value and the layers behind it |
+| `spec set\|unset\|add\|remove\|attach\|detach TARGET … [--yes] [--json]` | F | §15.4 guarded edit of a spec file |
 
 Goals: `update` (receive + apply system; the self-correcting path),
 `receive`, `apply` (system), `apply-home`, `publish`, `rollback`,
@@ -752,3 +758,235 @@ Simulation and diffs
   follows, `flake = false`, two actions editing one place), `module` (the app
   also comes from a module, or its `enable` line is not a plain toggle).
 
+
+## 15. Configuration graph (`nixctl graph`, owner F)
+
+Storage answers *what the store holds*; this answers *what each machine is made
+of and why*. The flake splits its configuration into **primitives** (a service,
+a program, a package list…) whose modules stay general, and **spec files** that
+fill the primitives' **slots** per machine, per user, per user on one machine,
+or in **sets** (named groups of values that anyone can attach). The flake
+compiles all of that and publishes the result; nixctl reads it, shows it at any
+depth, explains a value and edits the spec files. nixctl never decides a value
+itself and never applies anything: an edit only changes a file, and only if the
+flake still compiles afterwards.
+
+The graph is produced by nixctl's own compiler (§16), which a flake imports as
+`nixctl.lib.compiler`; the CLI only depends on this contract, so another generator
+that writes it works too.
+
+### 15.1 Where the graph comes from
+
+`nix eval --json --no-write-lock-file .#nixctl.graph` in the repo (a top-level
+flake output, not per system: it holds no derivations). No attribute →
+`graph_unsupported`; evaluation error → `graph_eval_failed` with the tail of
+Nix's error; wrong shape → `graph_invalid`. Not cached: Nix's evaluation cache
+already makes it fast, and every edit changes it.
+
+### 15.2 Graph document (schema 1)
+
+```json
+{
+  "schema": 1,
+  "generator": "nixctl compiler",
+  "namespace": "nixctl",
+  "files": {"host": "hosts/{host}/host.toml", "user": "users/{user}/user.toml",
+            "user@host": "users/{user}/on/{host}.toml", "set": "sets/{set}.toml"},
+  "frame_keys": {"host": ["users", "sets"], "user": ["sets"], "user@host": ["sets"],
+                 "set": ["sets", "description"]},
+  "accepts": {"host": ["host"], "user": ["user"], "user@host": ["user", "user@host"],
+              "set": ["host", "user", "user@host"]},
+  "catalog": [{
+    "name": "docker", "kind": "service", "path": "modules/services/docker",
+    "description": "…", "halves": ["system", "user"],
+    "slots": {"enable": {"scope": "host", "type": "boolean", "required": false,
+                         "merge": "single", "default": false, "description": "…"}}
+  }],
+  "sets": {"studio": {"path": "sets/studio.toml", "description": "…",
+                      "includes": ["base"], "values": {"packages": {"user": ["gimp"]}}}},
+  "hosts": {"desktop": {
+    "ok": true, "file": "hosts/desktop/host.toml",
+    "errors": [{"code": "scope", "file": "hosts/desktop/host.toml", "message": "error[scope]: …"}],
+    "warnings": [{"file": "…", "message": "…"}],
+    "users": ["alice"], "active": ["docker", "packages"],
+    "sets": [{"name": "studio", "via": ["studio"], "attached_in": "hosts/desktop/host.toml"}],
+    "values": {"docker": {"enable": Slot}},
+    "user_values": {"alice": {"files": {"user": "…", "user@host": "…"}, "sets": [SetUse], "values": {"docker": {"access": Slot}}}}
+  }}
+}
+```
+
+- `files`: where each kind of spec file lives (`{host}`, `{user}`, `{set}` are
+  replaced). `frame_keys`: keys of the file itself rather than of a primitive;
+  the one that attaches sets is `sets`. `accepts`: which slot scopes a
+  file of that kind may write.
+- `kind` ∈ `fact | policy | package | program | service`. `scope` ∈
+  `host | user | user@host`. `merge` ∈ `single` (the highest layer wins) |
+  `union` (lists: every layer adds its items, without repeats).
+- `Slot` = `{"value", "defined": bool, "layers": [Layer…]}`, layers from lowest
+  to highest. `Layer` = `{"level", "value", "wins": bool, "source"}`; levels are
+  0 default < 1 set < 2 the machine's or user's own file < 3 the user's file for
+  this machine. `source` is `{"kind": "default"}`, `{"kind": "file", "path"}`
+  or `{"kind": "set", "path", "set", "via": [names…], "attached_in"}`: `via`
+  is the path of sets that brought it (`["studio", "base"]`: attached `studio`,
+  which includes `base`).
+- `errors[].code` ∈ `scope | unknown | shape | type | missing | catalog |
+  visibility | hosting | requirement | conflict | cycle`; `message` is the
+  compiler's own text, in the language the flake chose (§16.4). A host with
+  errors does not build.
+
+### 15.3 Views
+
+| Command | Text | `--json` |
+|---|---|---|
+| `graph` | one line per machine (ok or N errors, users, sets, active primitives) and where each set is used; exit 1 if a machine has errors | the whole document |
+| `graph HOST` | users, sets (with `via`), each active primitive with its values and their winning source (or, for `union`, how many layers add to it), off primitives, errors and warnings | `{"schema":1,"host",…the host object}` |
+| `graph HOST PRIMITIVE` | every slot with scope, type, merge, description and values | `{"schema":1,"host","primitive":catalog entry,"active","values","user_values"}` |
+| `graph --sets` | each set: description, includes, values, where it is used | `{"schema":1,"sets","used_by":{set:[{"host","user","via","attached_in"}]}}` |
+| `check` | per machine: ok / errors / warnings; exit 1 if any error | `{"schema":1,"ok","hosts":{H:{"ok","errors","warnings"}}}` |
+| `explain HOST P.S [--user U]` | the value and every layer, the winner marked ✓ | `{"schema":1,"host","user","primitive","slot","scope","merge","type","active","value","defined","layers"}` |
+
+A user-scope slot needs `--user` unless the machine hosts exactly one user.
+
+### 15.4 Guarded edits (`spec`)
+
+`nixctl spec OP TARGET … [--yes] [--json]`. TARGET is `host:NAME`,
+`user:NAME`, `user:NAME@HOST` or `set:NAME`; its file comes from `files`.
+
+| OP | Arguments | Change in the target file |
+|---|---|---|
+| `set` | `P.S VALUE` | `[P] S = VALUE`; VALUE is a TOML literal (`true`, `3`, `"x"`, `["a"]`), anything else a string |
+| `unset` | `P.S` | removes `S` (and `[P]` if nothing is left in it) |
+| `add` / `remove` | `P.S ITEM` | adds / removes ITEM in the file's own list; only for list slots. `remove` of an item that comes from elsewhere is refused (`graph_noop`), pointing at `explain` |
+| `attach` / `detach` | `SET` | adds / removes SET in the top-level `sets` list |
+
+Before writing: the target must exist (`graph_unknown_host`, a user must be
+hosted somewhere, `graph_unknown_user`), the slot must exist and its scope be in
+`accepts` for that kind of file (`graph_wrong_scope`, saying where it goes),
+`attach` needs an existing set and not itself. An edit that would change
+nothing is `graph_noop`.
+
+Without `--yes` nothing is written: the unified diff is printed (`--json`:
+`{"schema":1,"op","file","created","diff","written":false,…}`). With `--yes`,
+under `Lock("graph")`: the file is written atomically (a new file, and its
+directories, are created and registered with `git add --intent-to-add`, since a
+flake only sees files Git knows), the graph is evaluated again, and if that
+fails or any machine has an error it did not have before, the file is put back
+byte for byte (a new file is removed and unregistered) and the command exits 1.
+Errors that were already there do not block an edit; errors it fixes are
+counted. Result fields: `written`, `reverted`, `failure` (`{code,message}` or
+null), `new_errors` (`[{host,message}]`), `fixed_errors` (count),
+`new_warnings`.
+
+### 15.5 Editing TOML (`nixctl_lib/tomledit.py`)
+
+Spec files are small and hand-written, so edits keep their comments and layout:
+a replaced one-line value keeps its trailing comment, a new key goes after the
+table's last key, a new top-level key stays above the first table (with a blank
+line before it), a new table goes at the end. Only bare keys, top-level and one
+`[table]` level. Every edit is checked: the new text is parsed and must equal the
+old data with exactly that change (an empty table counts as absent), otherwise
+`TomlEditError` and nothing is written (`graph_cannot_edit`). That check is what
+protects files the line scanner misreads (dotted keys, inline tables, a
+`[table]`-looking line inside a multi-line string).
+
+## 16. Configuration compiler (`nix/compiler`, owner F)
+
+The compiler turns a flake's primitives and spec files into NixOS and Home
+Manager modules and into the graph of §15. A flake is one *instance*: it says
+which primitives it has and keeps their spec files; the rules, the checks and
+their tests live here.
+
+### 16.1 Use
+
+```nix
+c = nixctl.lib.compiler {
+  lib = nixpkgs.lib;
+  root = ./.;                 # where the spec files are
+  primitives = [ ./modules/services/docker ];
+  namespace = "my";           # options: my.<primitive>.<slot>   (default "nixctl")
+  language = "es";            # messages; "en" by default, unknown → "en"
+};
+# NixOS:         modules = [ (c.nixos "desktop") … ];
+# Home Manager:  modules = [ (c.home "desktop" "alice") … ];
+# For nixctl:    nixctl.graph = c.graph [ "desktop" "laptop" ];
+```
+
+Also exported, for tests and tools: `catalog`, `declare`, `load`, `diagnose`
+(pure, never throws), `resolve` (throws every error at once), `validateCatalog`,
+`wrap`, `nixosModule`, `homeModule`.
+
+### 16.2 One vocabulary
+
+Declarations and spec files always use these names; there is no translation of
+configuration, only of messages (§16.4).
+
+A primitive is a directory: `default.nix` is `{ lib }: { name; kind; description;
+slots; }`, and `nixos.nix` / `home.nix` are its halves (both optional). Each slot
+is `{ scope; type; default?; merge?; description?; }`:
+
+| Key | Values |
+|---|---|
+| `kind` | `fact`, `policy`, `package`, `program`, `service` |
+| `scope` | `host`, `user`, `user@host` |
+| `type` | a `lib.types` type |
+| `merge` | `single` (default: the highest layer wins) or `union` (lists only) |
+
+Every primitive has an `enable` slot with a default; with a system half it has
+scope `host`. A name may not be `users`, `sets`, `description` or `host`.
+
+Spec files, under `root`:
+
+| File | Frame keys | Slot scopes it may write | Level |
+|---|---|---|---|
+| `hosts/{host}/host.toml` | `users` (required), `sets` | host | 2 |
+| `users/{user}/user.toml` | `sets` | user | 2 |
+| `users/{user}/on/{host}.toml` | `sets` | user, user@host | 3 |
+| `sets/{set}.toml` | `sets`, `description` | all | 1 |
+
+Defaults are level 0. Every other key is a `[primitive]` table of slot values.
+
+### 16.3 Rules
+
+- Every file is checked against the declared slots: unknown primitive or slot,
+  a table that is not one, wrong type, wrong scope (saying which file it goes
+  in). All errors are collected and reported together.
+- Sets are expanded depth first, in order, each once (a diamond counts once),
+  each with the path it came by (`via`). A set's own errors (including unknown
+  includes and cycles, each cycle once) are errors for every host, used or not.
+- Attached to a host, a set applies its host values and gives its user values
+  to every hosted user. Attached to a user, what it asks of host scope is a
+  *requirement*: unmet, it is an error on that host (for `union` lists: every
+  asked item must be there).
+- `single`: the highest level wins; two sets at the top level with different
+  values are a conflict, which the attacher's own file settles; an own file
+  overriding a set warns. `union`: every layer adds its items, without repeats.
+- A required slot (no default) without a value is an error only when its
+  primitive is on. Values for a primitive that is off warn (except in the user
+  file, which travels with the user).
+- Halves never receive `host`, `username`, `osConfig`, `nixosConfig` or
+  `specialArgs` (asking for one is an error, and they are removed from the
+  arguments); they may not return `options`, `imports` or `config`; they are
+  mounted under `mkIf <enable>`.
+- Values land in read-only options, `<namespace>.<primitive>.<slot>`; NixOS also
+  gets `<namespace>.host.users` and `<namespace>.users.<user>.<primitive>.<slot>`.
+  Any other module writing them fails, `mkForce` included.
+- Analysis: on each host, no `.nix` file of a primitive may name that host or a
+  user it hosts (as a whole word) or contain `/home/`.
+
+### 16.4 Messages
+
+From `nixctl_lib/i18n/<language>/compiler.json`, like the CLI's, so both
+languages keep the same keys and placeholders (`tests/test_i18n.py`); every key
+the compiler uses and every error code it emits must exist
+(`tests/test_compiler.py`). A message reads `error[<code name>]: <text>`; the
+code in the graph stays the English one.
+
+### 16.5 Tests
+
+`nix/compiler/tests` (run by `tools/test-compiler.sh` and the flake's
+`checks.<system>.compiler`) returns the names of the failing tests. Scope is
+tested exhaustively (every slot of every test primitive in each kind of file,
+against a table written apart from the compiler), precedence over every subset
+of layers, and the whole suite runs in each language. A fixture repo
+(`nix/compiler/tests/repo`) covers files on disk → graph and modules.

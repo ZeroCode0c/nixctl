@@ -1,0 +1,5 @@
+description = "Tools for the studio."
+
+[engine]
+enable = true
+extra = ["gimp"]

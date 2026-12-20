@@ -1,0 +1,420 @@
+{
+ "schema": 1,
+ "generator": "test",
+ "files": {
+  "host": "hosts/{host}/host.toml",
+  "user": "users/{user}/user.toml",
+  "user@host": "users/{user}/on/{host}.toml",
+  "set": "sets/{set}.toml"
+ },
+ "frame_keys": {
+  "host": [
+   "users",
+   "sets"
+  ],
+  "user": [
+   "sets"
+  ],
+  "user@host": [
+   "sets"
+  ],
+  "set": [
+   "sets",
+   "description"
+  ]
+ },
+ "accepts": {
+  "host": [
+   "host"
+  ],
+  "user": [
+   "user"
+  ],
+  "user@host": [
+   "user",
+   "user@host"
+  ],
+  "set": [
+   "host",
+   "user",
+   "user@host"
+  ]
+ },
+ "catalog": [
+  {
+   "name": "engine",
+   "kind": "service",
+   "path": "modules/engine",
+   "description": "A container engine.",
+   "halves": [
+    "system",
+    "user"
+   ],
+   "slots": {
+    "enable": {
+     "scope": "host",
+     "type": "boolean",
+     "required": false,
+     "merge": "single",
+     "description": "Runs here.",
+     "default": false
+    },
+    "access": {
+     "scope": "user",
+     "type": "boolean",
+     "required": false,
+     "merge": "single",
+     "description": "Can use it.",
+     "default": true
+    }
+   }
+  },
+  {
+   "name": "packages",
+   "kind": "package",
+   "path": "modules/packages",
+   "description": "Packages by name.",
+   "halves": [
+    "system",
+    "user"
+   ],
+   "slots": {
+    "enable": {
+     "scope": "host",
+     "type": "boolean",
+     "required": false,
+     "merge": "single",
+     "description": "",
+     "default": true
+    },
+    "system": {
+     "scope": "host",
+     "type": "list of string",
+     "required": false,
+     "merge": "union",
+     "description": "",
+     "default": []
+    },
+    "user": {
+     "scope": "user",
+     "type": "list of string",
+     "required": false,
+     "merge": "union",
+     "description": "",
+     "default": []
+    }
+   }
+  }
+ ],
+ "sets": {
+  "studio": {
+   "path": "sets/studio.toml",
+   "description": "Tools for the studio.",
+   "includes": [
+    "base"
+   ],
+   "values": {
+    "packages": {
+     "user": [
+      "gimp"
+     ]
+    }
+   }
+  },
+  "base": {
+   "path": "sets/base.toml",
+   "description": "",
+   "includes": [],
+   "values": {
+    "packages": {
+     "user": [
+      "git"
+     ]
+    }
+   }
+  }
+ },
+ "hosts": {
+  "desktop": {
+   "ok": true,
+   "errors": [],
+   "warnings": [],
+   "file": "hosts/desktop/host.toml",
+   "users": [
+    "alice"
+   ],
+   "active": [
+    "engine",
+    "packages"
+   ],
+   "sets": [],
+   "values": {
+    "engine": {
+     "enable": {
+      "value": true,
+      "defined": true,
+      "layers": [
+       {
+        "level": 0,
+        "value": false,
+        "wins": false,
+        "source": {
+         "kind": "default"
+        }
+       },
+       {
+        "level": 2,
+        "value": true,
+        "wins": true,
+        "source": {
+         "kind": "file",
+         "path": "hosts/desktop/host.toml"
+        }
+       }
+      ]
+     }
+    },
+    "packages": {
+     "enable": {
+      "value": true,
+      "defined": true,
+      "layers": [
+       {
+        "level": 0,
+        "value": true,
+        "wins": true,
+        "source": {
+         "kind": "default"
+        }
+       }
+      ]
+     },
+     "system": {
+      "value": [],
+      "defined": true,
+      "layers": [
+       {
+        "level": 0,
+        "value": [],
+        "wins": true,
+        "source": {
+         "kind": "default"
+        }
+       }
+      ]
+     }
+    }
+   },
+   "user_values": {
+    "alice": {
+     "files": {
+      "user": "users/alice/user.toml",
+      "user@host": "users/alice/on/desktop.toml"
+     },
+     "sets": [],
+     "values": {
+      "engine": {
+       "access": {
+        "value": true,
+        "defined": true,
+        "layers": [
+         {
+          "level": 0,
+          "value": true,
+          "wins": true,
+          "source": {
+           "kind": "default"
+          }
+         }
+        ]
+       }
+      },
+      "packages": {
+       "user": {
+        "value": [],
+        "defined": true,
+        "layers": [
+         {
+          "level": 0,
+          "value": [],
+          "wins": true,
+          "source": {
+           "kind": "default"
+          }
+         }
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "laptop": {
+   "ok": false,
+   "errors": [
+    {
+     "code": "requirement",
+     "file": "users/alice/user.toml",
+     "message": "error[requirement]: alice needs engine.enable = true"
+    }
+   ],
+   "warnings": [
+    {
+     "file": "hosts/laptop/host.toml",
+     "message": "engine is off"
+    }
+   ],
+   "file": "hosts/laptop/host.toml",
+   "users": [
+    "alice"
+   ],
+   "active": [
+    "packages"
+   ],
+   "sets": [
+    {
+     "name": "studio",
+     "via": [
+      "studio"
+     ],
+     "attached_in": "hosts/laptop/host.toml"
+    },
+    {
+     "name": "base",
+     "via": [
+      "studio",
+      "base"
+     ],
+     "attached_in": "hosts/laptop/host.toml"
+    }
+   ],
+   "values": {
+    "engine": {
+     "enable": {
+      "value": false,
+      "defined": true,
+      "layers": [
+       {
+        "level": 0,
+        "value": false,
+        "wins": true,
+        "source": {
+         "kind": "default"
+        }
+       }
+      ]
+     }
+    },
+    "packages": {
+     "enable": {
+      "value": true,
+      "defined": true,
+      "layers": [
+       {
+        "level": 0,
+        "value": true,
+        "wins": true,
+        "source": {
+         "kind": "default"
+        }
+       }
+      ]
+     },
+     "system": {
+      "value": [],
+      "defined": true,
+      "layers": [
+       {
+        "level": 0,
+        "value": [],
+        "wins": true,
+        "source": {
+         "kind": "default"
+        }
+       }
+      ]
+     }
+    }
+   },
+   "user_values": {
+    "alice": {
+     "files": {
+      "user": "users/alice/user.toml",
+      "user@host": "users/alice/on/laptop.toml"
+     },
+     "sets": [],
+     "values": {
+      "engine": {
+       "access": {
+        "value": true,
+        "defined": true,
+        "layers": [
+         {
+          "level": 0,
+          "value": true,
+          "wins": true,
+          "source": {
+           "kind": "default"
+          }
+         }
+        ]
+       }
+      },
+      "packages": {
+       "user": {
+        "value": [
+         "gimp",
+         "git"
+        ],
+        "defined": true,
+        "layers": [
+         {
+          "level": 0,
+          "value": [],
+          "wins": true,
+          "source": {
+           "kind": "default"
+          }
+         },
+         {
+          "level": 1,
+          "value": [
+           "gimp"
+          ],
+          "wins": true,
+          "source": {
+           "kind": "set",
+           "path": "sets/studio.toml",
+           "set": "studio",
+           "via": [
+            "studio"
+           ],
+           "attached_in": "hosts/laptop/host.toml"
+          }
+         },
+         {
+          "level": 1,
+          "value": [
+           "git"
+          ],
+          "wins": true,
+          "source": {
+           "kind": "set",
+           "path": "sets/base.toml",
+           "set": "base",
+           "via": [
+            "studio",
+            "base"
+           ],
+           "attached_in": "hosts/laptop/host.toml"
+          }
+         }
+        ]
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

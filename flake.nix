@@ -39,6 +39,17 @@
         default = nixctl;
       });
 
+      # The configuration compiler (SPEC §16): a flake gives it its primitives and spec
+      # files and gets NixOS / Home Manager modules and the graph `nixctl graph` reads.
+      lib.compiler = import ./nix/compiler;
+
+      checks = forAll (pkgs:
+        let failing = import ./nix/compiler/tests { inherit (pkgs) lib; }; in {
+          compiler =
+            if failing == [ ] then pkgs.runCommand "nixctl-compiler-tests" { } "touch $out"
+            else throw "nixctl compiler tests failing:\n  ${pkgs.lib.concatStringsSep "\n  " failing}";
+        });
+
       nixosModules.default = import ./nix/nixos.nix self;
       homeModules.default = import ./nix/home.nix self;
     };

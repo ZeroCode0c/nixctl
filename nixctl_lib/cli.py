@@ -13,7 +13,7 @@ from .common import NixctlError, emit, save_config, t
 
 # Area modules that add subcommands. A module that is missing or not written yet
 # is skipped, so the parts can land independently.
-AREAS = ("status", "stats", "system", "plan", "runs", "actions", "dots", "storage")
+AREAS = ("status", "stats", "system", "plan", "runs", "actions", "dots", "storage", "graph")
 
 
 def _lang_cmd(args) -> int:
