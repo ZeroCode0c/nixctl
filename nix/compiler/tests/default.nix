@@ -45,7 +45,12 @@ let
     owns.al = { kind = "fragment"; into = "shell"; home = dummy; };
   };
   n = { name = "n"; kind = "service"; nixos = dummy; needs = [ "a" ]; };
-  fx = [ a b c t n ];
+  # Both halves: the host switches the system half, each user the home half.
+  w = {
+    name = "w"; kind = "package"; nixos = dummy; home = dummy;
+    slots.mine = { scope = "user"; type = types.listOf types.str; default = [ ]; merge = "union"; };
+  };
+  fx = [ a b c t n w ];
 
   expectedAccepts = {
     host = [ "host" ];
@@ -113,11 +118,11 @@ let
           ok = clean d && on d == want;
         }) [ "top" "mid" "leaf" "a" "c" "t" "t/al" ];
 
-      evaluate = { half, isOn ? true, e ? 1, extra ? [ ] }:
+      evaluate = { half, isOn ? true, e ? 1, extra ? [ ], compiler ? C }:
         (lib.evalModules {
-          specialArgs = { host = "H"; username = "u"; osConfig = { }; };
+          specialArgs = { host = "H"; username = "u"; osConfig = { }; system = "x86_64-linux"; inputs = { tool = "from-specialArgs"; }; };
           modules = [
-            (C.nixosModule {
+            (compiler.nixosModule {
               catalog = [ (declare (a // { nixos = half; })) ];
               resolved = {
                 host.a = { inherit e; };
@@ -243,6 +248,16 @@ let
         { name = "required host slot, on: error"; ok = codes (diag { host.use = [ "b" ]; user.b.required = "x"; }) == [ "missing" ]; }
         { name = "required given"; ok = clean (diag { host = { use = [ "b" ]; b.ofHost = "x"; }; onHost.b.required = "x"; }); }
 
+        # --- two halves: the host switches the system half, the user the home half
+        { name = "two halves, a user brings it: home half on for them, system half off, no error";
+          ok = let d = diag { user = { use = [ "w" ]; w.mine = [ "x" ]; }; }; in clean d && lib.elem "w" (userOn d) && !(lib.elem "w" (on d)); }
+        { name = "two halves, the host uses it, a user cuts it: system half stays, home half off";
+          ok = let d = diag { host.use = [ "w" ]; user.off = [ "w" ]; }; in clean d && lib.elem "w" (on d) && !(lib.elem "w" (userOn d)); }
+        { name = "only a system half: a user still cannot cut it"; ok = only "scope" (diag { host.use = [ "a" ]; user.off = [ "a" ]; }); }
+        { name = "only a system half: a user's use of it is still a requirement"; ok = only "requirement" (diag { user.use = [ "a" ]; }); }
+        { name = "the host cuts a node only its user brings: it is off and the cut is not dead";
+          ok = let d = diag { host.off = [ "t" ]; user.use = [ "t" ]; }; in clean d && !(lib.elem "t" (userOn d)) && warnings d == 0; }
+
         # --- dead spec
         { name = "host file tunes a primitive that is off: warning"; ok = let d = diag { host.a.e = 5; }; in clean d && warnings d == 1; }
         { name = "user@host file tunes a primitive that is off: warning"; ok = let d = diag { onHost.a.u = 5; }; in clean d && warnings d == 1; }
@@ -269,6 +284,10 @@ let
         { name = "half asking for osConfig: does not compile"; ok = fails (evaluate { half = H + "/asks-osconfig.nix"; }); }
         { name = "half asking for specialArgs: does not compile"; ok = fails (evaluate { half = H + "/asks-specialargs.nix"; }); }
         { name = "half looking for host in its arguments: does not find it"; ok = gives "no-host" (evaluate { half = H + "/sneaks-host.nix"; }); }
+        { name = "half asking for another specialArg (system): does not compile"; ok = fails (evaluate { half = H + "/asks-system.nix"; }); }
+        { name = "half asking for inputs: gets the instance's, not specialArgs'";
+          ok = gives "from-instance" (evaluate { half = H + "/asks-inputs.nix"; compiler = mkWith { inputs.tool = "from-instance"; } "en"; }); }
+        { name = "half asking for inputs, instance gives none: an empty set"; ok = gives "none" (evaluate { half = H + "/asks-inputs.nix"; }); }
         { name = "half declaring options: does not compile"; ok = fails (evaluate { half = H + "/declares-options.nix"; }); }
         { name = "half that is not a function: does not compile"; ok = fails (evaluate { half = H + "/not-a-function.nix"; }); }
 
@@ -330,6 +349,16 @@ let
     { name = "home module of a user the host does not host"; ok = fails (C.home "desktop" "bob"); }
     { name = "leak: a primitive naming the host does not compile";
       ok = lib.elem "visibility" (map (e: e.code) (C.diagnose ((C.load "desktop") // { host = "engine"; })).errors); }
+    { name = "leak: a comment naming the host is not a leak"; ok = C.leakCheck { file = "f"; text = "# runs on desktop\n{ }"; names = [ "desktop" ]; } == [ ]; }
+    { name = "leak: a repo path with /home/ inside is not a leak"; ok = C.leakCheck { file = "f"; text = "{ x = ./modules/home/a.nix; y = \"dots/home/b\"; }"; names = [ ]; } == [ ]; }
+    { name = "leak: an absolute /home/ path is"; ok = map (e: e.code) (C.leakCheck { file = "f"; text = "{ x = \"/home/alice/a\"; }"; names = [ ]; }) == [ "visibility" ]; }
+    { name = "leak: code naming the host still is"; ok = map (e: e.code) (C.leakCheck { file = "f"; text = "{ x = \"desktop\"; } # fine"; names = [ "desktop" ]; }) == [ "visibility" ]; }
+    { name = "nixos and home modules give the host's name as data";
+      ok = let
+        opt = { options.out = lib.mkOption { type = types.str; default = ""; }; options.warnings = lib.mkOption { type = types.listOf types.str; default = [ ]; }; };
+        nx = (lib.evalModules { modules = [ (C.nixos "desktop") opt ]; }).config.t.host.name;
+        hm = (lib.evalModules { modules = [ (C.home "desktop" "alice") { options.tui = lib.mkOption { type = types.str; }; options.aliases = lib.mkOption { type = types.str; default = ""; }; } ]; }).config.t.host.name;
+      in nx == "desktop" && hm == "desktop"; }
     { name = "leak: names are whole words"; ok = !(lib.elem "visibility" (map (e: e.code) (C.diagnose ((C.load "desktop") // { host = "engin"; })).errors)); }
     { name = "conformance: everything classified, debt as recorded"; ok = confCodes ./repo/pending.toml == { errors = [ ]; warnings = 0; }; }
     { name = "conformance: debt counts code, not comments"; ok = C.debtOf (builtins.readFile ./repo/legacy/shell.nix) == 2; }

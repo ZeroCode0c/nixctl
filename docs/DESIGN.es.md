@@ -198,10 +198,21 @@ El alcance también limita los cortes. Un usuario puede apagar lo de alcance
 usuario que le llega de la máquina (su TUI, sus alias), pero no un servicio de la
 máquina: eso lo decide la máquina.
 
+La regla exacta va por **mitades**: la máquina enciende y apaga las mitades de
+sistema; cada usuario, las de usuario. Una primitiva con las dos (por ejemplo
+`packages`) la puede traer o cortar un usuario, y eso solo afecta a su mitad de
+usuario; su mitad de sistema la sigue decidiendo la máquina. Lo que no tiene
+mitad de usuario (un servicio) no lo puede tocar el usuario.
+
+Al revés, la máquina sí manda sobre lo de sus usuarios: un `off` en el archivo de
+la máquina corta también lo que traen sus usuarios («en esta máquina no hay
+ncmpcpp, lo traiga quien lo traiga»).
+
 ### 4.4 Lo que un conjunto pide fuera del alcance de quien lo pone
 
-Un usuario puede poner un conjunto que contiene un servicio de la máquina. El
-usuario no decide la máquina, así que eso no enciende nada: es un **requisito**.
+Un usuario puede poner un conjunto que contiene un servicio de la máquina (algo
+sin mitad de usuario). El usuario no decide la máquina, así que eso no enciende
+nada: es un **requisito**.
 Si la máquina no tiene ese servicio, la compilación falla diciendo «tu conjunto
 necesita docker-engine y esta máquina no lo tiene; ponlo en la máquina o pon el
 conjunto en la máquina». Nunca se enciende un servicio de sistema porque un
@@ -288,8 +299,12 @@ alguien se acuerde. Las comprobaciones están en tres capas, de la más fuerte a
 más débil:
 
 1. **Por construcción.** Lo que un módulo no recibe, no lo puede usar: las mitades
-   de una primitiva no reciben la máquina, el usuario, `osConfig` ni
-   `specialArgs`. Los valores de los huecos son opciones de solo lectura con un
+   de una primitiva reciben solo los argumentos propios del sistema de módulos
+   (`config`, `options`, `lib`, `pkgs`, `modulesPath`, `utils`) y los `inputs`
+   que la instancia elige darles; nunca la máquina, el usuario, `osConfig` ni
+   ningún otro `specialArg`. El nombre de la máquina existe como dato
+   (`<ns>.host.name`, para mostrarlo o nombrar algo), y el análisis impide que el
+   código lo compare con un nombre concreto. Los valores de los huecos son opciones de solo lectura con un
    único escritor, el compilador; cualquier otro módulo que los escriba no compila,
    ni siquiera con `mkForce`.
 2. **Por tipos.** Cada archivo de especificación se valida contra los huecos
@@ -298,8 +313,9 @@ más débil:
    rompe una dependencia. **Todos los errores se informan juntos**, cada uno con el
    archivo y la forma de arreglarlo.
 3. **Por análisis.** Lo que Nix no puede impedir se busca en el código: ningún
-   archivo de una primitiva nombra una máquina o un usuario, ni lleva rutas bajo
-   `/home/`.
+   archivo de una primitiva nombra una máquina o un usuario en su código (los
+   comentarios no cuentan), ni lleva rutas absolutas bajo `/home/` (una ruta del
+   repo como `modules/home/…` no lo es).
 
 Y una comprobación de **conformidad** sobre todo el repositorio, no solo sobre lo
 ya migrado: cada módulo es parte de una primitiva o figura en una lista explícita

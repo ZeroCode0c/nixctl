@@ -27,6 +27,9 @@
   # .nix file under `modules` is part of a primitive or listed in `pending` with its
   # intended kind and its debt, which can only go down.
 , conformance ? null
+  # Flake inputs the halves may use, chosen by the instance (e.g. { inherit (inputs) ags; }).
+  # Halves receive them as `inputs`; nothing else from specialArgs reaches them.
+, inputs ? { }
 }:
 let
   inherit (lib) types mkOption;
@@ -133,15 +136,16 @@ let
   # Analysis: a primitive's code must not name a host or a user, nor hard-code a home.
   # Names are matched as whole words (`laptop` does not match `laptop2`).
   mentions = text: n: length (builtins.split "(^|[^A-Za-z0-9_])${lib.escapeRegex n}([^A-Za-z0-9_]|$)" text) > 1;
+  # Code without `#` comments (a `#` inside a string cuts the rest of that line: harmless here).
+  codeOf = text: lib.concatMapStringsSep "\n" (l: head (lib.splitString "#" l)) (lib.splitString "\n" text);
+  # `/home/` starting a path, not inside one (`modules/home/x` is a repo path).
+  hardHome = text: length (builtins.split "(^|[^A-Za-z0-9_.-])/home/" text) > 1;
+  leakCheck = { file, text, names }:
+    let code = codeOf text; in
+    map (n: err "visibility" file (M "compiler.leak_name" { inherit file; name = n; })) (filter (mentions code) names)
+    ++ lib.optional (hardHome code) (err "visibility" file (M "compiler.leak_home" { inherit file; }));
   leaks = { catalog, host, users }: concatMap (p:
-    concatMap (f:
-      let
-        text = builtins.readFile f;
-        file = relative f;
-      in
-      map (n: err "visibility" file (M "compiler.leak_name" { inherit file; name = n; })) (filter (mentions text) ([ host ] ++ users))
-      ++ lib.optional (lib.hasInfix "/home/" text) (err "visibility" file (M "compiler.leak_home" { inherit file; }))
-    ) (p.sources or [ ])
+    concatMap (f: leakCheck { file = relative f; text = builtins.readFile f; names = [ host ] ++ users; }) (p.sources or [ ])
   ) catalog;
 
   # ---------------------------------------------------------------------------
@@ -150,7 +154,7 @@ let
   pendingKinds = kinds ++ ownedKinds ++ [ "glue" "mixed" ];
   debtOf = text:
     let
-      code = lib.concatMapStringsSep "\n" (l: head (lib.splitString "#" l)) (lib.splitString "\n" text);
+      code = codeOf text;
       parts = builtins.split "(^|[^A-Za-z0-9_.-])(host|username)([^A-Za-z0-9_-]|$)" code;
     in
     length (filter isList parts);
@@ -439,6 +443,9 @@ let
       hostReached = hostTree.reached;
       kindOfNode = n: let x = nodes.${n}; in if x.node == "set" then "set" else if x.node == "owned" then x.kind else "primitive";
       levelOfNode = n: nodes.${n}.level or "host";
+      # A user switches home halves: a node with one is the user's to bring or cut, even
+      # when it also has a system half (which only the host's `use` turns on).
+      hasHome = n: nodes.${n} ? home;
       isPrimLike = n: (nodes.${n}.node or "") != "set";
       # On at host level: reached, and not a set.
       hostOn = n: hostReached ? ${n} && isPrimLike n;
@@ -490,17 +497,17 @@ let
           tree = walk { inherit nodes; roots = hostRoots ++ ownRoots; cuts = revHost.off ++ ownCuts; };
           ownTree = walk { inherit nodes; roots = ownRoots; cuts = revHost.off ++ ownCuts; };
           reached = tree.reached;
-          on = n: isPrimLike n && reached ? ${n} && (levelOfNode n == "user" || hostOn n);
+          on = n: isPrimLike n && reached ? ${n} && (hasHome n || hostOn n);
 
-          # A user cuts only user-level nodes (DESIGN §4.3).
+          # A user cuts only what has a home half (DESIGN §4.3).
           cutsHost = concatMap (f: map (n: err "scope" f (M "compiler.user_cuts_host" { file = f; name = n; host_file = hostFile; }))
-            (filter (n: isPrimLike n && levelOfNode n == "host") (if f == fileU then revU.off else revUH.off))) [ fileU fileUH ];
+            (filter (n: isPrimLike n && !(hasHome n)) (if f == fileU then revU.off else revUH.off))) [ fileU fileUH ];
 
           # What their own sets bring at host level is a requirement, not an order.
           nodeRequirements = map (n:
             let r = ownTree.reached.${n}; in
             err "requirement" r.file (M "compiler.node_requirement" { file = r.file; node = n; path = arrow r.via; inherit host; host_file = hostFile; })
-          ) (filter (n: isPrimLike n && levelOfNode n == "host" && !(hostOn n)) (attrNames ownTree.reached));
+          ) (filter (n: isPrimLike n && !(hasHome n) && !(hostOn n)) (attrNames ownTree.reached));
           valueRequirements = concatMap (s:
             concatMap (np:
               concatMap (h:
@@ -551,7 +558,9 @@ let
         ++ missing (np: hostOn np || anyUserOn np) (_: _: hostFile) hostDetail
         ++ needsErrors hostFile "host" hostOn
         ++ fromAll "errors";
-      warnings = conformanceReport.warnings ++ dead hostFile revHost (n: hostOn n || anyUserOn n) ++ deadCuts hostFile revHost hostTree ++ fromAll "warnings";
+      warnings = conformanceReport.warnings ++ dead hostFile revHost (n: hostOn n || anyUserOn n)
+        ++ deadCuts hostFile revHost { cutHits = hostTree.cutHits ++ concatMap (u: perUser.${u}.tree.cutHits) (attrNames perUser); }
+        ++ fromAll "warnings";
       host = hostValues;
       users = lib.mapAttrs (_: x: x.values) perUser;
       on = filter hostOn (attrNames hostReached);
@@ -610,14 +619,16 @@ let
   # ---------------------------------------------------------------------------
   # Implementation: mounts a half without what identifies the host or the user, and
   # only if its node is on.
-  forbidden = [ "host" "username" "osConfig" "nixosConfig" "specialArgs" ];
+  # What a half may ask for: the module system's own arguments and the instance's `inputs`.
+  # Everything else (host, username, osConfig, specialArgs, other specialArgs…) is refused.
+  allowed = [ "config" "options" "lib" "pkgs" "modulesPath" "utils" "inputs" ];
 
   wrap = { path, on }:
     let
       f = import path;
       where = relative path;
       asked = if isFunction f then builtins.functionArgs f else { };
-      bad = filter (a: asked ? ${a}) forbidden;
+      bad = filter (a: !(elem a allowed)) (attrNames asked);
     in
     if !(isFunction f) then
       throw (format (err "shape" where (M "compiler.half_not_function" { file = where; })))
@@ -627,13 +638,13 @@ let
       lib.setDefaultModuleLocation path (lib.setFunctionArgs
         (args:
           let
-            r = f (removeAttrs args forbidden);
+            r = f (lib.filterAttrs (n: _: elem n allowed) args // { inherit inputs; });
             extra = filter (k: elem k [ "options" "imports" "config" ]) (attrNames r);
           in
           if extra != [ ] then
             throw (format (err "shape" where (M "compiler.half_returns" { file = where; key = head extra; })))
           else { config = lib.mkIf on r; })
-        asked);
+        (removeAttrs asked [ "inputs" ]));
 
   option = s: mkOption { type = s.type; readOnly = true; description = s.description or ""; };
   optionsOf = cat: keep: lib.listToAttrs (map (p:
@@ -647,11 +658,13 @@ let
   onList = mkOption { type = types.listOf types.str; readOnly = true; description = "Nodes that are on here."; };
 
   # NixOS module from a resolved spec.
-  nixosModule = { catalog, resolved }: {
+  hostName = mkOption { type = types.nullOr types.str; readOnly = true; description = "This host's name, as data (never to branch on: that is a slot)."; };
+  nixosModule = { catalog, resolved, host ? null }: {
     _file = "nixctl/nix/compiler";
     imports = map (x: wrap { path = x.path; on = elem x.node resolved.on; }) (halvesIn catalog "nixos");
     options.${namespace} = optionsOf catalog (sc: sc == "host") // {
       host.users = mkOption { type = types.listOf types.str; readOnly = true; description = "Users this host hosts."; };
+      host.name = hostName;
       on = onList;
       users = mkOption {
         type = types.attrsOf (types.submodule { options = optionsOf catalog (sc: sc != "host") // { on = onList; }; });
@@ -662,6 +675,7 @@ let
     config = {
       ${namespace} = resolved.host // {
         host.users = attrNames resolved.users;
+        host.name = host;
         on = resolved.on;
         users = lib.mapAttrs (u: v: v // { on = resolved.usersOn.${u}; }) resolved.users;
       };
@@ -677,8 +691,8 @@ let
     else {
       _file = "nixctl/nix/compiler";
       imports = map (x: wrap { path = x.path; on = elem x.node resolved.usersOn.${user}; }) (halvesIn catalog "home");
-      options.${namespace} = optionsOf catalog (_: true) // { on = onList; };
-      config.${namespace} = lib.mapAttrs (np: v: v // resolved.users.${user}.${np}) resolved.host // { on = resolved.usersOn.${user}; };
+      options.${namespace} = optionsOf catalog (_: true) // { on = onList; host.name = hostName; };
+      config.${namespace} = lib.mapAttrs (np: v: v // resolved.users.${user}.${np}) resolved.host // { on = resolved.usersOn.${user}; host.name = host; };
     };
 
   # ---------------------------------------------------------------------------
@@ -774,10 +788,10 @@ let
     };
 in
 {
-  inherit catalog diagnose resolve validateCatalog wrap nixosModule homeModule graph load debtOf;
+  inherit catalog diagnose resolve validateCatalog wrap nixosModule homeModule graph load debtOf leakCheck;
   # A declaration as the compiler reads it (what `catalog` holds), for tests and tools.
   declare = normalizePrimitive;
 
-  nixos = host: nixosModule { inherit catalog; resolved = resolve (load host); };
+  nixos = host: nixosModule { inherit catalog host; resolved = resolve (load host); };
   home = host: user: homeModule { inherit catalog host user; resolved = resolve (load host); };
 }

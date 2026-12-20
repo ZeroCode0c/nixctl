@@ -927,6 +927,7 @@ c = nixctl.lib.compiler {
   primitives = [ ./modules/services/engine ./modules/programs/tui ];
   namespace = "my";           # options: my.<primitive>.<slot>   (default "nixctl")
   language = "es";            # messages; "en" by default, unknown → "en"
+  inputs = { inherit (inputs) ags; };   # optional: flake inputs halves may use
   conformance = { modules = [ ./modules ]; pending = ./pending.toml; };  # optional
 };
 # NixOS:         modules = [ (c.nixos "desktop") … ];
@@ -956,8 +957,9 @@ and `<name>/home.nix`.
 | `owns.<o>` | `{ kind = "fragment" \| "effect"; into?; description?; }` — node `<name>/<o>` |
 | `needs` | primitives that must be on wherever this one is |
 
-A primitive with a system half is switched per host; otherwise per user. An
-owned node with a system half needs an origin switched per host. A name may not
+A primitive's system half is switched per host and its home half per user (the
+graph's `level` is `host` when it has a system half). An owned node with a
+system half needs an origin switched per host. A name may not
 be `users`, `use`, `off`, `description`, `host` or `on`, nor contain `/`; a set
 may not be called like a primitive.
 
@@ -979,11 +981,14 @@ Every other key is a `[primitive]` table of slot values.
   to what they `use`; a primitive leads to the nodes it owns. A set reached by
   two paths counts once.
 - **Cuts.** `off` removes nodes at any depth: a node is reached if at least one
-  path to it passes no cut; a set's `off` applies only below that set. A user
-  may cut only nodes switched per user. Cutting something nothing brings warns.
+  path to it passes no cut; a set's `off` applies only below that set; the
+  host file's `off` also cuts what its users bring. A user may cut only nodes
+  with a home half, and that cuts only their home half. Cutting something nothing brings warns.
   A node on whose `needs` is off is an error (`dependency`).
-- **Requirements.** A node switched per host that only a user's own `use`
-  brings is not switched on: it is an error until the host uses it. Values a
+- **Requirements.** A node without a home half that only a user's own `use`
+  brings is not switched on: it is an error until the host uses it. With a home
+  half, the user's `use` turns that half on for them (the system half stays
+  the host's). Values a
   user's own sets give to host-scope slots must match the host's (lists: every
   item present).
 - **The nearest decides.** Defaults < sets < own file < the user's file for the
@@ -998,16 +1003,21 @@ Every other key is a `[primitive]` table of slot values.
 - A required slot (no default) without a value is an error only where its
   primitive is on. Values for a primitive that is off warn (except in the user
   file, which travels with the user).
-- **Visibility.** Halves never receive `host`, `username`, `osConfig`,
-  `nixosConfig` or `specialArgs`; they may not return `options`, `imports` or
+- **Visibility.** Halves may ask only for `config`, `options`, `lib`, `pkgs`,
+  `modulesPath`, `utils` and `inputs`, which is the compiler's `inputs` argument
+  (the flake inputs the instance chooses, `{ }` by default), never the
+  specialArgs one; anything else (`host`, `username`, `osConfig`, any other
+  specialArg) does not compile. They may not return `options`, `imports` or
   `config`; they are mounted under `mkIf` of their node being on.
 - **Single writer.** Values land in read-only options
-  `<namespace>.<primitive>.<slot>`; NixOS also gets `<namespace>.host.users`,
+  `<namespace>.<primitive>.<slot>`; NixOS also gets `<namespace>.host.users`, `<namespace>.host.name`
+  (data, never to branch on),
   `<namespace>.on` and `<namespace>.users.<user>.{<primitive>.<slot>, on}`, Home
-  Manager `<namespace>.on`. Any other module writing them fails, `mkForce`
+  Manager `<namespace>.on` and `<namespace>.host.name`. Any other module writing them fails, `mkForce`
   included.
 - **Analysis.** On each host, no `.nix` file of a primitive may name that host
-  or a user it hosts (as a whole word) or contain `/home/`.
+  or a user it hosts (as a whole word, in code: `#` comments aside) or contain an
+  absolute path under `/home/` (`modules/home/x` is not one).
 - **Conformance** (when asked). Every `.nix` file under `conformance.modules` is
   part of a primitive or listed under `[pending]` in `conformance.pending` as
   `"<path>" = { kind, debt }` (`kind`: a primitive or owned kind, `glue` or
