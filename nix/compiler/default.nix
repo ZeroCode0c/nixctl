@@ -1,37 +1,32 @@
-# The configuration compiler (SPEC §16). A flake is one instance: it brings its
-# primitives and spec files, this checks them and turns them into modules and into
-# the graph that `nixctl graph|check|explain|spec` reads (SPEC §15).
+# The configuration compiler (SPEC §16; design and philosophy: docs/DESIGN.es.md).
+# A flake is one instance: it brings its primitives and spec files; this checks them
+# and turns them into modules and into the graph `nixctl graph|check|explain|spec`
+# reads (SPEC §15).
 #
-# A primitive is split in three:
-#   interface       <dir>/default.nix   `{ lib }: { name; kind; description; slots; }`
-#   implementation  <dir>/nixos.nix     system half (optional)
-#                   <dir>/home.nix      user half (optional)
-#   spec            files.host          host scope
-#                   files.user          user scope (follows the user to every host)
-#                   files."user@host"   user and user@host scope (tunes one host)
-#                   files.set           any scope: a set anyone can attach
+# The graph: hosts and users *use* nodes (sets, primitives); sets contain nodes;
+# primitives own fragments and effects. A node is on for whoever uses it iff it is
+# reachable from what they use, after removing the nodes they cut (`off`), at any
+# depth. Values: the nearest decides (own file > a set > the sets it includes >
+# default); two sets that do not contain each other and disagree are a conflict.
 #
-# Guarantees:
-#   - every spec file is checked against the declared slots and ALL errors are reported
-#     together; sets are expanded (with includes), and what they ask outside the
-#     attacher's scope becomes a requirement; conflicts and cycles are errors;
-#   - values land in read-only options `<namespace>.<primitive>.<slot>`: one writer;
-#   - halves never receive host, username, osConfig, nixosConfig or specialArgs, and
-#     are only on when their primitive's enable slot is true.
+# A primitive is a directory:
+#   default.nix          `{ lib }: { name; kind; description; slots; owns?; needs?; }`
+#   nixos.nix, home.nix  its system and user halves (both optional)
+#   <owned>/nixos.nix, <owned>/home.nix   halves of each node it owns (`owns`)
 #
 # Usage, in a flake:
-#   c = nixctl.lib.compiler {
-#     lib = nixpkgs.lib; root = ./.; namespace = "my"; language = "es";
-#     primitives = [ ./modules/services/docker ];
-#   };
-#   nixosConfigurations.H = nixosSystem { modules = [ (c.nixos "H") … ]; };
-#   home-manager modules: (c.home "H" "user")
-#   nixctl.graph = c.graph [ "H" … ];
+#   c = nixctl.lib.compiler { lib = nixpkgs.lib; root = ./.; namespace = "my"; language = "es";
+#                             primitives = [ ./modules/services/docker-engine … ]; };
+#   NixOS: (c.nixos "H")   Home Manager: (c.home "H" "user")   nixctl.graph = c.graph [ "H" … ];
 { lib
 , root
 , primitives
 , language ? "en"
 , namespace ? "nixctl"
+  # Optional: { modules = [ ./modules ]; pending = ./pending.toml; } (DESIGN §8). Every
+  # .nix file under `modules` is part of a primitive or listed in `pending` with its
+  # intended kind and its debt, which can only go down.
+, conformance ? null
 }:
 let
   inherit (lib) types mkOption;
@@ -46,15 +41,14 @@ let
     set = "sets/{set}.toml";
   };
   scopes = [ "host" "user" "user@host" ];
-  kinds = [ "fact" "policy" "package" "program" "service" ];
+  kinds = [ "fact" "policy" "package" "program" "service" "setting" ];
+  ownedKinds = [ "fragment" "effect" ];
   merges = [ "single" "union" ];
-  enable = "enable";
-  # Frame keys of the files and the namespace's own options: no primitive may be called like them.
-  reserved = [ "users" "sets" "description" "host" ];
+  # Frame keys of the files and the namespace's own options: no node may be called like them.
+  reserved = [ "users" "use" "off" "description" "host" "on" ];
 
   # ---------------------------------------------------------------------------
-  # Messages: nixctl's own catalogs (nixctl_lib/i18n/<lang>/compiler.json), so the
-  # compiler speaks the same languages as the CLI and its keys are checked the same way.
+  # Messages: nixctl's own catalogs (nixctl_lib/i18n/<lang>/compiler.json).
   catalogs = ../../nixctl_lib/i18n;
   readCatalog = code:
     let p = catalogs + "/${code}/compiler.json"; in
@@ -69,29 +63,31 @@ let
     in
     builtins.replaceStrings (map (k: "{${k}}") (attrNames args)) (map show (attrValues args)) form;
 
-  # Which scopes each kind of file accepts, which frame keys it has and its level
-  # (default 0 < set 1 < host / user file 2 < user@host file 3).
+  # Which slot scopes each kind of file accepts, its frame keys and its level
+  # (default 0 < sets 1 < host / user file 2 < user@host file 3).
   fileKinds = {
-    host = { accepts = [ "host" ]; frame = [ "users" "sets" ]; level = 2; };
-    user = { accepts = [ "user" ]; frame = [ "sets" ]; level = 2; };
-    "user@host" = { accepts = [ "user" "user@host" ]; frame = [ "sets" ]; level = 3; };
-    set = { accepts = scopes; frame = [ "sets" "description" ]; level = 1; };
+    host = { accepts = [ "host" ]; frame = [ "users" "use" "off" ]; level = 2; };
+    user = { accepts = [ "user" ]; frame = [ "use" "off" ]; level = 2; };
+    "user@host" = { accepts = [ "user" "user@host" ]; frame = [ "use" "off" ]; level = 3; };
+    set = { accepts = scopes; frame = [ "use" "off" "description" ]; level = 1; };
   };
   fileOf = { host ? "<host>", user ? "<user>", set ? "<set>" }: kind:
     builtins.replaceStrings [ "{host}" "{user}" "{set}" ] [ host user set ] files.${kind};
   setFile = s: fileOf { set = s; } "set";
-  # Where a slot is written, by its scope.
   fileKindOf = scope: { host = "host"; user = "user"; "user@host" = "user@host"; }.${scope};
 
   err = code: file: message: { inherit code file message; };
   warn = file: message: { inherit file message; };
   format = e: "error[${M "compiler.code.${e.code}" { }}]: ${e.message}";
-  names = xs: lib.concatMapStringsSep ", " (x: "`${x}`") xs;
+  names = xs: if xs == [ ] then "-" else lib.concatMapStringsSep ", " (x: "`${x}`") xs;
+  arrow = concatStringsSep " → ";
   relative = path: lib.removePrefix (toString root + "/") (toString path);
   isNameList = v: isList v && lib.all isString v;
   isUnion = s: s.merge == "union";
+  nameList = v: if isNameList v then v else [ ];
 
-  # Unknown scope, kind or merge become null (keeping what was written, to name it).
+  # ---------------------------------------------------------------------------
+  # Declarations. Unknown scope, kind or merge become null (keeping what was written).
   checkWord = valid: w: if elem w valid then w else null;
   normalizeSlot = s:
     s // {
@@ -100,15 +96,39 @@ let
       mergeWord = s.merge or "single";
       merge = checkWord merges (s.merge or "single");
     };
+  halvesOf = dir:
+    let n = dir + "/nixos.nix"; h = dir + "/home.nix"; in
+    lib.optionalAttrs (builtins.pathExists n) { nixos = n; }
+    // lib.optionalAttrs (builtins.pathExists h) { home = h; };
+  # Where a node can be on: with a system half, per host; otherwise per user.
+  levelOf = x: if x ? nixos then "host" else if x ? home then "user" else "host";
   normalizePrimitive = p:
-    p // {
-      kindWord = p.kind or null;
-      kind = checkWord kinds (p.kind or null);
+    let base = p // { kindWord = p.kind or null; kind = checkWord kinds (p.kind or null); }; in
+    base // {
       slots = lib.mapAttrs (_: normalizeSlot) (p.slots or { });
+      needs = p.needs or [ ];
+      level = levelOf p;
+      owns = lib.mapAttrs (o: d: d // {
+        kindWord = d.kind or null;
+        kind = checkWord ownedKinds (d.kind or null);
+        id = "${p.name or "?"}/${o}";
+        origin = p.name or "?";
+        level = levelOf d;
+      }) (p.owns or { });
     };
 
-  # Every .nix file of a primitive, for the leak check.
-  nixFiles = dir: lib.filter (f: lib.hasSuffix ".nix" (toString f)) (lib.filesystem.listFilesRecursive dir);
+  nixFiles = dir: filter (f: lib.hasSuffix ".nix" (toString f)) (lib.filesystem.listFilesRecursive dir);
+
+  loadPrimitive = dir:
+    let
+      raw = import dir { inherit lib; };
+      withHalves = raw // halvesOf dir // {
+        owns = lib.mapAttrs (o: d: d // halvesOf (dir + "/${o}")) (raw.owns or { });
+      };
+    in
+    normalizePrimitive withHalves // { path = relative dir; sources = nixFiles dir; };
+
+  catalog = map loadPrimitive primitives;
 
   # Analysis: a primitive's code must not name a host or a user, nor hard-code a home.
   # Names are matched as whole words (`laptop` does not match `laptop2`).
@@ -118,28 +138,62 @@ let
       let
         text = builtins.readFile f;
         file = relative f;
-        named = filter (mentions text) ([ host ] ++ users);
       in
-      map (n: err "visibility" file (M "compiler.leak_name" { inherit file; name = n; })) named
+      map (n: err "visibility" file (M "compiler.leak_name" { inherit file; name = n; })) (filter (mentions text) ([ host ] ++ users))
       ++ lib.optional (lib.hasInfix "/home/" text) (err "visibility" file (M "compiler.leak_home" { inherit file; }))
     ) (p.sources or [ ])
   ) catalog;
 
-  loadPrimitive = dir:
-    let
-      nixos = dir + "/nixos.nix";
-      home = dir + "/home.nix";
-    in
-    normalizePrimitive (import dir { inherit lib; })
-    // { path = relative dir; sources = nixFiles dir; }
-    // lib.optionalAttrs (builtins.pathExists nixos) { inherit nixos; }
-    // lib.optionalAttrs (builtins.pathExists home) { inherit home; };
-
-  catalog = map loadPrimitive primitives;
-
   # ---------------------------------------------------------------------------
-  # Interface: the catalog is checked too, so a badly declared primitive does not
-  # compile even before anyone uses it.
+  # Conformance: the whole repository follows the design, not only what was migrated.
+  # Debt = how often a file names `host` or `username` in code (comments aside).
+  pendingKinds = kinds ++ ownedKinds ++ [ "glue" "mixed" ];
+  debtOf = text:
+    let
+      code = lib.concatMapStringsSep "\n" (l: head (lib.splitString "#" l)) (lib.splitString "\n" text);
+      parts = builtins.split "(^|[^A-Za-z0-9_.-])(host|username)([^A-Za-z0-9_-]|$)" code;
+    in
+    length (filter isList parts);
+  conformanceReport =
+    if conformance == null then { errors = [ ]; warnings = [ ]; summary = null; }
+    else
+      let
+        pendingFile = relative conformance.pending;
+        pending = if builtins.pathExists conformance.pending then (lib.importTOML conformance.pending).pending or { } else { };
+        all = lib.unique (concatMap (d: map relative (nixFiles d)) conformance.modules);
+        inPrimitives = lib.unique (concatMap (p: map relative (p.sources or [ ])) catalog);
+        legacy = filter (f: !(elem f inPrimitives)) all;
+        e = err "conformance" pendingFile;
+        ofFile = f:
+          let
+            entry = pending.${f} or null;
+            actual = debtOf (builtins.readFile (root + "/${f}"));
+            recorded = entry.debt or 0;
+          in
+          if entry == null then { errors = [ (e (M "compiler.unclassified" { file = f; pending = pendingFile; debt = actual; })) ]; warnings = [ ]; }
+          else {
+            errors = lib.optional (!(elem (entry.kind or null) pendingKinds))
+                (e (M "compiler.bad_pending_kind" { file = f; kind = toString (entry.kind or "-"); valid = names pendingKinds; }))
+              ++ lib.optional (actual > recorded) (e (M "compiler.debt_up" { file = f; was = recorded; now = actual; pending = pendingFile; }));
+            warnings = lib.optional (actual < recorded) (warn pendingFile (M "compiler.debt_down" { file = f; was = recorded; now = actual; pending = pendingFile; }));
+          };
+        checked = map ofFile legacy;
+        stale = map (f: e (M "compiler.stale_pending" { file = f; pending = pendingFile; }))
+          (filter (f: !(elem f legacy)) (attrNames pending));
+      in {
+        errors = concatMap (x: x.errors) checked ++ stale;
+        warnings = concatMap (x: x.warnings) checked;
+        summary = {
+          files = length all;
+          in_primitives = length (filter (f: elem f inPrimitives) all);
+          pending = length legacy;
+          debt = lib.foldl' (a: f: a + debtOf (builtins.readFile (root + "/${f}"))) 0 legacy;
+          by_kind = lib.foldl' (acc: f: let k = (pending.${f} or { }).kind or "unclassified"; in acc // { ${k} = (acc.${k} or 0) + 1; }) { } legacy;
+        };
+      };
+
+  # The catalog is checked too, so a badly declared primitive does not compile even
+  # before anyone uses it.
   validateCatalog = cat:
     let
       allNames = map (p: p.name or "?") cat;
@@ -148,7 +202,6 @@ let
         let
           where = p.path or p.name or "?";
           e = err "catalog" where;
-          slots = p.slots;
           ofSlot = h: s:
             let hasType = s ? type && s.type ? check; in
             lib.optional (s.scope == null)
@@ -161,33 +214,41 @@ let
               (e (M "compiler.bad_merge" { inherit where; slot = h; merge = toString s.mergeWord; valid = names merges; }))
             ++ lib.optional (s.merge == "union" && hasType && s.type.name != "listOf")
               (e (M "compiler.union_not_list" { inherit where; slot = h; }));
+          ofOwned = o: d:
+            lib.optional (d.kind == null)
+              (e (M "compiler.bad_owned_kind" { inherit where; node = d.id; kind = toString (d.kindWord or "-"); valid = names ownedKinds; }))
+            ++ lib.optional (d ? nixos && p.level == "user")
+              (e (M "compiler.owned_level" { inherit where; node = d.id; }));
         in
         lib.optional (!(p ? name)) (e (M "compiler.no_name" { inherit where; key = "name"; }))
         ++ lib.optional (elem (p.name or null) reserved)
           (e (M "compiler.reserved_name" { inherit where; name = p.name; reserved = names reserved; }))
+        ++ lib.optional (lib.hasInfix "/" (p.name or ""))
+          (e (M "compiler.slash_name" { inherit where; name = p.name; }))
         ++ lib.optional (p.kind == null)
           (e (M "compiler.bad_kind" { inherit where; kind = toString (p.kindWord or "-"); valid = names kinds; }))
-        ++ lib.optional (!(slots ? ${enable}))
-          (e (M "compiler.no_enable" { inherit where; slot = enable; }))
-        ++ lib.optional (slots ? ${enable} && !(slots.${enable} ? default))
-          (e (M "compiler.enable_default" { inherit where; slot = enable; }))
-        ++ lib.optional (p ? nixos && (slots.${enable}.scope or null) != "host")
-          (e (M "compiler.enable_scope" { inherit where; slot = enable; scope = "host"; }))
-        ++ concatMap (h: ofSlot h slots.${h}) (attrNames slots);
+        ++ map (n: e (M "compiler.unknown_need" { inherit where; name = n; known = names allNames; }))
+          (filter (n: !(elem n allNames)) p.needs)
+        ++ concatMap (h: ofSlot h p.slots.${h}) (attrNames p.slots)
+        ++ concatMap (o: ofOwned o p.owns.${o}) (attrNames p.owns);
     in
     map (n: err "catalog" "<catalog>" (M "compiler.duplicate" { name = n; })) repeated
     ++ concatMap ofPrimitive cat;
 
   # ---------------------------------------------------------------------------
-  # Spec: checks one file and returns { errors; values = { <p>.<s> = v; }; sets; }.
-  checkFile = { kind, file, data, byName, where }:
+  # Spec files: checks one file and returns { errors; values; use; off; }.
+  # `nodes` knows every node name (sets, primitives, owned nodes).
+  checkFile = { kind, file, data, byName, nodes, where }:
     let
       accepts = fileKinds.${kind}.accepts;
       e = code: err code file;
       own = removeAttrs data fileKinds.${kind}.frame;
+      listKey = k:
+        lib.optional (data ? ${k} && !(isNameList data.${k})) (e "type" (M "compiler.not_a_name_list" { inherit file; key = k; }))
+        ++ map (n: e "unknown" (M "compiler.unknown_node" { inherit file; key = k; name = n; known = names (attrNames nodes); }))
+          (filter (n: !(nodes ? ${n})) (nameList (data.${k} or null)));
       frame =
-        lib.optional (data ? sets && !(isNameList data.sets))
-          (e "type" (M "compiler.sets_not_list" { inherit file; key = "sets"; }))
+        listKey "use" ++ listKey "off"
         ++ lib.optional (kind == "set" && data ? description && !(isString data.description))
           (e "type" (M "compiler.description_not_text" { inherit file; key = "description"; }));
       ofPrimitive = np: vals:
@@ -221,166 +282,200 @@ let
     in {
       errors = frame ++ concatMap (x: x.errors) perPrimitive;
       values = lib.foldl' (a: x: a // x.values) { } perPrimitive;
-      sets = if isNameList (data.sets or null) then data.sets else [ ];
+      use = filter (n: nodes ? ${n}) (nameList (data.use or null));
+      off = filter (n: nodes ? ${n}) (nameList (data.off or null));
     };
 
-  # Expands the sets a file attaches, with what they include, in order and without
-  # repeats. Each entry knows the path it came by (`via`) and which file attached it.
-  # Only the names the file itself writes are reported here; what is inside the sets
-  # (missing includes, cycles) is checked once, for everyone (`checkSets`).
-  expand = { sets, roots, attachedIn }:
+  # ---------------------------------------------------------------------------
+  # Reachability. `roots` = [ { name; file; } ], `cuts` = names cut by the attacher.
+  # Walks sets (their `use`, under their own `off`) and primitives (their owned nodes).
+  # A node reached by several paths keeps the first; a node is reached if at least one
+  # path to it passes no cut. Returns
+  #   reached.<name> = { via; file; }   cutHits = [ { name; via; file; } ]   cycles
+  walk = { nodes, roots, cuts }:
     let
-      step = state: { name, path }:
-        if elem name path then
-          state // lib.optionalAttrs (path != [ ]) { cycles = state.cycles ++ [ (path ++ [ name ]) ]; }
-        else if !(sets ? ${name}) then
-          state // lib.optionalAttrs (path == [ ]) {
-            errors = state.errors ++ [
-              (err "unknown" attachedIn (M "compiler.unknown_set" { file = attachedIn; name = name; missing = setFile name; known = names (attrNames sets); }))
-            ];
-          }
-        else if elem name state.seen then state
+      childrenOf = n:
+        let x = nodes.${n}; in
+        if x.node == "set" then { names = x.use; cuts = x.off; }
+        else if x.node == "primitive" then { names = map (o: o.id) (attrValues x.owns); cuts = [ ]; }
+        else { names = [ ]; cuts = [ ]; };
+      key = n: cs: n + "|" + concatStringsSep "," (lib.sort (a: b: a < b) cs);
+      visit = file: state: { name, path, cs }:
+        if elem name cs then
+          state // { cutHits = state.cutHits ++ [ { inherit name file; via = path ++ [ name ]; } ]; }
+        else if elem name path then
+          state // { cycles = state.cycles ++ [ (path ++ [ name ]) ]; }
+        else if elem (key name cs) state.keys then state
         else
-          lib.foldl' step
-            (state // {
-              seen = state.seen ++ [ name ];
-              list = state.list ++ [ { inherit name attachedIn; via = path ++ [ name ]; } ];
-            })
-            (map (n: { name = n; path = path ++ [ name ]; }) sets.${name}.sets);
+          let
+            ch = childrenOf name;
+            here = path ++ [ name ];
+            state' = state // {
+              keys = state.keys ++ [ (key name cs) ];
+              reached = state.reached // lib.optionalAttrs (!(state.reached ? ${name})) { ${name} = { via = here; inherit file; }; };
+            };
+          in
+          lib.foldl' (visit file) state' (map (c: { name = c; path = here; cs = lib.unique (cs ++ ch.cuts); }) ch.names);
+      start = { keys = [ ]; reached = { }; cutHits = [ ]; cycles = [ ]; };
     in
-    lib.foldl' step { seen = [ ]; list = [ ]; errors = [ ]; cycles = [ ]; } (map (n: { name = n; path = [ ]; }) roots);
+    lib.foldl' (st: r: visit r.file st { name = r.name; path = [ ]; cs = cuts; }) start (filter (r: nodes ? ${r.name}) roots);
 
-  # Set files, checked even when nobody uses them: a broken set does not compile.
-  checkSets = { byName, setData }:
+  # Every set a set contains, transitively (ignoring cuts): who is "nearer" in §5.
+  containsOf = sets:
     let
-      checked = lib.mapAttrs (s: data: checkFile {
-        kind = "set";
-        file = setFile s;
-        inherit data;
-        inherit byName;
-        where = fileOf { };
-      }) setData;
-      # The repeating stretch: from the first appearance of the last name to it.
+      go = seen: s:
+        if elem s seen || !(sets ? ${s}) then seen
+        else lib.foldl' go (seen ++ [ s ]) sets.${s}.use;
+    in
+    lib.mapAttrs (s: _: lib.remove s (go [ ] s)) sets;
+
+  # Set files, checked even when nobody uses them.
+  checkSets = { byName, nodes, setData }:
+    let
+      checked = lib.mapAttrs (s: data: checkFile { kind = "set"; file = setFile s; inherit data byName nodes; where = fileOf { }; }) setData;
+      setNodes = lib.mapAttrs (_: c: { node = "set"; inherit (c) use off; }) checked;
+      allNodes = nodes // setNodes;
       stretch = p: lib.drop (lib.lists.findFirstIndex (x: x == lib.last p) 0 p) p;
-      # Each cycle is reported once: from its lexicographically smallest member.
       owns = s: cyc: head cyc == s && s == head (lib.sort (a: b: a < b) (lib.init cyc));
-      ofOne = s:
-        let x = expand { sets = checked; roots = [ s ]; attachedIn = setFile s; }; in
-        map (cyc: err "cycle" (setFile s) (M "compiler.cycle" { file = setFile s; name = s; path = concatStringsSep " → " cyc; }))
-          (lib.unique (filter (owns s) (map stretch x.cycles)))
-        ++ concatMap (n:
-          lib.optional (!(checked ? ${n}))
-            (err "unknown" (setFile s) (M "compiler.unknown_include" { file = setFile s; name = n; missing = setFile n; }))
-        ) checked.${s}.sets;
+      cyclesOf = s:
+        let w = walk { nodes = allNodes; roots = [ { name = s; file = setFile s; } ]; cuts = [ ]; }; in
+        map (cyc: err "cycle" (setFile s) (M "compiler.cycle" { file = setFile s; name = s; path = arrow cyc; }))
+          (lib.unique (filter (owns s) (map stretch (filter (c: lib.all (n: setNodes ? ${n}) c) w.cycles))));
+      clashes = map (s: err "catalog" (setFile s) (M "compiler.name_clash" { file = setFile s; name = s; }))
+        (filter (s: byName ? ${s}) (attrNames checked));
     in {
       inherit checked;
-      errors = concatMap (s: checked.${s}.errors) (attrNames checked) ++ concatMap ofOne (attrNames checked);
+      nodes = allNodes;
+      contains = containsOf checked;
+      errors = concatMap (s: checked.${s}.errors) (attrNames checked) ++ concatMap cyclesOf (attrNames checked) ++ clashes;
     };
+
+  # Primitive and owned nodes, by name.
+  nodesOf = cat: lib.listToAttrs (concatMap (p:
+    [ (lib.nameValuePair p.name (p // { node = "primitive"; })) ]
+    ++ map (o: lib.nameValuePair o.id (o // { node = "owned"; })) (attrValues p.owns)
+  ) (filter (p: p ? name) cat));
 
   sourceDefault = { kind = "default"; };
   sourceFile = path: { kind = "file"; inherit path; };
-  sourceSet = c: { kind = "set"; set = c.name; via = c.via; attached_in = c.attachedIn; path = setFile c.name; };
+  sourceSet = s: r: { kind = "set"; set = s; via = r.via; attached_in = r.file; path = setFile s; };
 
-  # What a list of expanded sets brings to a slot (level 1).
-  fromSets = checked: expanded: np: h:
-    concatMap (c:
-      let vals = checked.${c.name}.values.${np} or { }; in
-      lib.optional (vals ? ${h}) { level = 1; value = vals.${h}; source = sourceSet c; }
-    ) expanded;
+  # What the reached sets give a slot (level 1), each with the set it came from.
+  fromSets = cs: reached: np: h:
+    concatMap (s:
+      let vals = cs.checked.${s}.values.${np} or { }; in
+      lib.optional (vals ? ${h}) { level = 1; value = vals.${h}; set = s; source = sourceSet s reached.${s}; }
+    ) (filter (n: cs.checked ? ${n}) (attrNames reached));
   fromFile = level: rev: path: np: h:
     let vals = rev.values.${np} or { }; in
     lib.optional (vals ? ${h}) { inherit level; value = vals.${h}; source = sourceFile path; };
 
-  # Joins a slot's layers. Union: all add up. Single: the highest level wins; if that
-  # level is sets that disagree, it is a conflict the attacher's own file decides.
-  resolveSlot = { np, h, s, layersIn, ownFile }:
+  # Joins a slot's layers. Union: all add up. Single: the nearest decides; among sets, a
+  # set beats the sets it contains; two that do not contain each other and disagree,
+  # with no file above them, are a conflict.
+  resolveSlot = { cs, np, h, s, layersIn, ownFile }:
     let
+      fromSetsL = filter (a: a.level == 1) layersIn;
+      dominated = a: lib.any (b: b.set != a.set && elem a.set (cs.contains.${b.set} or [ ])) fromSetsL;
+      nearestSets = filter (a: !(dominated a)) fromSetsL;
+      fileLayers = filter (a: a.level > 1) layersIn;
       layers = lib.optional (s ? default) { level = 0; value = s.default; source = sourceDefault; }
         ++ lib.sort (a: b: a.level < b.level) layersIn;
       union = isUnion s;
-      top = lib.foldl' (m: a: if a.level > m then a.level else m) (-1) layers;
-      highest = filter (a: a.level == top) layers;
-      conflict = !union && top == 1 && length (lib.unique (map (a: a.value) highest)) > 1;
-      winner = if layers == [ ] then null else head highest;
-      # The own file wins, but what a set asked and does not get is reported.
-      overridden = lib.optionals (!union && top > 1)
-        (filter (a: a.level == 1 && a.value != winner.value) layers);
+      topFile = if fileLayers == [ ] then null else lib.last (lib.sort (a: b: a.level < b.level) fileLayers);
+      setValues = lib.unique (map (a: a.value) nearestSets);
+      conflict = !union && topFile == null && length setValues > 1;
+      winner =
+        if topFile != null then topFile
+        else if nearestSets != [ ] then head nearestSets
+        else if s ? default then head layers
+        else null;
     in {
       defined = layers != [ ];
       value =
         if layers == [ ] then null
         else if union then lib.unique (concatMap (a: a.value) layers)
         else winner.value;
-      layers = map (a: a // { wins = union || a == winner; }) layers;
-      warnings = map (a: warn ownFile (M "compiler.overrides_set" {
-        file = winner.source.path; ref = "${np}.${h}"; value = toJSON winner.value; set = a.source.set; asked = toJSON a.value;
-      })) overridden;
+      layers = map (a: removeAttrs (a // { wins = union || a == winner; }) [ "set" ]) layers;
+      # A file deciding against its sets is a deviation, not a warning (DESIGN §5).
+      deviation = lib.optionalAttrs (!union && topFile != null && nearestSets != [ ] && !(elem topFile.value setValues)) {
+        ref = "${np}.${h}"; value = topFile.value; set_value = (head nearestSets).value;
+        set = (head nearestSets).set; file = topFile.source.path;
+      };
       errors = lib.optional conflict (err "conflict" ownFile (M "compiler.conflict" {
-        ref = "${np}.${h}"; values = lib.concatMapStringsSep ", " (a: "${a.source.set} = ${toJSON a.value}") highest; file = ownFile;
+        ref = "${np}.${h}"; values = lib.concatMapStringsSep ", " (a: "${a.set} = ${toJSON a.value}") nearestSets; file = ownFile;
       }));
     };
 
   # diagnose: the pure function the tests exercise. Reads no file and never throws.
-  #   host       the host's name (for messages and paths)
-  #   hostData   contents of files.host
-  #   users      { <u> = { data = files.user; dataOnHost = files."user@host"; }; }
-  #   sets       { <s> = contents of files.set; }
+  #   host       the host's name        hostData   contents of its host.toml
+  #   users      { <u> = { data = user.toml; dataOnHost = on/<host>.toml; }; }
+  #   sets       { <s> = contents of sets/<s>.toml; }
   #   loadErrors errors from loading (missing files)
-  # Spec data is in the flake's words; it is normalized here.
-  # Returns { errors; warnings; host = { <p>.<s> }; users.<u> = { <p>.<s> }; detail }.
   diagnose = { catalog, host, hostData, users, sets ? { }, loadErrors ? [ ] }:
     let
-      byName = lib.listToAttrs (map (p: lib.nameValuePair p.name p) (filter (p: p ? name) catalog));
+      prims = filter (p: p ? name) catalog;
+      byName = lib.listToAttrs (map (p: lib.nameValuePair p.name p) prims);
+      baseNodes = nodesOf catalog;
+      cs = checkSets { inherit byName setData; nodes = baseNodes // lib.mapAttrs (_: _: { node = "set"; use = [ ]; off = [ ]; }) setData; };
+      setData = sets;
+      nodes = cs.nodes;
       hostFile = fileOf { inherit host; } "host";
-      hd = hostData;
       onlyUser = if length (attrNames users) == 1 then head (attrNames users) else "<user>";
+      hostUsers = nameList (hostData.users or null);
 
       frame =
-        lib.optional (!(hd ? users))
+        lib.optional (!(hostData ? users))
           (err "missing" hostFile (M "compiler.no_users" { file = hostFile; key = "users"; }))
-        ++ lib.optional (hd ? users && !(isNameList hd.users))
+        ++ lib.optional (hostData ? users && !(isNameList hostData.users))
           (err "type" hostFile (M "compiler.users_not_list" { file = hostFile; key = "users"; }));
 
-      cs = checkSets { inherit byName; setData = sets; };
       revHost = checkFile {
-        kind = "host";
-        file = hostFile;
-        data = hd;
-        inherit byName;
-        # With a single hosted user, the help names them.
+        kind = "host"; file = hostFile; data = hostData; inherit byName nodes;
         where = fileOf { inherit host; user = onlyUser; };
       };
-      hostSets = expand { sets = cs.checked; roots = revHost.sets; attachedIn = hostFile; };
+      hostRoots = map (n: { name = n; file = hostFile; }) revHost.use;
+      hostTree = walk { inherit nodes; roots = hostRoots; cuts = revHost.off; };
+      hostReached = hostTree.reached;
+      kindOfNode = n: let x = nodes.${n}; in if x.node == "set" then "set" else if x.node == "owned" then x.kind else "primitive";
+      levelOfNode = n: nodes.${n}.level or "host";
+      isPrimLike = n: (nodes.${n}.node or "") != "set";
+      # On at host level: reached, and not a set.
+      hostOn = n: hostReached ? ${n} && isPrimLike n;
 
-      slotsOf = keep: p: lib.filterAttrs (_: s: keep s.scope) p.slots;
-      warningsOf = detail: concatMap (np: concatMap (h: detail.${np}.${h}.warnings) (attrNames detail.${np})) (attrNames detail);
-      errorsOf = detail: concatMap (np: concatMap (h: detail.${np}.${h}.errors) (attrNames detail.${np})) (attrNames detail);
-      isHost = sc: sc == "host";
-      isUser = sc: sc != "host";
+      deadCuts = file: rev: tree: map (n: warn file (M "compiler.dead_cut" { inherit file; name = n; }))
+        (filter (n: !(lib.any (c: c.name == n) tree.cutHits)) rev.off);
 
-      # Host scope: default < the host's sets < the host file
+      # Host-scope slots: default < reached sets (nearest decides) < host file.
       hostDetail = lib.mapAttrs (np: p:
         lib.mapAttrs (h: s: resolveSlot {
-          inherit np h s;
+          inherit cs np h s;
           ownFile = hostFile;
-          layersIn = fromSets cs.checked hostSets.list np h ++ fromFile 2 revHost hostFile np h;
-        }) (slotsOf isHost p)
+          layersIn = fromSets cs hostReached np h ++ fromFile 2 revHost hostFile np h;
+        }) (lib.filterAttrs (_: s: s.scope == "host") p.slots)
       ) byName;
       hostValues = lib.mapAttrs (_: lib.mapAttrs (_: r: r.value)) hostDetail;
-      on = np: (hostValues.${np}.${enable} or false) == true;
 
-      missing = where: detail: concatMap (np:
-        lib.optionals (on np) (concatMap (h:
+      slotErrors = detail: concatMap (np: concatMap (h: detail.${np}.${h}.errors) (attrNames detail.${np})) (attrNames detail);
+      deviationsOf = detail: concatMap (np: concatMap (h: let d = detail.${np}.${h}.deviation; in lib.optional (d != { }) d) (attrNames detail.${np})) (attrNames detail);
+
+      missing = isOn: where: detail: concatMap (np:
+        lib.optionals (isOn np) (concatMap (h:
           lib.optional (!detail.${np}.${h}.defined)
             (err "missing" (where np h) (M "compiler.missing_value" { file = where np h; primitive = np; inherit host; ref = "${np}.${h}"; }))
         ) (attrNames detail.${np}))
       ) (attrNames detail);
 
+      # `needs`: every node that is on needs its dependencies on at the same place.
+      needsErrors = file: level: isOn: concatMap (np:
+        map (m: err "dependency" file (M "compiler.dependency" { inherit file host; node = np; needs = m; }))
+          (filter (m: !(isOn m)) byName.${np}.needs)
+      ) (filter (n: isOn n && byName.${n}.level == level) (attrNames byName));
+
       # A spec for a primitive that is off has no effect.
-      dead = file: rev: except: concatMap (np:
-        let extra = attrNames (removeAttrs rev.values.${np} except); in
-        lib.optional (!(on np) && extra != [ ])
-          (warn file (M "compiler.dead_spec" { inherit file host; primitive = np; slots = names extra; }))
+      dead = file: rev: isOn: concatMap (np:
+        lib.optional (!(isOn np) && (rev.values.${np} or { }) != { })
+          (warn file (M "compiler.dead_spec" { inherit file host; primitive = np; slots = names (attrNames rev.values.${np}); }))
       ) (attrNames rev.values);
 
       ofUser = u: spec:
@@ -388,68 +483,88 @@ let
           where = fileOf { inherit host; user = u; };
           fileU = where "user";
           fileUH = where "user@host";
-          revU = checkFile { kind = "user"; file = fileU; data = spec.data or { }; inherit byName where; };
-          revUH = checkFile { kind = "user@host"; file = fileUH; data = spec.dataOnHost or { }; inherit byName where; };
-          setsU = expand { sets = cs.checked; roots = revU.sets; attachedIn = fileU; };
-          setsUH = expand { sets = cs.checked; roots = revUH.sets; attachedIn = fileUH; };
-          ownSets = setsU.list ++ filter (c: !(elem c.name (map (x: x.name) setsU.list))) setsUH.list;
+          revU = checkFile { kind = "user"; file = fileU; data = spec.data or { }; inherit byName nodes where; };
+          revUH = checkFile { kind = "user@host"; file = fileUH; data = spec.dataOnHost or { }; inherit byName nodes where; };
+          ownRoots = map (n: { name = n; file = fileU; }) revU.use ++ map (n: { name = n; file = fileUH; }) revUH.use;
+          ownCuts = revU.off ++ revUH.off;
+          tree = walk { inherit nodes; roots = hostRoots ++ ownRoots; cuts = revHost.off ++ ownCuts; };
+          ownTree = walk { inherit nodes; roots = ownRoots; cuts = revHost.off ++ ownCuts; };
+          reached = tree.reached;
+          on = n: isPrimLike n && reached ? ${n} && (levelOfNode n == "user" || hostOn n);
 
-          # User scope: default < sets (the host's and theirs) < user file < user@host file
-          detail = lib.mapAttrs (np: p:
-            lib.mapAttrs (h: s: resolveSlot {
-              inherit np h s;
-              ownFile = where (fileKindOf s.scope);
-              layersIn = fromSets cs.checked (hostSets.list ++ ownSets) np h
-                ++ fromFile 2 revU fileU np h
-                ++ fromFile 3 revUH fileUH np h;
-            }) (slotsOf isUser p)
-          ) byName;
+          # A user cuts only user-level nodes (DESIGN §4.3).
+          cutsHost = concatMap (f: map (n: err "scope" f (M "compiler.user_cuts_host" { file = f; name = n; host_file = hostFile; }))
+            (filter (n: isPrimLike n && levelOfNode n == "host") (if f == fileU then revU.off else revUH.off))) [ fileU fileUH ];
 
-          # What their sets ask of host scope is a requirement, not an order.
-          requirements = concatMap (c:
+          # What their own sets bring at host level is a requirement, not an order.
+          nodeRequirements = map (n:
+            let r = ownTree.reached.${n}; in
+            err "requirement" r.file (M "compiler.node_requirement" { file = r.file; node = n; path = arrow r.via; inherit host; host_file = hostFile; })
+          ) (filter (n: isPrimLike n && levelOfNode n == "host" && !(hostOn n)) (attrNames ownTree.reached));
+          valueRequirements = concatMap (s:
             concatMap (np:
               concatMap (h:
                 let
-                  s = byName.${np}.slots.${h};
-                  asked = cs.checked.${c.name}.values.${np}.${h};
+                  sl = byName.${np}.slots.${h};
+                  asked = cs.checked.${s}.values.${np}.${h};
                   has = hostValues.${np}.${h};
-                  met = if isUnion s then lib.all (x: elem x has) asked else has == asked;
+                  met = if isUnion sl then lib.all (x: elem x has) asked else has == asked;
+                  r = ownTree.reached.${s};
                 in
-                lib.optional (s.scope == "host" && !met)
-                  (err "requirement" c.attachedIn (M "compiler.requirement" {
-                    file = c.attachedIn; set = head c.via;
-                    through = lib.optionalString (length c.via > 1) (M "compiler.through" { path = concatStringsSep " → " c.via; });
-                    ref = "${np}.${h}"; asked = toJSON asked; inherit host; has = toJSON has; host_file = hostFile;
+                lib.optional (sl.scope == "host" && !met)
+                  (err "requirement" r.file (M "compiler.requirement" {
+                    file = r.file; set = s; path = arrow r.via; ref = "${np}.${h}"; asked = toJSON asked; inherit host; has = toJSON has; host_file = hostFile;
                   }))
-              ) (attrNames cs.checked.${c.name}.values.${np})
-            ) (attrNames cs.checked.${c.name}.values)
-          ) ownSets;
+              ) (attrNames cs.checked.${s}.values.${np})
+            ) (filter (np: byName ? ${np}) (attrNames cs.checked.${s}.values))
+          ) (filter (s: cs.checked ? ${s} && !(hostReached ? ${s})) (attrNames ownTree.reached));
+
+          detail = lib.mapAttrs (np: p:
+            lib.mapAttrs (h: s: resolveSlot {
+              inherit cs np h s;
+              ownFile = where (fileKindOf s.scope);
+              layersIn = fromSets cs reached np h ++ fromFile 2 revU fileU np h ++ fromFile 3 revUH fileUH np h;
+            }) (lib.filterAttrs (_: s: s.scope != "host") p.slots)
+          ) byName;
         in {
-          errors = revU.errors ++ revUH.errors ++ setsU.errors ++ setsUH.errors
-            ++ errorsOf detail
-            ++ missing (np: h: where (fileKindOf byName.${np}.slots.${h}.scope)) detail ++ requirements;
-          warnings = dead fileUH revUH [ ] ++ warningsOf detail;
-          sets = ownSets;
-          inherit detail;
+          errors = revU.errors ++ revUH.errors ++ cutsHost ++ nodeRequirements ++ valueRequirements
+            ++ slotErrors detail
+            ++ missing on (np: h: where (fileKindOf byName.${np}.slots.${h}.scope)) detail
+            ++ needsErrors fileU "user" on;
+          warnings = dead fileUH revUH on ++ deadCuts fileU revU tree ++ deadCuts fileUH revUH tree;
+          inherit detail tree reached on;
+          use = revU.use ++ revUH.use;
+          off = ownCuts;
+          active = filter on (attrNames reached);
+          deviations = deviationsOf detail;
           values = lib.mapAttrs (_: lib.mapAttrs (_: r: r.value)) detail;
+          files = { user = fileU; "user@host" = fileUH; };
         };
       perUser = lib.mapAttrs ofUser users;
       fromAll = field: concatMap (u: perUser.${u}.${field}) (attrNames perUser);
+      anyUserOn = n: lib.any (u: perUser.${u}.on n) (attrNames perUser);
     in {
-      errors = loadErrors ++ validateCatalog catalog
-        ++ leaks { inherit catalog host; users = if isNameList (hd.users or null) then hd.users else [ ]; }
-        ++ frame ++ cs.errors ++ revHost.errors ++ hostSets.errors
-        ++ errorsOf hostDetail
-        ++ missing (_: _: hostFile) hostDetail
+      errors = loadErrors ++ validateCatalog catalog ++ conformanceReport.errors
+        ++ leaks { catalog = prims; inherit host; users = hostUsers; }
+        ++ frame ++ cs.errors ++ revHost.errors
+        ++ slotErrors hostDetail
+        ++ missing (np: hostOn np || anyUserOn np) (_: _: hostFile) hostDetail
+        ++ needsErrors hostFile "host" hostOn
         ++ fromAll "errors";
-      warnings = dead hostFile revHost [ enable ] ++ warningsOf hostDetail ++ fromAll "warnings";
+      warnings = conformanceReport.warnings ++ dead hostFile revHost (n: hostOn n || anyUserOn n) ++ deadCuts hostFile revHost hostTree ++ fromAll "warnings";
       host = hostValues;
       users = lib.mapAttrs (_: x: x.values) perUser;
+      on = filter hostOn (attrNames hostReached);
+      usersOn = lib.mapAttrs (_: x: x.active) perUser;
       detail = {
         host = hostDetail;
-        hostSets = hostSets.list;
-        users = lib.mapAttrs (_: x: { inherit (x) detail sets; }) perUser;
+        tree = hostTree;
+        use = revHost.use;
+        off = revHost.off;
+        deviations = deviationsOf hostDetail;
+        users = perUser;
         sets = cs.checked;
+        inherit kindOfNode;
       };
     };
 
@@ -476,7 +591,7 @@ let
       hostFile = fileOf { inherit host; } "host";
       hasHost = exists hostFile;
       hostData = if hasHost then read hostFile else { users = [ ]; };
-      userNames = let u = hostData.users or null; in if isNameList u then u else [ ];
+      userNames = nameList (hostData.users or null);
       fileU = u: fileOf { inherit host; user = u; } "user";
       fileUH = u: fileOf { inherit host; user = u; } "user@host";
     in {
@@ -487,14 +602,14 @@ let
         dataOnHost = if exists (fileUH u) then read (fileUH u) else { };
       });
       loadErrors =
-        lib.optional (!hasHost)
-          (err "missing" hostFile (M "compiler.no_host_file" { file = hostFile; }))
+        lib.optional (!hasHost) (err "missing" hostFile (M "compiler.no_host_file" { file = hostFile; }))
         ++ concatMap (u: lib.optional (!(exists (fileU u)))
           (err "missing" hostFile (M "compiler.no_user_file" { file = hostFile; user = u; missing = fileU u; }))) userNames;
     };
 
   # ---------------------------------------------------------------------------
-  # Implementation: mounts a half without what identifies the host or the user.
+  # Implementation: mounts a half without what identifies the host or the user, and
+  # only if its node is on.
   forbidden = [ "host" "username" "osConfig" "nixosConfig" "specialArgs" ];
 
   wrap = { path, on }:
@@ -517,31 +632,29 @@ let
           in
           if extra != [ ] then
             throw (format (err "shape" where (M "compiler.half_returns" { file = where; key = head extra; })))
-          else { config = lib.mkIf (on args.config) r; })
-        (asked // { config = false; }));
+          else { config = lib.mkIf on r; })
+        asked);
 
-  option = s: mkOption {
-    type = s.type;
-    readOnly = true;
-    description = s.description or "";
-  };
+  option = s: mkOption { type = s.type; readOnly = true; description = s.description or ""; };
   optionsOf = cat: keep: lib.listToAttrs (map (p:
     lib.nameValuePair p.name (lib.mapAttrs (_: option) (lib.filterAttrs (_: s: keep s.scope) p.slots))
   ) cat);
-  onOf = p: config: config.${namespace}.${p.name}.${enable};
+  # Every half of the catalog, with its node: primitives and the nodes they own.
+  halvesIn = cat: half: concatMap (p:
+    lib.optional (p ? ${half}) { node = p.name; path = p.${half}; }
+    ++ concatMap (o: lib.optional (o ? ${half}) { node = o.id; path = o.${half}; }) (attrValues p.owns)
+  ) cat;
+  onList = mkOption { type = types.listOf types.str; readOnly = true; description = "Nodes that are on here."; };
 
   # NixOS module from a resolved spec.
   nixosModule = { catalog, resolved }: {
     _file = "nixctl/nix/compiler";
-    imports = map (p: wrap { path = p.nixos; on = onOf p; }) (filter (p: p ? nixos) catalog);
+    imports = map (x: wrap { path = x.path; on = elem x.node resolved.on; }) (halvesIn catalog "nixos");
     options.${namespace} = optionsOf catalog (sc: sc == "host") // {
-      host.users = mkOption {
-        type = types.listOf types.str;
-        readOnly = true;
-        description = "Users this host hosts.";
-      };
+      host.users = mkOption { type = types.listOf types.str; readOnly = true; description = "Users this host hosts."; };
+      on = onList;
       users = mkOption {
-        type = types.attrsOf (types.submodule { options = optionsOf catalog (sc: sc != "host"); });
+        type = types.attrsOf (types.submodule { options = optionsOf catalog (sc: sc != "host") // { on = onList; }; });
         readOnly = true;
         description = "User-scope values of each hosted user, resolved for this host.";
       };
@@ -549,22 +662,23 @@ let
     config = {
       ${namespace} = resolved.host // {
         host.users = attrNames resolved.users;
-        users = resolved.users;
+        on = resolved.on;
+        users = lib.mapAttrs (u: v: v // { on = resolved.usersOn.${u}; }) resolved.users;
       };
       warnings = map (w: w.message) resolved.warnings;
     };
   };
 
-  # Home Manager module: sees the host-scope values (read only) and its own.
+  # Home Manager module: the host-scope values (read only), its own, and its nodes.
   homeModule = { catalog, resolved, host, user }:
     if !(resolved.users ? ${user}) then
       let file = fileOf { inherit host; } "host"; in
       throw (format (err "hosting" file (M "compiler.not_hosted" { inherit file user; key = "users"; users = names (attrNames resolved.users); })))
     else {
       _file = "nixctl/nix/compiler";
-      imports = map (p: wrap { path = p.home; on = onOf p; }) (filter (p: p ? home) catalog);
-      options.${namespace} = optionsOf catalog (_: true);
-      config.${namespace} = lib.mapAttrs (np: v: v // resolved.users.${user}.${np}) resolved.host;
+      imports = map (x: wrap { path = x.path; on = elem x.node resolved.usersOn.${user}; }) (halvesIn catalog "home");
+      options.${namespace} = optionsOf catalog (_: true) // { on = onList; };
+      config.${namespace} = lib.mapAttrs (np: v: v // resolved.users.${user}.${np}) resolved.host // { on = resolved.usersOn.${user}; };
     };
 
   # ---------------------------------------------------------------------------
@@ -573,71 +687,97 @@ let
   toContract = {
     error = e: { inherit (e) code file; message = format e; };
     warning = w: { inherit (w) file message; };
-    slot = r: {
-      value = r.value;
-      defined = r.defined;
-      layers = map (c: { inherit (c) level value wins source; }) r.layers;
-    };
+    slot = r: { inherit (r) value defined layers; };
     values = lib.mapAttrs (_: lib.mapAttrs (_: toContract.slot));
-    attached = c: { inherit (c) name via; attached_in = c.attachedIn; };
+    tree = kindOfNode: on: t: map (n: { name = n; kind = kindOfNode n; inherit (t.reached.${n}) via file; on = on n; }) (attrNames t.reached);
+    cuts = t: map (c: { node = c.name; inherit (c) via file; }) t.cutHits;
+    sets = kindOfNode: t: map (n: { name = n; via = t.reached.${n}.via; attached_in = t.reached.${n}.file; })
+      (filter (n: kindOfNode n == "set") (attrNames t.reached));
   };
 
   graph = hosts:
     let
-      byName = lib.listToAttrs (map (p: lib.nameValuePair p.name p) (filter (p: p ? name) catalog));
-      perHost = lib.genAttrs hosts (h:
-        let d = diagnose (load h); in {
+      prims = filter (p: p ? name) catalog;
+      byName = lib.listToAttrs (map (p: lib.nameValuePair p.name p) prims);
+      diagnosed = lib.genAttrs hosts (h: diagnose (load h));
+      perHost = lib.mapAttrs (h: d:
+        let k = d.detail.kindOfNode; in {
           ok = d.errors == [ ];
           errors = map toContract.error d.errors;
           warnings = map toContract.warning d.warnings;
           file = fileOf { host = h; } "host";
           users = attrNames d.users;
-          active = filter (np: (d.host.${np}.${enable} or false) == true) (attrNames d.host);
-          sets = map toContract.attached d.detail.hostSets;
+          use = d.detail.use;
+          off = d.detail.off;
+          active = d.on;
+          tree = toContract.tree k (n: elem n d.on) d.detail.tree;
+          cuts = toContract.cuts d.detail.tree;
+          deviations = d.detail.deviations;
+          sets = toContract.sets k d.detail.tree;
           values = toContract.values d.detail.host;
           user_values = lib.mapAttrs (u: x: {
-            files = { user = fileOf { host = h; user = u; } "user"; "user@host" = fileOf { host = h; user = u; } "user@host"; };
-            sets = map toContract.attached x.sets;
+            inherit (x) files use off active deviations;
+            tree = toContract.tree k x.on x.tree;
+            cuts = toContract.cuts x.tree;
+            sets = toContract.sets k x.tree;
             values = toContract.values x.detail;
           }) d.detail.users;
-        });
-      cs = checkSets { inherit byName setData; };
+        }) diagnosed;
+
+      cs = checkSets { inherit byName setData; nodes = nodesOf catalog // lib.mapAttrs (_: _: { node = "set"; use = [ ]; off = [ ]; }) setData; };
+      # Who uses each set, and what each of them cuts below it (DESIGN §6).
+      attachers = s: concatMap (h:
+        let hv = perHost.${h}; in
+        lib.optional (lib.any (x: x.name == s) hv.sets) { host = h; user = null; cuts = map (c: c.node) (filter (c: elem s c.via) hv.cuts); }
+        ++ concatMap (u:
+          let uv = hv.user_values.${u}; in
+          lib.optional (lib.any (x: x.name == s && x.attached_in != hv.file) uv.sets)
+            { host = h; user = u; cuts = map (c: c.node) (filter (c: elem s c.via) uv.cuts); }
+        ) hv.users
+      ) hosts;
+      usage = lib.mapAttrs (s: _: attachers s) cs.checked;
+      cutByAll = s: let a = usage.${s}; in
+        if a == [ ] then [ ] else filter (n: lib.all (x: elem n x.cuts) a) (lib.unique (concatMap (x: x.cuts) a));
+      suggestions =
+        concatMap (s: map (n: { code = "drop_member"; set = s; node = n; message = M "compiler.suggest_drop" { set = s; node = n; file = setFile s; }; }) (cutByAll s)) (attrNames cs.checked)
+        ++ map (s: { code = "unused_set"; set = s; message = M "compiler.suggest_unused" { set = s; file = setFile s; }; })
+          (filter (s: usage.${s} == [ ] && !(lib.any (o: elem s cs.checked.${o}.use) (attrNames cs.checked))) (attrNames cs.checked));
     in {
       schema = 1;
       generator = "nixctl compiler";
-      inherit namespace files;
+      inherit namespace files suggestions;
+      conformance = conformanceReport.summary;
       frame_keys = lib.mapAttrs (_: fk: fk.frame) fileKinds;
       accepts = lib.mapAttrs (_: fk: fk.accepts) fileKinds;
       catalog = map (p: {
-        name = p.name;
-        kind = p.kind;
-        path = p.path;
+        inherit (p) name kind path needs level;
         description = p.description or "";
         halves = lib.optional (p ? nixos) "system" ++ lib.optional (p ? home) "user";
+        owns = map (o: {
+          name = o.id; inherit (o) kind level; into = o.into or null; description = o.description or "";
+          halves = lib.optional (o ? nixos) "system" ++ lib.optional (o ? home) "user";
+        }) (attrValues p.owns);
         slots = lib.mapAttrs (_: s: {
           inherit (s) scope merge;
           type = s.type.description or "?";
           required = !(s ? default);
           description = s.description or "";
         } // lib.optionalAttrs (s ? default) { inherit (s) default; }) p.slots;
-      }) (filter (p: p ? name) catalog);
+      }) prims;
       sets = lib.mapAttrs (s: r: {
         path = setFile s;
         description = setData.${s}.description or "";
-        includes = r.sets;
-        values = r.values;
+        inherit (r) use off values;
+        used_by = usage.${s};
       }) cs.checked;
       hosts = perHost;
     };
 in
 {
-  inherit catalog diagnose resolve validateCatalog wrap nixosModule homeModule graph load;
+  inherit catalog diagnose resolve validateCatalog wrap nixosModule homeModule graph load debtOf;
   # A declaration as the compiler reads it (what `catalog` holds), for tests and tools.
   declare = normalizePrimitive;
 
   nixos = host: nixosModule { inherit catalog; resolved = resolve (load host); };
-  home = host: user: homeModule {
-    inherit catalog host user;
-    resolved = resolve (load host);
-  };
+  home = host: user: homeModule { inherit catalog host user; resolved = resolve (load host); };
 }

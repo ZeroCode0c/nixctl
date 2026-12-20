@@ -57,7 +57,7 @@ nixctl gestiona el clon del flake que indiquen `programs.nixctl.repo` (Home Mana
 | `nixctl watch --current` | Sigue la acción en curso (eventos NDJSON) |
 | `nixctl runs`, `stats`, `generations`, `hosts`, `host set NOMBRE` | Historial, almacenamiento, generaciones, perfiles |
 | `nixctl graph [EQUIPO [PRIMITIVA]]`, `check`, `explain EQUIPO P.H` | El grafo de configuración, si el flake lo publica (con `nixctl.lib.compiler`, SPEC §16): de qué está hecho cada equipo y por qué |
-| `nixctl spec set\|add\|attach … --yes` | Edita los archivos de especificación del grafo; un cambio que rompe la compilación se deshace |
+| `nixctl spec set\|add\|attach\|off … --yes` | Edita los archivos de especificación del grafo (`off` corta un nodo a cualquier profundidad); un cambio que rompe la compilación se deshace |
 
 Todos los comandos aceptan `--json`. Códigos de salida: 0 bien, 1 el plan tiene bloqueos, 2 error.
 

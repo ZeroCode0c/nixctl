@@ -4,8 +4,7 @@
   kind = "service";
   description = "A container engine.";
   slots = {
-    enable = { scope = "host"; type = lib.types.bool; default = false; description = "Runs here."; };
-    access = { scope = "user"; type = lib.types.bool; default = true; };
+    access = { scope = "user"; type = lib.types.bool; default = true; description = "Can use it."; };
     extra = { scope = "user"; type = lib.types.listOf lib.types.str; default = [ ]; merge = "union"; };
   };
 }

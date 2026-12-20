@@ -792,48 +792,66 @@ already makes it fast, and every edit changes it.
   "namespace": "nixctl",
   "files": {"host": "hosts/{host}/host.toml", "user": "users/{user}/user.toml",
             "user@host": "users/{user}/on/{host}.toml", "set": "sets/{set}.toml"},
-  "frame_keys": {"host": ["users", "sets"], "user": ["sets"], "user@host": ["sets"],
-                 "set": ["sets", "description"]},
+  "frame_keys": {"host": ["users", "use", "off"], "user": ["use", "off"], "user@host": ["use", "off"],
+                 "set": ["use", "off", "description"]},
   "accepts": {"host": ["host"], "user": ["user"], "user@host": ["user", "user@host"],
               "set": ["host", "user", "user@host"]},
   "catalog": [{
-    "name": "docker", "kind": "service", "path": "modules/services/docker",
-    "description": "…", "halves": ["system", "user"],
-    "slots": {"enable": {"scope": "host", "type": "boolean", "required": false,
-                         "merge": "single", "default": false, "description": "…"}}
+    "name": "engine", "kind": "service", "path": "modules/engine", "level": "host",
+    "description": "…", "halves": ["system"], "needs": [],
+    "owns": [{"name": "engine/wipe", "kind": "fragment", "level": "user", "into": "shell",
+              "description": "…", "halves": ["user"]}],
+    "slots": {"access": {"scope": "user", "type": "boolean", "required": false,
+                         "merge": "single", "default": true, "description": "…"}}
   }],
-  "sets": {"studio": {"path": "sets/studio.toml", "description": "…",
-                      "includes": ["base"], "values": {"packages": {"user": ["gimp"]}}}},
+  "sets": {"studio": {"path": "sets/studio.toml", "description": "…", "use": ["engine", "base"],
+                      "off": [], "values": {"engine": {"extra": ["gimp"]}},
+                      "used_by": [{"host": "desktop", "user": null, "cuts": ["tui/aliases"]}]}},
   "hosts": {"desktop": {
     "ok": true, "file": "hosts/desktop/host.toml",
     "errors": [{"code": "scope", "file": "hosts/desktop/host.toml", "message": "error[scope]: …"}],
     "warnings": [{"file": "…", "message": "…"}],
-    "users": ["alice"], "active": ["docker", "packages"],
+    "users": ["alice"], "use": ["studio"], "off": ["tui/aliases"],
+    "active": ["engine", "tui"],
+    "tree": [{"name": "studio", "kind": "set", "via": ["studio"], "file": "hosts/desktop/host.toml", "on": false}],
+    "cuts": [{"node": "tui/aliases", "via": ["studio", "base", "tui", "tui/aliases"], "file": "hosts/desktop/host.toml"}],
+    "deviations": [{"ref": "engine.x", "value": 2, "set": "studio", "set_value": 1, "file": "hosts/desktop/host.toml"}],
     "sets": [{"name": "studio", "via": ["studio"], "attached_in": "hosts/desktop/host.toml"}],
-    "values": {"docker": {"enable": Slot}},
-    "user_values": {"alice": {"files": {"user": "…", "user@host": "…"}, "sets": [SetUse], "values": {"docker": {"access": Slot}}}}
-  }}
+    "values": {"engine": {}},
+    "user_values": {"alice": {"files": {"user": "…", "user@host": "…"}, "use": [], "off": [],
+                              "active": ["engine", "tui"], "tree": [Node], "cuts": [Cut], "deviations": [Deviation],
+                              "sets": [SetUse], "values": {"engine": {"access": Slot}}}}
+  }},
+  "suggestions": [{"code": "unused_set", "set": "old", "message": "…"}],
+  "conformance": {"files": 80, "in_primitives": 10, "pending": 70, "debt": 27, "by_kind": {"program": 28}}
 }
 ```
 
 - `files`: where each kind of spec file lives (`{host}`, `{user}`, `{set}` are
-  replaced). `frame_keys`: keys of the file itself rather than of a primitive;
-  the one that attaches sets is `sets`. `accepts`: which slot scopes a
-  file of that kind may write.
-- `kind` ∈ `fact | policy | package | program | service`. `scope` ∈
-  `host | user | user@host`. `merge` ∈ `single` (the highest layer wins) |
-  `union` (lists: every layer adds its items, without repeats).
-- `Slot` = `{"value", "defined": bool, "layers": [Layer…]}`, layers from lowest
-  to highest. `Layer` = `{"level", "value", "wins": bool, "source"}`; levels are
-  0 default < 1 set < 2 the machine's or user's own file < 3 the user's file for
-  this machine. `source` is `{"kind": "default"}`, `{"kind": "file", "path"}`
-  or `{"kind": "set", "path", "set", "via": [names…], "attached_in"}`: `via`
-  is the path of sets that brought it (`["studio", "base"]`: attached `studio`,
-  which includes `base`).
+  replaced). `frame_keys`: keys of the file itself rather than of a primitive:
+  `use` (the nodes it uses) and `off` (the nodes it cuts). `accepts`: which slot
+  scopes a file of that kind may write.
+- Nodes are sets, primitives and the nodes primitives own (`<primitive>/<name>`),
+  each name unique. `level`: where a node is switched, `host` (it has a system
+  half) or `user`. `active`: nodes on for the host (for a user: `user_values.<u>.active`).
+- `tree`: every node reachable from `use`, with the first path to it (`via`) and
+  the file that started that path. `cuts`: every place a cut stopped a path.
+  `deviations`: values the own file decides against its sets. `used_by`: who
+  uses a set and what each of them cuts below it.
+- `kind` ∈ `fact | policy | package | program | service | setting` (owned:
+  `fragment | effect`). `scope` ∈ `host | user | user@host`. `merge` ∈ `single`
+  (the nearest decides) | `union` (lists: every layer adds its items).
+- `Slot` = `{"value", "defined": bool, "layers": [Layer…]}`. `Layer` =
+  `{"level", "value", "wins": bool, "source"}`; levels are 0 default < 1 set
+  < 2 own file < 3 the user's file for this machine. `source` is
+  `{"kind": "default"}`, `{"kind": "file", "path"}` or `{"kind": "set", "path",
+  "set", "via", "attached_in"}`.
+- `suggestions[].code` ∈ `drop_member` (everyone who uses the set cuts that
+  node) | `unused_set`. `conformance` is null unless the flake asks for it (§16.3).
 - `errors[].code` ∈ `scope | unknown | shape | type | missing | catalog |
-  visibility | hosting | requirement | conflict | cycle`; `message` is the
-  compiler's own text, in the language the flake chose (§16.4). A host with
-  errors does not build.
+  visibility | hosting | requirement | conflict | cycle | dependency |
+  conformance`; `message` is the compiler's own text, in the language the flake
+  chose (§16.4). A host with errors does not build.
 
 ### 15.3 Views
 
@@ -858,12 +876,13 @@ A user-scope slot needs `--user` unless the machine hosts exactly one user.
 | `set` | `P.S VALUE` | `[P] S = VALUE`; VALUE is a TOML literal (`true`, `3`, `"x"`, `["a"]`), anything else a string |
 | `unset` | `P.S` | removes `S` (and `[P]` if nothing is left in it) |
 | `add` / `remove` | `P.S ITEM` | adds / removes ITEM in the file's own list; only for list slots. `remove` of an item that comes from elsewhere is refused (`graph_noop`), pointing at `explain` |
-| `attach` / `detach` | `SET` | adds / removes SET in the top-level `sets` list |
+| `attach` / `detach` | `NODE` | adds / removes NODE (a set or a primitive) in the top-level `use` list |
+| `off` / `on` | `NODE` | adds / removes NODE (any node, at any depth) in the top-level `off` list; a user may not cut a host-level node (`graph_wrong_scope`) |
 
 Before writing: the target must exist (`graph_unknown_host`, a user must be
 hosted somewhere, `graph_unknown_user`), the slot must exist and its scope be in
 `accepts` for that kind of file (`graph_wrong_scope`, saying where it goes),
-`attach` needs an existing set and not itself. An edit that would change
+`attach`, `detach`, `off` and `on` need an existing node, and a set may not use itself. An edit that would change
 nothing is `graph_noop`.
 
 Without `--yes` nothing is written: the unified diff is printed (`--json`:
@@ -892,6 +911,8 @@ protects files the line scanner misreads (dotted keys, inline tables, a
 
 ## 16. Configuration compiler (`nix/compiler`, owner F)
 
+Design and philosophy, which every change must follow: `docs/DESIGN.es.md`.
+
 The compiler turns a flake's primitives and spec files into NixOS and Home
 Manager modules and into the graph of §15. A flake is one *instance*: it says
 which primitives it has and keeps their spec files; the rules, the checks and
@@ -903,9 +924,10 @@ their tests live here.
 c = nixctl.lib.compiler {
   lib = nixpkgs.lib;
   root = ./.;                 # where the spec files are
-  primitives = [ ./modules/services/docker ];
+  primitives = [ ./modules/services/engine ./modules/programs/tui ];
   namespace = "my";           # options: my.<primitive>.<slot>   (default "nixctl")
   language = "es";            # messages; "en" by default, unknown → "en"
+  conformance = { modules = [ ./modules ]; pending = ./pending.toml; };  # optional
 };
 # NixOS:         modules = [ (c.nixos "desktop") … ];
 # Home Manager:  modules = [ (c.home "desktop" "alice") … ];
@@ -914,65 +936,85 @@ c = nixctl.lib.compiler {
 
 Also exported, for tests and tools: `catalog`, `declare`, `load`, `diagnose`
 (pure, never throws), `resolve` (throws every error at once), `validateCatalog`,
-`wrap`, `nixosModule`, `homeModule`.
+`wrap`, `nixosModule`, `homeModule`, `debtOf`.
 
-### 16.2 One vocabulary
+### 16.2 Declarations and files
 
-Declarations and spec files always use these names; there is no translation of
-configuration, only of messages (§16.4).
+One vocabulary: declarations and spec files always use these names.
 
-A primitive is a directory: `default.nix` is `{ lib }: { name; kind; description;
-slots; }`, and `nixos.nix` / `home.nix` are its halves (both optional). Each slot
-is `{ scope; type; default?; merge?; description?; }`:
+A primitive is a directory: `default.nix` is `{ lib }: { name; kind;
+description; slots; owns?; needs?; }`; `nixos.nix` and `home.nix` are its halves
+(both optional); each owned node `<name>` has its halves in `<name>/nixos.nix`
+and `<name>/home.nix`.
 
 | Key | Values |
 |---|---|
-| `kind` | `fact`, `policy`, `package`, `program`, `service` |
+| `kind` | `fact`, `policy`, `package`, `program`, `service`, `setting` |
+| `slots.<s>` | `{ scope; type; default?; merge?; description?; }` |
 | `scope` | `host`, `user`, `user@host` |
-| `type` | a `lib.types` type |
-| `merge` | `single` (default: the highest layer wins) or `union` (lists only) |
+| `merge` | `single` (default) or `union` (lists only) |
+| `owns.<o>` | `{ kind = "fragment" \| "effect"; into?; description?; }` — node `<name>/<o>` |
+| `needs` | primitives that must be on wherever this one is |
 
-Every primitive has an `enable` slot with a default; with a system half it has
-scope `host`. A name may not be `users`, `sets`, `description` or `host`.
+A primitive with a system half is switched per host; otherwise per user. An
+owned node with a system half needs an origin switched per host. A name may not
+be `users`, `use`, `off`, `description`, `host` or `on`, nor contain `/`; a set
+may not be called like a primitive.
 
 Spec files, under `root`:
 
 | File | Frame keys | Slot scopes it may write | Level |
 |---|---|---|---|
-| `hosts/{host}/host.toml` | `users` (required), `sets` | host | 2 |
-| `users/{user}/user.toml` | `sets` | user | 2 |
-| `users/{user}/on/{host}.toml` | `sets` | user, user@host | 3 |
-| `sets/{set}.toml` | `sets`, `description` | all | 1 |
+| `hosts/{host}/host.toml` | `users` (required), `use`, `off` | host | 2 |
+| `users/{user}/user.toml` | `use`, `off` | user | 2 |
+| `users/{user}/on/{host}.toml` | `use`, `off` | user, user@host | 3 |
+| `sets/{set}.toml` | `use`, `off`, `description` | all | 1 |
 
-Defaults are level 0. Every other key is a `[primitive]` table of slot values.
+Every other key is a `[primitive]` table of slot values.
 
 ### 16.3 Rules
 
-- Every file is checked against the declared slots: unknown primitive or slot,
-  a table that is not one, wrong type, wrong scope (saying which file it goes
-  in). All errors are collected and reported together.
-- Sets are expanded depth first, in order, each once (a diamond counts once),
-  each with the path it came by (`via`). A set's own errors (including unknown
-  includes and cycles, each cycle once) are errors for every host, used or not.
-- Attached to a host, a set applies its host values and gives its user values
-  to every hosted user. Attached to a user, what it asks of host scope is a
-  *requirement*: unmet, it is an error on that host (for `union` lists: every
-  asked item must be there).
-- `single`: the highest level wins; two sets at the top level with different
-  values are a conflict, which the attacher's own file settles; an own file
-  overriding a set warns. `union`: every layer adds its items, without repeats.
-- A required slot (no default) without a value is an error only when its
+- **On is reachable.** A node is on for a host if it is reachable from the
+  host file's `use`; for a user, from the host's `use` plus their own. Sets lead
+  to what they `use`; a primitive leads to the nodes it owns. A set reached by
+  two paths counts once.
+- **Cuts.** `off` removes nodes at any depth: a node is reached if at least one
+  path to it passes no cut; a set's `off` applies only below that set. A user
+  may cut only nodes switched per user. Cutting something nothing brings warns.
+  A node on whose `needs` is off is an error (`dependency`).
+- **Requirements.** A node switched per host that only a user's own `use`
+  brings is not switched on: it is an error until the host uses it. Values a
+  user's own sets give to host-scope slots must match the host's (lists: every
+  item present).
+- **The nearest decides.** Defaults < sets < own file < the user's file for the
+  machine. Among sets, a set beats the sets it contains; two sets that do not
+  contain each other and disagree are a `conflict`, which any file or set above
+  both settles. An own file deciding against its sets is a deviation (in the
+  graph), not a warning. `union` lists add every layer's items.
+- Every file is checked against the declared slots (unknown primitive, slot or
+  node; a table that is not one; wrong type; wrong scope, saying which file it
+  goes in). Sets are checked even when unused; each cycle is reported once. All
+  errors are reported together.
+- A required slot (no default) without a value is an error only where its
   primitive is on. Values for a primitive that is off warn (except in the user
   file, which travels with the user).
-- Halves never receive `host`, `username`, `osConfig`, `nixosConfig` or
-  `specialArgs` (asking for one is an error, and they are removed from the
-  arguments); they may not return `options`, `imports` or `config`; they are
-  mounted under `mkIf <enable>`.
-- Values land in read-only options, `<namespace>.<primitive>.<slot>`; NixOS also
-  gets `<namespace>.host.users` and `<namespace>.users.<user>.<primitive>.<slot>`.
-  Any other module writing them fails, `mkForce` included.
-- Analysis: on each host, no `.nix` file of a primitive may name that host or a
-  user it hosts (as a whole word) or contain `/home/`.
+- **Visibility.** Halves never receive `host`, `username`, `osConfig`,
+  `nixosConfig` or `specialArgs`; they may not return `options`, `imports` or
+  `config`; they are mounted under `mkIf` of their node being on.
+- **Single writer.** Values land in read-only options
+  `<namespace>.<primitive>.<slot>`; NixOS also gets `<namespace>.host.users`,
+  `<namespace>.on` and `<namespace>.users.<user>.{<primitive>.<slot>, on}`, Home
+  Manager `<namespace>.on`. Any other module writing them fails, `mkForce`
+  included.
+- **Analysis.** On each host, no `.nix` file of a primitive may name that host
+  or a user it hosts (as a whole word) or contain `/home/`.
+- **Conformance** (when asked). Every `.nix` file under `conformance.modules` is
+  part of a primitive or listed under `[pending]` in `conformance.pending` as
+  `"<path>" = { kind, debt }` (`kind`: a primitive or owned kind, `glue` or
+  `mixed`). `debt` = how often the file names `host` or `username` in code
+  (comments and attribute paths aside). Unlisted files, a higher debt than
+  recorded, unknown kinds and stale entries are errors; a lower debt warns to
+  record it. The graph's `conformance` sums it up.
 
 ### 16.4 Messages
 
@@ -985,8 +1027,11 @@ code in the graph stays the English one.
 ### 16.5 Tests
 
 `nix/compiler/tests` (run by `tools/test-compiler.sh` and the flake's
-`checks.<system>.compiler`) returns the names of the failing tests. Scope is
-tested exhaustively (every slot of every test primitive in each kind of file,
-against a table written apart from the compiler), precedence over every subset
-of layers, and the whole suite runs in each language. A fixture repo
-(`nix/compiler/tests/repo`) covers files on disk → graph and modules.
+`checks.<system>.compiler`) returns the names of the failing tests. Exhaustive
+where it can be: scope (every slot of every test primitive in each kind of
+file, against a table written apart from the compiler), precedence over every
+subset of layers, and a cut at every node of a nested tree (against an
+independent reachability oracle); the suite runs in each language. A fixture
+repo (`nix/compiler/tests/repo`) covers files on disk → graph and modules, and
+its graph is the CLI's fixture (`tools/make-graph-fixture.sh` →
+`tests/fixtures/graph.json`).

@@ -1,49 +1,52 @@
-# Compiler tests (SPEC §16). Returns the names of the failing tests: [] is success.
-# Run: tools/test-compiler.sh (or `nix build .#checks.<system>.compiler`).
+# Compiler tests (SPEC §16, docs/DESIGN.es.md). Returns the names of the failing tests:
+# [] is success. Run: tools/test-compiler.sh (or `nix build .#checks.<system>.compiler`).
 #
-# Scope tests are exhaustive: every slot of every test primitive is written in each of
-# the four kinds of spec file and compared with the table below, written apart from
-# the compiler. Precedence is exhaustive too: every combination of present layers.
-# The same suite runs with messages in every language the catalogs have.
+# Exhaustive where it can be: every slot of every test primitive in each kind of file
+# (against a table written apart from the compiler), precedence over every subset of
+# layers, and cuts at every node of a nested tree (against a reachability oracle
+# written here, independently). The suite runs in every language the catalogs have.
 { lib }:
 let
   inherit (lib) types;
-  mk = language: import ../. { inherit lib language; root = ./repo; namespace = "t"; primitives = [ ./repo/modules/engine ]; };
+  mkWith = extra: language: import ../. ({ inherit lib language; root = ./repo; namespace = "t"; primitives = [ ./repo/modules/engine ./repo/modules/tui ]; } // extra);
+  mk = mkWith { };
+  # Conformance (DESIGN §8) over repo/modules and repo/legacy, with a given pending list.
+  withPending = file: mkWith { conformance = { modules = [ ./repo/modules ./repo/legacy ]; pending = file; }; } "en";
+  confCodes = file: let c = withPending file; d = c.diagnose (c.load "desktop"); in { errors = map (e: e.code) d.errors; warnings = lib.length d.warnings; };
   C = mk "en";
+  dummy = ./halves/good.nix; # diagnose never imports halves: any path marks one
 
-  # Test primitives: the three scopes and required slots.
+  # Test primitives. a, b, c and n are on per host (system half); t per user.
   a = {
-    name = "a";
-    kind = "service";
+    name = "a"; kind = "service"; nixos = dummy;
     slots = {
-      enable = { scope = "host"; type = types.bool; default = false; };
       e = { scope = "host"; type = types.int; default = 1; };
       u = { scope = "user"; type = types.int; default = 10; };
       ue = { scope = "user@host"; type = types.int; default = 100; };
     };
   };
   b = {
-    name = "b";
-    kind = "program";
+    name = "b"; kind = "program"; nixos = dummy;
     slots = {
-      enable = { scope = "host"; type = types.bool; default = false; };
       required = { scope = "user"; type = types.str; };
       ofHost = { scope = "host"; type = types.str; };
     };
   };
-  # Lists that add up (merge = "union"), host and user.
   c = {
-    name = "c";
-    kind = "package";
+    name = "c"; kind = "package"; nixos = dummy;
     slots = {
-      enable = { scope = "host"; type = types.bool; default = true; };
       list = { scope = "host"; type = types.listOf types.str; default = [ ]; merge = "union"; };
       mine = { scope = "user"; type = types.listOf types.str; default = [ ]; merge = "union"; };
     };
   };
-  fx = [ a b c ];
+  t = {
+    name = "t"; kind = "program"; home = dummy;
+    slots.x = { scope = "user"; type = types.int; default = 0; };
+    owns.al = { kind = "fragment"; into = "shell"; home = dummy; };
+  };
+  n = { name = "n"; kind = "service"; nixos = dummy; needs = [ "a" ]; };
+  fx = [ a b c t n ];
 
-  # The spec's table (SPEC §16.2), independent of the compiler's.
   expectedAccepts = {
     host = [ "host" ];
     user = [ "user" ];
@@ -68,9 +71,10 @@ let
       clean = d: d.errors == [ ];
       only = code: d: codes d == [ code ];
       firstMessage = d: (lib.head d.errors).message;
+      on = d: lib.sort (x: y: x < y) d.on;
+      userOn = d: lib.sort (x: y: x < y) d.usersOn.u;
 
       sample = s: s.default or ({ bool = true; int = 0; str = "x"; listOf = [ ]; }.${s.type.name});
-
       scopeTests = cat: lib.concatMap (p:
         lib.concatMap (h:
           lib.mapAttrsToList (kind: accepts:
@@ -91,19 +95,35 @@ let
               ok = if accepted then !hasScope else hasScope;
             }
           ) expectedAccepts
-        ) (builtins.attrNames p.slots)
+        ) (builtins.attrNames (p.slots or { }))
       ) cat;
 
-      # Evaluates a test module with a wrapped half, as NixOS would.
-      evaluate = { half, on ? true, e ? 1, extra ? [ ] }:
+      # --- cuts at every node of a nested tree, against an independent oracle.
+      # top uses [ mid c ]; mid uses [ a leaf ]; leaf uses [ t ]; t owns t/al.
+      treeSets = { top.use = [ "mid" "c" ]; mid.use = [ "a" "leaf" ]; leaf.use = [ "t" ]; };
+      children = { top = [ "mid" "c" ]; mid = [ "a" "leaf" ]; leaf = [ "t" ]; t = [ "t/al" ]; };
+      below = x: [ x ] ++ lib.concatMap below (children.${x} or [ ]);
+      prims = [ "a" "c" "t" "t/al" ];
+      cutTests = map (cut:
+        let
+          d = diag { host = { use = [ "top" ]; off = [ cut ]; }; sets = treeSets; };
+          want = lib.sort (x: y: x < y) (lib.filter (p: !(lib.elem p (below cut))) prims);
+        in {
+          name = "cut ${cut} in a nested tree -> on: ${lib.concatStringsSep " " want}";
+          ok = clean d && on d == want;
+        }) [ "top" "mid" "leaf" "a" "c" "t" "t/al" ];
+
+      evaluate = { half, isOn ? true, e ? 1, extra ? [ ] }:
         (lib.evalModules {
           specialArgs = { host = "H"; username = "u"; osConfig = { }; };
           modules = [
             (C.nixosModule {
-              catalog = [ (declare a // { nixos = half; }) ];
+              catalog = [ (declare (a // { nixos = half; })) ];
               resolved = {
-                host.a = { enable = on; inherit e; };
+                host.a = { inherit e; };
                 users.u.a = { u = 10; ue = 100; };
+                on = lib.optional isOn "a";
+                usersOn.u = [ ];
                 warnings = [ ];
               };
             })
@@ -115,117 +135,135 @@ let
       gives = v: x: let r = builtins.tryEval (builtins.deepSeq x x); in r.success && r.value == v;
       H = ./halves;
 
-      tests = scopeTests fx ++ scopeTests C.catalog ++ [
-        # --- values and precedence
-        { name = "defaults without spec"; ok = let d = diag { }; in d.host.a.e == 1 && d.users.u.a.u == 10 && d.users.u.a.ue == 100; }
-        { name = "host file beats default"; ok = (diag { host.a.e = 5; }).host.a.e == 5; }
-        { name = "user file beats default"; ok = (diag { user.a.u = 20; }).users.u.a.u == 20; }
-        { name = "user@host file beats user file"; ok = (diag { user.a.u = 20; onHost.a.u = 30; }).users.u.a.u == 30; }
-        { name = "user@host scope only in the user@host file"; ok = (diag { onHost.a.ue = 300; }).users.u.a.ue == 300; }
-        { name = "one user's values do not touch another";
-          ok = let d = diag { users = { u.data.a.u = 20; v.data = { }; }; host.users = [ "u" "v" ]; }; in d.users.u.a.u == 20 && d.users.v.a.u == 10; }
+      tests = scopeTests fx ++ scopeTests C.catalog ++ cutTests ++ [
+        # --- on is reachable (DESIGN §4.1)
+        { name = "nothing used: nothing on"; ok = on (diag { }) == [ ]; }
+        { name = "a primitive used directly is on"; ok = on (diag { host.use = [ "a" ]; }) == [ "a" ]; }
+        { name = "a primitive through a set is on"; ok = on (diag { host.use = [ "s" ]; sets.s.use = [ "a" ]; }) == [ "a" ]; }
+        { name = "through nested sets"; ok = on (diag { host.use = [ "s1" ]; sets = { s1.use = [ "s2" ]; s2.use = [ "a" ]; }; }) == [ "a" ]; }
+        { name = "a set nobody uses turns nothing on"; ok = on (diag { sets.s.use = [ "a" ]; }) == [ ]; }
+        { name = "owned nodes come with their origin"; ok = userOn (diag { host.use = [ "t" ]; }) == [ "t" "t/al" ]; }
+        { name = "a user-level primitive used by the host is on for every user";
+          ok = let d = diag { host = { use = [ "t" ]; users = [ "u" "v" ]; }; users = { u.data = { }; v.data = { }; }; }; in d.usersOn.u != [ ] && d.usersOn.v != [ ]; }
+        { name = "a user uses a user-level primitive: only for them";
+          ok = let d = diag { host.users = [ "u" "v" ]; users = { u.data.use = [ "t" ]; v.data = { }; }; }; in lib.elem "t" d.usersOn.u && d.usersOn.v == [ ]; }
 
-        # --- sets: what they apply, to whom
-        { name = "host set applies its host value"; ok = (diag { host.sets = [ "s" ]; sets.s.a.e = 5; }).host.a.e == 5; }
-        { name = "host set applies its user value to every hosted user";
-          ok = let d = diag { host = { sets = [ "s" ]; users = [ "u" "v" ]; }; users = { u.data = { }; v.data = { }; }; sets.s.a.u = 20; };
-               in d.users.u.a.u == 20 && d.users.v.a.u == 20; }
-        { name = "user set applies its user value"; ok = (diag { user.sets = [ "s" ]; sets.s.a.u = 20; }).users.u.a.u == 20; }
-        { name = "set in the user@host file applies only there"; ok = (diag { onHost.sets = [ "s" ]; sets.s.a.ue = 300; }).users.u.a.ue == 300; }
-        { name = "a set nobody attaches applies nothing"; ok = (diag { sets.s.a.e = 5; }).host.a.e == 1; }
-        { name = "one user's set does not touch another";
-          ok = let d = diag { host.users = [ "u" "v" ]; users = { u.data.sets = [ "s" ]; v.data = { }; }; sets.s.a.u = 20; }; in d.users.u.a.u == 20 && d.users.v.a.u == 10; }
-        { name = "own file beats a set and warns";
-          ok = let d = diag { host = { sets = [ "s" ]; a = { enable = true; e = 7; }; }; sets.s.a.e = 5; }; in d.host.a.e == 7 && clean d && warnings d == 1; }
-        { name = "own file agreeing with the set does not warn"; ok = warnings (diag { host = { sets = [ "s" ]; a = { enable = true; e = 5; }; }; sets.s.a.e = 5; }) == 0; }
+        # --- cuts (DESIGN §4.2, §4.3)
+        { name = "cut on one path of a diamond, reachable by the other: stays on";
+          ok = on (diag { host.use = [ "s1" ]; sets = { s1.use = [ "s2" "s3" ]; s2 = { use = [ "a" ]; off = [ "a" ]; }; s3.use = [ "a" ]; }; }) == [ "a" ]; }
+        { name = "a host cut beats every path"; ok = on (diag { host = { use = [ "s2" "s3" ]; off = [ "a" ]; }; sets = { s2.use = [ "a" ]; s3.use = [ "a" ]; }; }) == [ ]; }
+        { name = "a set cuts one of its own members"; ok = on (diag { host.use = [ "s" ]; sets.s = { use = [ "a" "c" ]; off = [ "a" ]; }; }) == [ "c" ]; }
+        { name = "a set cuts deep inside what it includes"; ok = userOn (diag { host.use = [ "s" ]; sets = { s = { use = [ "k" ]; off = [ "t/al" ]; }; k.use = [ "t" ]; }; }) == [ "t" ]; }
+        { name = "diamond: one path cuts a child, the other does not: the child stays on";
+          ok = userOn (diag { host.use = [ "s1" "s2" ]; sets = { s1 = { use = [ "t" ]; off = [ "t/al" ]; }; s2.use = [ "t" ]; }; }) == [ "t" "t/al" ]
+            && userOn (diag { host.use = [ "s2" "s1" ]; sets = { s1 = { use = [ "t" ]; off = [ "t/al" ]; }; s2.use = [ "t" ]; }; }) == [ "t" "t/al" ]; }
+        { name = "a set's cut applies only below it";
+          ok = on (diag { host.use = [ "s1" "a" ]; sets.s1 = { use = [ "c" "a" ]; off = [ "a" ]; }; }) == [ "a" "c" ]; }
+        { name = "a cut does not change the set itself";
+          ok = (diag { host = { use = [ "s" ]; off = [ "a" ]; }; sets.s.use = [ "a" "c" ]; }).detail.sets.s.use == [ "a" "c" ]; }
+        { name = "a user cuts a user-level node from the host's tree";
+          ok = let d = diag { host = { use = [ "t" ]; users = [ "u" "v" ]; }; users = { u.data.off = [ "t" ]; v.data = { }; }; }; in clean d && d.usersOn.u == [ ] && lib.elem "t" d.usersOn.v; }
+        { name = "a user cuts only a fragment"; ok = userOn (diag { host.use = [ "t" ]; user.off = [ "t/al" ]; }) == [ "t" ]; }
+        { name = "a user cannot cut a host-level node"; ok = only "scope" (diag { host.use = [ "a" ]; user.off = [ "a" ]; }); }
+        { name = "cutting something nothing brings warns"; ok = let d = diag { host.off = [ "c" ]; }; in clean d && warnings d == 1; }
+        { name = "unknown node in use"; ok = only "unknown" (diag { host.use = [ "zzz" ]; }); }
+        { name = "unknown node in off"; ok = only "unknown" (diag { host.off = [ "zzz" ]; }); }
+        { name = "unknown node in a set, even unused"; ok = only "unknown" (diag { sets.s.use = [ "zzz" ]; }); }
+        { name = "use that is not a list"; ok = only "type" (diag { host.use = "a"; }); }
+        { name = "a set called like a primitive"; ok = only "catalog" (diag { sets.a.use = [ ]; }); }
+
+        # --- dependencies
+        { name = "a node whose need is off: error"; ok = only "dependency" (diag { host.use = [ "n" ]; }); }
+        { name = "a node whose need is on: fine"; ok = clean (diag { host.use = [ "n" "a" ]; }); }
+        { name = "cutting a need breaks its dependent, with an error"; ok = only "dependency" (diag { host = { use = [ "s" ]; off = [ "a" ]; }; sets.s.use = [ "n" "a" ]; }); }
+
+        # --- requirements: what a user's sets bring at host level
+        { name = "a user's set brings a host-level node the host lacks"; ok = only "requirement" (diag { user.use = [ "s" ]; sets.s.use = [ "a" ]; }); }
+        { name = "the host has it: fine"; ok = clean (diag { host.use = [ "a" ]; user.use = [ "s" ]; sets.s.use = [ "a" ]; }); }
+        { name = "the requirement names the path"; ok = lib.hasInfix "s1 → s2 → a" (firstMessage (diag { user.use = [ "s1" ]; sets = { s1.use = [ "s2" ]; s2.use = [ "a" ]; }; })); }
+        { name = "a user's set never turns a host-level node on, not even for that user";
+          ok = let d = diag { user.use = [ "s" ]; sets.s.use = [ "a" ]; }; in on d == [ ] && !(lib.elem "a" d.usersOn.u); }
+        { name = "a user's set asks a host value"; ok = only "requirement" (diag { host.use = [ "a" ]; user.use = [ "s" ]; sets.s.a.e = 5; }); }
+        { name = "a user's set asks a host list item that is there"; ok = clean (diag { host = { use = [ "c" ]; c.list = [ "x" "y" ]; }; user.use = [ "s" ]; sets.s.c.list = [ "x" ]; }); }
+
+        # --- values: the nearest decides (DESIGN §5)
+        { name = "defaults"; ok = let d = diag { host.use = [ "a" ]; }; in d.host.a.e == 1 && d.users.u.a.u == 10; }
+        { name = "a set gives a value"; ok = (diag { host.use = [ "s" ]; sets.s = { use = [ "a" ]; a.e = 5; }; }).host.a.e == 5; }
+        { name = "a set beats the sets it contains";
+          ok = let d = diag { host.use = [ "s1" ]; sets = { s1 = { use = [ "s2" ]; a.e = 5; }; s2 = { use = [ "a" ]; a.e = 7; }; }; }; in clean d && d.host.a.e == 5; }
+        { name = "two sets that do not contain each other and disagree: conflict";
+          ok = only "conflict" (diag { host.use = [ "s1" "s2" "a" ]; sets = { s1.a.e = 1; s2.a.e = 2; }; }); }
+        { name = "a set containing both decides the conflict";
+          ok = let d = diag { host.use = [ "p" ]; sets = { p = { use = [ "s1" "s2" "a" ]; a.e = 9; }; s1.a.e = 1; s2.a.e = 2; }; }; in clean d && d.host.a.e == 9; }
+        { name = "the own file decides the conflict"; ok = let d = diag { host = { use = [ "s1" "s2" "a" ]; a.e = 9; }; sets = { s1.a.e = 1; s2.a.e = 2; }; }; in clean d && d.host.a.e == 9; }
+        { name = "the conflict message says where to decide"; ok = lib.hasInfix "hosts/H/host.toml" (firstMessage (diag { host.use = [ "s1" "s2" "a" ]; sets = { s1.a.e = 1; s2.a.e = 2; }; })); }
+        { name = "two agreeing sets: no conflict"; ok = clean (diag { host.use = [ "s1" "s2" "a" ]; sets = { s1.a.e = 3; s2.a.e = 3; }; }); }
+        { name = "the own file beats a set: a deviation, not a warning";
+          ok = let d = diag { host = { use = [ "s" ]; a.e = 7; }; sets.s = { use = [ "a" ]; a.e = 5; }; }; in
+            clean d && d.host.a.e == 7 && warnings d == 0 && d.detail.deviations == [ { ref = "a.e"; value = 7; set_value = 5; set = "s"; file = "hosts/H/host.toml"; } ]; }
+        { name = "the own file agreeing with the set: no deviation"; ok = (diag { host = { use = [ "s" ]; a.e = 5; }; sets.s = { use = [ "a" ]; a.e = 5; }; }).detail.deviations == [ ]; }
+        { name = "a cut set gives no values"; ok = (diag { host = { use = [ "s" "a" ]; off = [ "s" ]; }; sets.s.a.e = 5; }).host.a.e == 1; }
         { name = "the source says which set and by which path";
           ok = let
-            d = diag { host.sets = [ "s1" ]; sets = { s1.sets = [ "s2" ]; s2.a.e = 5; }; };
+            d = diag { host.use = [ "s1" ]; sets = { s1.use = [ "s2" ]; s2 = { use = [ "a" ]; a.e = 5; }; }; };
             w = lib.findFirst (x: x.wins) null d.detail.host.a.e.layers;
           in w.source.set == "s2" && w.source.via == [ "s1" "s2" ] && w.source.attached_in == "hosts/H/host.toml"; }
-
-        # --- composition
-        { name = "a set includes another"; ok = (diag { host.sets = [ "s1" ]; sets = { s1.sets = [ "s2" ]; s2.a.e = 5; }; }).host.a.e == 5; }
-        { name = "diamond: the same set by two paths counts once";
-          ok = let d = diag { host.sets = [ "s1" ]; sets = { s1.sets = [ "s2" "s3" ]; s2.sets = [ "s4" ]; s3.sets = [ "s4" ]; s4.a.e = 5; }; };
-               in clean d && d.host.a.e == 5 && map (x: x.name) d.detail.hostSets == [ "s1" "s2" "s4" "s3" ]; }
-        { name = "two-set cycle: one error"; ok = only "cycle" (diag { sets = { s1.sets = [ "s2" ]; s2.sets = [ "s1" ]; }; }); }
-        { name = "set including itself: one error"; ok = only "cycle" (diag { sets.s1.sets = [ "s1" ]; }); }
-        { name = "three-set cycle attached to the host: one error";
-          ok = only "cycle" (diag { host.sets = [ "s1" ]; sets = { s1.sets = [ "s2" ]; s2.sets = [ "s3" ]; s3.sets = [ "s1" ]; }; }); }
-        { name = "cycle hanging from another set: one error"; ok = only "cycle" (diag { sets = { s0.sets = [ "s1" ]; s1.sets = [ "s2" ]; s2.sets = [ "s1" ]; }; }); }
-        { name = "attaching a set that does not exist"; ok = only "unknown" (diag { host.sets = [ "zzz" ]; }); }
-        { name = "including a set that does not exist, even unused"; ok = only "unknown" (diag { sets.s.sets = [ "zzz" ]; }); }
-        { name = "broken set, even unused"; ok = only "unknown" (diag { sets.s.zzz.enable = true; }); }
-        { name = "sets that is not a list"; ok = only "type" (diag { host.sets = "s"; }); }
-        { name = "description only in sets"; ok = clean (diag { sets.s.description = "hi"; }) && only "unknown" (diag { host.description = "hi"; }); }
-
-        # --- requirements: what a user's set asks of the host
-        { name = "unmet requirement"; ok = only "requirement" (diag { user.sets = [ "s" ]; sets.s.a.enable = true; }); }
-        { name = "met requirement"; ok = clean (diag { host.a.enable = true; user.sets = [ "s" ]; sets.s.a.enable = true; }); }
-        { name = "an unmet requirement does not change the host"; ok = (diag { user.sets = [ "s" ]; sets.s.a.enable = true; }).host.a.enable == false; }
-        { name = "a requirement through composition names the path";
-          ok = let d = diag { user.sets = [ "s1" ]; sets = { s1.sets = [ "s2" ]; s2.a.enable = true; }; }; in only "requirement" d && lib.hasInfix "s1 → s2" (firstMessage d); }
-        { name = "list requirement: included is enough"; ok = clean (diag { host.c.list = [ "x" "y" ]; user.sets = [ "s" ]; sets.s.c.list = [ "x" ]; }); }
-        { name = "list requirement: an item is missing"; ok = only "requirement" (diag { host.c.list = [ "y" ]; user.sets = [ "s" ]; sets.s.c.list = [ "x" ]; }); }
-        { name = "attached to the host, host values apply (no requirement)"; ok = let d = diag { host.sets = [ "s" ]; sets.s.a.enable = true; }; in clean d && d.host.a.enable; }
-
-        # --- conflicts
-        { name = "conflict between host sets"; ok = only "conflict" (diag { host.sets = [ "s1" "s2" ]; sets = { s1.a.e = 1; s2.a.e = 2; }; }); }
-        { name = "conflict between a host set and a user set"; ok = only "conflict" (diag { host.sets = [ "s1" ]; user.sets = [ "s2" ]; sets = { s1.a.u = 1; s2.a.u = 2; }; }); }
-        { name = "two agreeing sets: no conflict"; ok = clean (diag { host.sets = [ "s1" "s2" ]; sets = { s1.a.e = 3; s2.a.e = 3; }; }); }
-        { name = "the own file settles a conflict";
-          ok = let d = diag { host = { sets = [ "s1" "s2" ]; a = { enable = true; e = 9; }; }; sets = { s1.a.e = 1; s2.a.e = 2; }; }; in clean d && d.host.a.e == 9 && warnings d == 2; }
-        { name = "the conflict message says where to decide"; ok = lib.hasInfix "hosts/H/host.toml" (firstMessage (diag { host.sets = [ "s1" "s2" ]; sets = { s1.a.e = 1; s2.a.e = 2; }; })); }
+        { name = "user values: user file beats sets, user@host beats user file";
+          ok = let d = diag { host.use = [ "s" ]; sets.s = { use = [ "a" ]; a.u = 20; }; user.a.u = 30; onHost.a.u = 40; }; in d.users.u.a.u == 40; }
+        { name = "one user's values do not touch another";
+          ok = let d = diag { host = { use = [ "a" ]; users = [ "u" "v" ]; }; users = { u.data.a.u = 20; v.data = { }; }; }; in d.users.u.a.u == 20 && d.users.v.a.u == 10; }
 
         # --- union
         { name = "union of sets and file";
-          ok = let d = diag { host = { sets = [ "s1" "s2" ]; c.list = [ "z" "x" ]; }; sets = { s1.c.list = [ "x" ]; s2.c.list = [ "y" "x" ]; }; }; in clean d && d.host.c.list == [ "x" "y" "z" ]; }
-        { name = "user union from a host set and a user set";
-          ok = (diag { host.sets = [ "s1" ]; user = { sets = [ "s2" ]; c.mine = [ "z" ]; }; sets = { s1.c.mine = [ "x" ]; s2.c.mine = [ "y" ]; }; }).users.u.c.mine == [ "x" "y" "z" ]; }
-        { name = "union: the own file does not warn"; ok = warnings (diag { host = { sets = [ "s" ]; c.list = [ "y" ]; }; sets.s.c.list = [ "x" ]; }) == 0; }
+          ok = let d = diag { host = { use = [ "s1" "s2" ]; c.list = [ "z" "x" ]; }; sets = { s1 = { use = [ "c" ]; c.list = [ "x" ]; }; s2.c.list = [ "y" "x" ]; }; }; in clean d && d.host.c.list == [ "x" "y" "z" ]; }
+        { name = "user union from host sets and user sets";
+          ok = (diag { host.use = [ "s1" ]; user = { use = [ "s2" ]; c.mine = [ "z" ]; }; sets = { s1 = { use = [ "c" ]; c.mine = [ "x" ]; }; s2.c.mine = [ "y" ]; }; }).users.u.c.mine == [ "x" "y" "z" ]; }
         { name = "catalog: union on a type that is not a list"; ok = lib.length (validate [ (a // { slots = a.slots // { e = a.slots.e // { merge = "union"; }; }; }) ]) == 1; }
         { name = "catalog: unknown merge"; ok = lib.length (validate [ (c // { slots = c.slots // { list = c.slots.list // { merge = "sum"; }; }; }) ]) == 1; }
 
         # --- spec errors
-        { name = "unknown primitive"; ok = only "unknown" (diag { host.zzz.enable = true; }); }
+        { name = "unknown primitive table"; ok = only "unknown" (diag { host.zzz.x = true; }); }
         { name = "unknown slot"; ok = only "unknown" (diag { user.a.zzz = 1; }); }
         { name = "primitive that is not a table"; ok = only "shape" (diag { host.a = 3; }); }
-        { name = "value of another type"; ok = only "type" (diag { host.a.e = "five"; }); }
+        { name = "value of another type"; ok = only "type" (diag { host = { use = [ "a" ]; a.e = "five"; }; }); }
         { name = "users missing"; ok = only "missing" (C.diagnose { catalog = map declare fx; host = "H"; hostData = { }; users = { }; }); }
         { name = "users not a list"; ok = only "type" (C.diagnose { catalog = map declare fx; host = "H"; hostData.users = "u"; users = { }; }); }
         { name = "every error at once, from different files"; ok = codes (diag { host.a.u = 1; user.a.e = 1; onHost.zzz = { }; }) == [ "scope" "scope" "unknown" ]; }
         { name = "every error at once, from one file"; ok = lib.sort (x: y: x < y) (codes (diag { host = { a.u = 1; a.e = "x"; zzz = { }; }; })) == [ "scope" "type" "unknown" ]; }
         { name = "the scope message says which file it goes in"; ok = lib.hasInfix "users/u/user.toml" (firstMessage (diag { host.a.u = 1; })); }
+        { name = "cycles: two sets, one error"; ok = only "cycle" (diag { sets = { s1.use = [ "s2" ]; s2.use = [ "s1" ]; }; }); }
+        { name = "cycles: a set including itself"; ok = only "cycle" (diag { sets.s1.use = [ "s1" ]; }); }
+        { name = "cycles: three sets used by the host, one error"; ok = only "cycle" (diag { host.use = [ "s1" ]; sets = { s1.use = [ "s2" ]; s2.use = [ "s3" ]; s3.use = [ "s1" ]; }; }); }
+        { name = "diamond: the same set by two paths, no error"; ok = clean (diag { host.use = [ "s1" ]; sets = { s1.use = [ "s2" "s3" ]; s2.use = [ "s4" ]; s3.use = [ "s4" ]; s4.use = [ "a" ]; }; }); }
+        { name = "description only in sets"; ok = clean (diag { sets.s.description = "hi"; }) && only "unknown" (diag { host.description = "hi"; }); }
 
         # --- required slots count only when the primitive is on
         { name = "required, no value, off: no error"; ok = clean (diag { }); }
-        { name = "required user slot, no value, on: error"; ok = codes (diag { host.b = { enable = true; ofHost = "x"; }; }) == [ "missing" ]; }
-        { name = "required host slot, no value, on: error"; ok = codes (diag { host.b.enable = true; user.b.required = "x"; }) == [ "missing" ]; }
-        { name = "required given in the user file"; ok = clean (diag { host.b = { enable = true; ofHost = "x"; }; user.b.required = "x"; }); }
-        { name = "required given in the user@host file"; ok = clean (diag { host.b = { enable = true; ofHost = "x"; }; onHost.b.required = "x"; }); }
+        { name = "required user slot, on: error"; ok = codes (diag { host = { use = [ "b" ]; b.ofHost = "x"; }; }) == [ "missing" ]; }
+        { name = "required host slot, on: error"; ok = codes (diag { host.use = [ "b" ]; user.b.required = "x"; }) == [ "missing" ]; }
+        { name = "required given"; ok = clean (diag { host = { use = [ "b" ]; b.ofHost = "x"; }; onHost.b.required = "x"; }); }
 
-        # --- dead spec: warns, does not break
-        { name = "host file tunes an off primitive: warning"; ok = let d = diag { host.a.e = 5; }; in clean d && warnings d == 1; }
-        { name = "user@host file tunes an off primitive: warning"; ok = let d = diag { onHost.a.u = 5; }; in clean d && warnings d == 1; }
-        { name = "user file for an off primitive does not warn (the user travels)"; ok = (diag { user.a.u = 5; }).warnings == [ ]; }
-        { name = "tuned primitive that is on: no warning"; ok = (diag { host.a = { enable = true; e = 5; }; }).warnings == [ ]; }
+        # --- dead spec
+        { name = "host file tunes a primitive that is off: warning"; ok = let d = diag { host.a.e = 5; }; in clean d && warnings d == 1; }
+        { name = "user@host file tunes a primitive that is off: warning"; ok = let d = diag { onHost.a.u = 5; }; in clean d && warnings d == 1; }
+        { name = "user file for a primitive that is off: no warning (the user travels)"; ok = (diag { user.a.u = 5; }).warnings == [ ]; }
+        { name = "tuned primitive that is on: no warning"; ok = (diag { host = { use = [ "a" ]; a.e = 5; }; }).warnings == [ ]; }
 
         # --- catalog
-        { name = "fixture catalog without errors"; ok = C.validateCatalog C.catalog == [ ] && validate fx == [ ]; }
-        { name = "catalog: no enable"; ok = lib.length (validate [ (a // { slots = removeAttrs a.slots [ "enable" ]; }) ]) == 1; }
-        { name = "catalog: enable without default"; ok = lib.length (validate [ (a // { slots = a.slots // { enable = { scope = "host"; type = types.bool; }; }; }) ]) == 1; }
+        { name = "fixture catalogs without errors"; ok = C.validateCatalog C.catalog == [ ] && validate fx == [ ]; }
         { name = "catalog: invalid scope"; ok = lib.length (validate [ (a // { slots = a.slots // { e = a.slots.e // { scope = "world"; }; }; }) ]) == 1; }
         { name = "catalog: default of another type"; ok = lib.length (validate [ (a // { slots = a.slots // { e = a.slots.e // { default = "one"; }; }; }) ]) == 1; }
         { name = "catalog: invalid kind"; ok = lib.length (validate [ (a // { kind = "ecosystem"; }) ]) == 1; }
-        { name = "catalog: reserved name"; ok = lib.length (validate [ (a // { name = "users"; }) ]) == 1; }
+        { name = "catalog: reserved name"; ok = lib.length (validate [ (a // { name = "use"; }) ]) == 1; }
+        { name = "catalog: name with a slash"; ok = lib.length (validate [ (a // { name = "a/b"; }) ]) == 1; }
         { name = "catalog: repeated name"; ok = lib.length (validate [ a a ]) == 1; }
-        { name = "catalog: system half with a user-scope enable";
-          ok = lib.length (C.validateCatalog [ (declare (a // { slots = a.slots // { enable = a.slots.enable // { scope = "user"; }; }; }) // { nixos = H + "/good.nix"; }) ]) == 1; }
+        { name = "catalog: unknown need"; ok = lib.length (validate [ (n // { needs = [ "zzz" ]; }) ]) == 1; }
+        { name = "catalog: owned node of an unknown kind"; ok = lib.length (validate [ (t // { owns.al = { kind = "plugin"; }; }) ]) == 1; }
+        { name = "catalog: owned node with a system half under a per-user origin"; ok = lib.length (validate [ (t // { owns.al = { kind = "fragment"; nixos = dummy; }; }) ]) == 1; }
 
         # --- visibility: a half does not see the host or the user
         { name = "good half, on: mounted and reads its slots"; ok = gives "mounted:7" (evaluate { half = H + "/good.nix"; e = 7; }); }
-        { name = "good half, off: not mounted"; ok = gives "not-mounted" (evaluate { half = H + "/good.nix"; on = false; }); }
+        { name = "good half, off: not mounted"; ok = gives "not-mounted" (evaluate { half = H + "/good.nix"; isOn = false; }); }
         { name = "half asking for host: does not compile"; ok = fails (evaluate { half = H + "/asks-host.nix"; }); }
         { name = "half asking for username: does not compile"; ok = fails (evaluate { half = H + "/asks-username.nix"; }); }
         { name = "half asking for osConfig: does not compile"; ok = fails (evaluate { half = H + "/asks-osconfig.nix"; }); }
@@ -240,21 +278,21 @@ let
       ];
 
       # Exhaustive precedence for a user slot (a.u): every combination of present
-      # layers. Oracle: the highest present layer wins (default < set < user file <
-      # user@host file), each with its own value to tell which one won.
+      # layers; the nearest present one wins.
       layerValue = { set = 20; user = 30; onHost = 40; };
       subsets = xs: if xs == [ ] then [ [ ] ] else
         let rest = subsets (lib.tail xs); in rest ++ map (r: [ (lib.head xs) ] ++ r) rest;
       order = [ "set" "user" "onHost" ];
       precedence = map (present:
         let
-          has = n: lib.elem n present;
+          has = x: lib.elem x present;
           d = diag {
-            user = lib.optionalAttrs (has "set") { sets = [ "s" ]; } // lib.optionalAttrs (has "user") { a.u = layerValue.user; };
+            host.use = [ "a" ];
+            user = lib.optionalAttrs (has "set") { use = [ "s" ]; } // lib.optionalAttrs (has "user") { a.u = layerValue.user; };
             onHost = lib.optionalAttrs (has "onHost") { a.u = layerValue.onHost; };
             sets.s.a.u = layerValue.set;
           };
-          want = lib.foldl' (v: n: if has n then layerValue.${n} else v) 10 order;
+          want = lib.foldl' (v: x: if has x then layerValue.${x} else v) 10 order;
         in {
           name = "precedence with [${lib.concatStringsSep " " present}] -> ${toString want}";
           ok = clean d && d.users.u.a.u == want;
@@ -266,31 +304,48 @@ let
   graph = C.graph [ "desktop" "laptop" ];
   repoTests = [
     { name = "graph is JSON"; ok = (builtins.tryEval (builtins.toJSON graph)).success; }
-    { name = "graph: schema 1, catalog, files"; ok = graph.schema == 1 && map (p: p.name) graph.catalog == [ "engine" ] && graph.files.host == "hosts/{host}/host.toml"; }
-    { name = "graph: desktop compiles, with its set"; ok = graph.hosts.desktop.ok && map (s: s.name) graph.hosts.desktop.sets == [ "studio" ]; }
-    { name = "graph: alice's set asks laptop for engine.enable"; ok = !graph.hosts.laptop.ok && map (e: e.code) graph.hosts.laptop.errors == [ "requirement" ]; }
+    { name = "graph: schema, catalog, files"; ok = graph.schema == 1 && map (p: p.name) graph.catalog == [ "engine" "tui" ] && graph.files.host == "hosts/{host}/host.toml"; }
+    { name = "graph: desktop compiles, with its sets"; ok = graph.hosts.desktop.ok && lib.sort (x: y: x < y) (map (s: s.name) graph.hosts.desktop.sets) == [ "base" "studio" ]; }
+    { name = "graph: desktop's deep cut is on its edge"; ok = graph.hosts.desktop.cuts == [ { node = "tui/aliases"; via = [ "studio" "base" "tui" "tui/aliases" ]; file = "hosts/desktop/host.toml"; } ]; }
+    { name = "graph: desktop's user has the TUI but not its aliases";
+      ok = lib.sort (x: y: x < y) graph.hosts.desktop.user_values.alice.active == [ "engine" "tui" ]; }
+    { name = "graph: alice's set brings the engine to laptop, which lacks it"; ok = !graph.hosts.laptop.ok && map (e: e.code) graph.hosts.laptop.errors == [ "requirement" ]; }
     { name = "graph: union from a set"; ok = graph.hosts.desktop.user_values.alice.values.engine.extra.value == [ "gimp" ]; }
-    { name = "graph: set description"; ok = graph.sets.studio.description == "Tools for the studio."; }
+    { name = "graph: who uses each set"; ok = map (x: x.host + ":" + toString x.user) graph.sets.studio.used_by == [ "desktop:" "laptop:alice" ]; }
+    { name = "graph: an unused set is suggested"; ok = lib.any (s: s.code == "unused_set" && s.set == "old") graph.suggestions; }
+    { name = "graph: no drop suggestion when only one user of the set cuts"; ok = !(lib.any (s: s.code == "drop_member") graph.suggestions); }
     { name = "resolve throws for a host with errors"; ok = fails (C.resolve (C.load "laptop")) && !(fails (C.resolve (C.load "desktop"))); }
     { name = "messages come in the language asked, codes do not change";
       ok = let
         en = builtins.head (C.diagnose (C.load "laptop")).errors;
         es = builtins.head ((mk "es").diagnose ((mk "es").load "laptop")).errors;
-      in lib.hasInfix "uses set `studio`" en.message && lib.hasInfix "usa el conjunto `studio`" es.message && en.code == es.code; }
+      in lib.hasInfix "brings `engine`" en.message && lib.hasInfix "trae `engine`" es.message && en.code == es.code; }
     { name = "an unknown language falls back to English"; ok = builtins.head ((mk "xx").diagnose ((mk "xx").load "laptop")).errors == builtins.head (C.diagnose (C.load "laptop")).errors; }
     { name = "nixos module of a host that compiles";
       ok = (lib.evalModules { modules = [ (C.nixos "desktop") { options.out = lib.mkOption { type = types.str; }; } { options.warnings = lib.mkOption { type = types.listOf types.str; default = [ ]; }; } ]; }).config.out == "engine on, users: alice"; }
+    { name = "home module: the TUI is mounted, its cut aliases are not";
+      ok = let c = (lib.evalModules { modules = [ (C.home "desktop" "alice")
+        { options.tui = lib.mkOption { type = types.str; default = "off"; }; options.aliases = lib.mkOption { type = types.str; default = "off"; }; } ]; }).config;
+      in c.tui == "dark" && c.aliases == "off"; }
     { name = "home module of a user the host does not host"; ok = fails (C.home "desktop" "bob"); }
     { name = "leak: a primitive naming the host does not compile";
-      ok = let d = C.diagnose ((C.load "desktop") // { host = "engine"; }); in lib.elem "visibility" (map (e: e.code) d.errors); }
-    { name = "leak: names are whole words"; ok = (C.diagnose ((C.load "desktop") // { host = "engin"; })).errors == [ ]; }
-    { name = "leak: a primitive naming a hosted user does not compile";
-      ok = lib.elem "visibility" (map (e: e.code) (C.diagnose ((C.load "desktop") // { hostData = { users = [ "alice" "users" ]; }; users = { alice = { }; users = { }; }; })).errors); }
-    { name = "a missing host file is a load error, not a crash"; ok = (C.diagnose (C.load "nowhere")).errors != [ ] && (builtins.head (C.diagnose (C.load "nowhere")).errors).code == "missing"; }
+      ok = lib.elem "visibility" (map (e: e.code) (C.diagnose ((C.load "desktop") // { host = "engine"; })).errors); }
+    { name = "leak: names are whole words"; ok = !(lib.elem "visibility" (map (e: e.code) (C.diagnose ((C.load "desktop") // { host = "engin"; })).errors)); }
+    { name = "conformance: everything classified, debt as recorded"; ok = confCodes ./repo/pending.toml == { errors = [ ]; warnings = 0; }; }
+    { name = "conformance: debt counts code, not comments"; ok = C.debtOf (builtins.readFile ./repo/legacy/shell.nix) == 2; }
+    { name = "conformance: debt ignores attribute paths"; ok = C.debtOf "x = config.services.foo.host; y = cfg.username;" == 0; }
+    { name = "conformance: an unclassified file is an error"; ok = (confCodes ./repo/pending-missing.toml).errors == [ "conformance" ]; }
+    { name = "conformance: debt going up is an error"; ok = (confCodes ./repo/pending-low.toml).errors == [ "conformance" ]; }
+    { name = "conformance: debt going down warns to lower it"; ok = confCodes ./repo/pending-high.toml == { errors = [ ]; warnings = 1; }; }
+    { name = "conformance: a stale entry is an error"; ok = (confCodes ./repo/pending-stale.toml).errors == [ "conformance" ]; }
+    { name = "conformance: a kind that is not one is an error"; ok = (confCodes ./repo/pending-kind.toml).errors == [ "conformance" ]; }
+    { name = "conformance: files of primitives need no entry, and the summary counts them";
+      ok = ((withPending ./repo/pending.toml).graph [ "desktop" ]).conformance == { files = 7; in_primitives = 5; pending = 2; debt = 2; by_kind = { glue = 1; program = 1; }; }; }
+    { name = "a missing host file is a load error, not a crash"; ok = (builtins.head (C.diagnose (C.load "nowhere")).errors).code == "missing"; }
   ];
   fails = x: !(builtins.tryEval (builtins.deepSeq x x)).success;
 
   languages = [ "en" "es" ];
-  all = lib.concatMap (l: map (t: t // { name = "[${l}] ${t.name}"; }) (suite (mk l))) languages ++ repoTests;
+  all = lib.concatMap (l: map (x: x // { name = "[${l}] ${x.name}"; }) (suite (mk l))) languages ++ repoTests;
 in
-map (t: t.name) (lib.filter (t: !t.ok) all)
+map (x: x.name) (lib.filter (x: !x.ok) all)

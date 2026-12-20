@@ -21,7 +21,7 @@ from .common import Lock, NixctlError, emit, load_config, run, t
 ATTR = "nixctl.graph"
 EVAL_TIMEOUT = 180
 KINDS = ("host", "user", "user@host", "set")
-SET_KEY = "sets"  # the frame key that attaches sets (SPEC §16.2)
+USE_KEY, OFF_KEY = "use", "off"  # frame keys: what a file uses, and what it cuts (SPEC §16.2)
 
 
 # --- reading -----------------------------------------------------------------------
@@ -65,8 +65,18 @@ def validate(doc) -> None:
     for p in doc["catalog"]:
         need(isinstance(p, dict) and isinstance(p.get("name"), str) and isinstance(p.get("slots"), dict), "catalog[]")
     for name, h in doc["hosts"].items():
-        for key in ("ok", "errors", "warnings", "users", "active", "sets", "values", "user_values"):
+        for key in ("ok", "errors", "warnings", "users", "use", "off", "active", "cuts", "sets", "values", "user_values"):
             need(key in h, f"hosts.{name}.{key}")
+
+
+def nodes(doc) -> dict:
+    """Every node name → (kind, level): sets, primitives and the nodes they own."""
+    out = {name: ("set", None) for name in doc["sets"]}
+    for p in doc["catalog"]:
+        out[p["name"]] = (p.get("kind"), p.get("level"))
+        for o in p.get("owns", []):
+            out[o["name"]] = (o.get("kind"), o.get("level"))
+    return out
 
 
 def catalog(doc) -> dict:
@@ -95,6 +105,8 @@ def used_by(doc) -> dict:
             out.setdefault(s["name"], []).append({"host": host, "user": None, "via": s["via"], "attached_in": s["attached_in"]})
         for user, u in h["user_values"].items():
             for s in u.get("sets", []):
+                if s["attached_in"] == h.get("file"):
+                    continue  # the host's own sets reach its users too: counted once, above
                 out.setdefault(s["name"], []).append({"host": host, "user": user, "via": s["via"], "attached_in": s["attached_in"]})
     return out
 
@@ -132,16 +144,32 @@ def _overview(doc) -> str:
     for name in sorted(doc["hosts"]):
         h = doc["hosts"][name]
         state = t("graph.ok") if h["ok"] else t("graph.n_errors", n=len(h["errors"]))
-        sets = ", ".join(s["name"] for s in h["sets"]) or "-"
-        lines.append(f"  {name:<{width}}  {state:<10}  " + t("graph.line", users=", ".join(h["users"]) or "-",
-                                                             sets=sets, on=", ".join(h["active"]) or "-"))
+        line = t("graph.line", users=", ".join(h["users"]) or "-", sets=", ".join(h["use"]) or "-",
+                 on=", ".join(sorted(h["active"])) or "-")
+        if h["cuts"]:
+            line += "   " + t("graph.cut_list", names=", ".join(sorted({c["node"] for c in h["cuts"]})))
+        lines.append(f"  {name:<{width}}  {state:<10}  " + line)
     users = used_by(doc)
     if doc["sets"]:
         lines.append(t("graph.sets_header"))
         for name in sorted(doc["sets"]):
             where = sorted({u["host"] + (f" ({u['user']})" if u["user"] else "") for u in users.get(name, [])})
             lines.append(f"  {name}: " + (", ".join(where) if where else t("graph.unused")))
-    return "\n".join(lines)
+    return "\n".join(lines + _suggestions(doc) + _conformance(doc))
+
+
+def _conformance(doc) -> list[str]:
+    c = doc.get("conformance")
+    if not c:
+        return []
+    kinds = ", ".join(f"{k} {n}" for k, n in sorted(c.get("by_kind", {}).items()))
+    return [t("graph.conformance", files=c["files"], in_primitives=c["in_primitives"], pending=c["pending"],
+              debt=c["debt"], kinds=kinds or "-")]
+
+
+def _suggestions(doc) -> list[str]:
+    found = doc.get("suggestions") or []
+    return ([t("graph.suggestions_header")] + ["  " + x["message"] for x in found]) if found else []
 
 
 def _problems(h) -> list[str]:
@@ -159,18 +187,38 @@ def _host_view(doc, host: str) -> str:
     state = t("graph.ok") if h["ok"] else t("graph.n_errors", n=len(h["errors"]))
     lines = [f"{host}  ({h.get('file', '?')})  {state}",
              t("graph.users", users=", ".join(h["users"]) or "-")]
+    lines.append(t("graph.uses", names=", ".join(h["use"]) or "-"))
     if h["sets"]:
         lines.append(t("graph.host_sets", sets=", ".join(" → ".join(s["via"]) for s in h["sets"])))
+    lines += _edge_lines(h)
     for user, u in sorted(h["user_values"].items()):
-        if u.get("sets"):
-            lines.append(t("graph.user_sets", user=user, sets=", ".join(" → ".join(s["via"]) for s in u["sets"])))
+        if u.get("use"):
+            lines.append(t("graph.user_uses", user=user, names=", ".join(u["use"])))
+        if u.get("cuts") or u.get("deviations"):
+            lines += ["  " + x for x in _edge_lines(u, user)]
     lines.append(t("graph.on"))
-    for prim in h["active"]:
-        lines.append(f"  {prim}  ({cat.get(prim, {}).get('kind', '?')})")
+    users_on = {n for u in h["user_values"].values() for n in u.get("active", [])}
+    shown = [p for p in sorted(cat) if p in h["active"] or p in users_on]
+    for prim in shown:
+        lines.append(f"  {prim}  ({cat[prim].get('kind', '?')})")
+        for o in cat[prim].get("owns", []):
+            mark = t("graph.is_on") if o["name"] in h["active"] or o["name"] in users_on else t("graph.is_off")
+            lines.append(f"    {o['name']}  ({o.get('kind', '?')}, {mark})")
         lines += _slot_lines(cat[prim], h, None)
-    off = [p for p in sorted(cat) if p not in h["active"]]
+    off = [p for p in sorted(cat) if p not in shown]
     lines.append(t("graph.off", names=", ".join(off) or "-"))
     return "\n".join(lines + _problems(h))
+
+
+def _edge_lines(x, user=None) -> list[str]:
+    """What this host (or user) does differently from what it uses: cuts and own values."""
+    out = []
+    for c in x.get("cuts", []):
+        out.append(t("graph.cut_here", node=c["node"], via=" → ".join(c["via"]), file=c["file"]))
+    for d in x.get("deviations", []):
+        out.append(t("graph.deviation", ref=d["ref"], value=_value(d["value"]), set=d["set"],
+                     set_value=_value(d["set_value"]), file=d["file"]))
+    return out
 
 
 def _winner(r) -> dict | None:
@@ -230,8 +278,10 @@ def _sets_view(doc) -> str:
     lines = []
     for name, s in sorted(doc["sets"].items()):
         lines.append(f"{name}  ({s.get('path', '?')})" + (f": {s['description']}" if s.get("description") else ""))
-        if s.get("includes"):
-            lines.append("  " + t("graph.includes", names=", ".join(s["includes"])))
+        if s.get("use"):
+            lines.append("  " + t("graph.includes", names=", ".join(s["use"])))
+        if s.get("off"):
+            lines.append("  " + t("graph.set_cuts", names=", ".join(s["off"])))
         for prim, slots in sorted((s.get("values") or {}).items()):
             for slot, v in sorted(slots.items()):
                 lines.append(f"  {prim}.{slot} = {_value(v)}")
@@ -242,14 +292,18 @@ def _sets_view(doc) -> str:
                 lines.append("  " + t("graph.used_in", who=who, via=" → ".join(u["via"]), file=u["attached_in"]))
         else:
             lines.append("  " + t("graph.unused"))
-    return "\n".join(lines) if lines else t("graph.no_sets")
+        for u in s.get("used_by", []):
+            if u.get("cuts"):
+                who = u["host"] + (f" ({u['user']})" if u.get("user") else "")
+                lines.append("  " + t("graph.cut_by", who=who, names=", ".join(u["cuts"])))
+    return "\n".join(lines + _suggestions(doc)) if lines else t("graph.no_sets")
 
 
 def _graph_cmd(args) -> int:
     doc = load(load_config())
     if args.sets:
         if args.json:
-            emit({"schema": 1, "sets": doc["sets"], "used_by": used_by(doc)})
+            emit({"schema": 1, "sets": doc["sets"], "used_by": used_by(doc), "suggestions": doc.get("suggestions", [])})
         else:
             print(_sets_view(doc))
         return 0
@@ -286,7 +340,8 @@ def _check_cmd(args) -> int:
     doc = load(load_config())
     ok = all(h["ok"] for h in doc["hosts"].values())
     if args.json:
-        emit({"schema": 1, "ok": ok, "hosts": {n: {k: h[k] for k in ("ok", "errors", "warnings")} for n, h in doc["hosts"].items()}})
+        emit({"schema": 1, "ok": ok, "hosts": {n: {k: h[k] for k in ("ok", "errors", "warnings")} for n, h in doc["hosts"].items()},
+              "suggestions": doc.get("suggestions", []), "conformance": doc.get("conformance")})
     else:
         for name in sorted(doc["hosts"]):
             h = doc["hosts"][name]
@@ -294,16 +349,20 @@ def _check_cmd(args) -> int:
             print(f"{name}: {state}" + (f", {t('graph.n_warnings', n=len(h['warnings']))}" if h["warnings"] else ""))
             for line in _problems(h):
                 print(line)
+        for line in _suggestions(doc) + _conformance(doc):
+            print(line)
     return 0 if ok else 1
 
 
 def _explain_cmd(args) -> int:
     doc = load(load_config())
     prim, slot, meta, r, user = _slot(doc, args.host, args.slot, args.user)
+    h = doc["hosts"][args.host]
+    active = prim in (h["user_values"][user].get("active", []) if user else h["active"])
     if args.json:
         emit({"schema": 1, "host": args.host, "user": user, "primitive": prim, "slot": slot,
               "scope": meta.get("scope"), "merge": meta.get("merge"), "type": meta.get("type"),
-              "active": prim in doc["hosts"][args.host]["active"],
+              "active": active,
               "value": r.get("value") if r else None, "defined": bool(r and r.get("defined")),
               "layers": r.get("layers", []) if r else []})
         return 0
@@ -311,7 +370,7 @@ def _explain_cmd(args) -> int:
     print(t("graph.explain_title", ref=f"{prim}.{slot}", who=who, host=args.host,
             value=_value(r["value"]) if r and r.get("defined") else t("graph.undefined")))
     print("  " + t("graph.slot_meta", scope=meta.get("scope"), type=meta.get("type"), merge=meta.get("merge")))
-    if prim not in doc["hosts"][args.host]["active"]:
+    if not active:
         print("  " + t("graph.explain_off", primitive=prim))
     layers = r.get("layers", []) if r else []
     if not layers:
@@ -387,22 +446,27 @@ def plan_edit(doc, op: str, target: str, ref: str | None, value=None, *, repo: P
     except tomllib.TOMLDecodeError as e:
         raise NixctlError("graph_bad_file", t("graph.bad_file", path=path, error=str(e)))
 
-    if op in ("attach", "detach"):
+    if op in ("attach", "detach", "off", "on"):
         name = value
-        attached = list(current.get(SET_KEY, []))
-        if op == "attach":
-            if name not in doc["sets"]:
-                raise NixctlError("graph_unknown_set", t("graph.unknown_set", name=name, names=", ".join(sorted(doc["sets"])) or "-"))
+        known = nodes(doc)
+        if name not in known:
+            raise NixctlError("graph_unknown_node", t("graph.unknown_node", name=name, names=", ".join(sorted(known)) or "-"))
+        key = USE_KEY if op in ("attach", "detach") else OFF_KEY
+        listed = list(current.get(key, []))
+        adding = op in ("attach", "off")
+        if adding:
             if kind == "set" and name == names["set"]:
                 raise NixctlError("graph_self_include", t("graph.self_include", name=name))
-            if name in attached:
-                raise NixctlError("graph_noop", t("graph.already_attached", name=name, path=path))
-            table, key, new_value, remove = None, SET_KEY, attached + [name], False
+            if op == "off" and kind in ("user", "user@host") and known[name][1] == "host":
+                raise NixctlError("graph_wrong_scope", t("graph.user_cuts_host", name=name))
+            if name in listed:
+                raise NixctlError("graph_noop", t("graph.already_listed", name=name, list=key, path=path))
+            table, new_value, remove = None, listed + [name], False
         else:
-            if name not in attached:
-                raise NixctlError("graph_noop", t("graph.not_attached", name=name, path=path))
-            rest = [x for x in attached if x != name]
-            table, key, new_value, remove = None, SET_KEY, rest, not rest
+            if name not in listed:
+                raise NixctlError("graph_noop", t("graph.not_listed", name=name, list=key, path=path))
+            rest = [x for x in listed if x != name]
+            table, new_value, remove = None, rest, not rest
     else:
         prim, slot, meta = _check_slot(doc, kind, ref)
         table, key = prim, slot
@@ -495,7 +559,7 @@ def _edit_cmd(args) -> int:
     op = args.spec_op
     if op == "set":
         value = tomledit.parse_value(args.value)
-    elif op in ("add", "remove", "attach", "detach"):
+    elif op in ("add", "remove", "attach", "detach", "off", "on"):
         value = args.item if op in ("add", "remove") else args.name
     else:
         value = None
@@ -560,5 +624,7 @@ def register(sub) -> None:
     op("unset", ("slot", "PRIMITIVE.SLOT"))
     op("add", ("slot", "PRIMITIVE.SLOT"), ("item", "ITEM"))
     op("remove", ("slot", "PRIMITIVE.SLOT"), ("item", "ITEM"))
-    op("attach", ("name", "SET"))
-    op("detach", ("name", "SET"))
+    op("attach", ("name", "NODE"))
+    op("detach", ("name", "NODE"))
+    op("off", ("name", "NODE"))
+    op("on", ("name", "NODE"))
