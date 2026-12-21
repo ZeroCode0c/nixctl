@@ -829,6 +829,7 @@ was, and a cache that cannot be written does not fail the command. A viewer
     "values": {"engine": {}},
     "user_values": {"alice": {"files": {"user": "…", "user@host": "…"}, "use": [], "off": [],
                               "off_by_file": {"user": [], "user@host": []},
+                              "use_by_file": {"user": [], "user@host": []}, "own_sets": [],
                               "active": ["engine", "tui"], "tree": [Node], "cuts": [Cut], "deviations": [Deviation],
                               "sets": [SetUse], "values": {"engine": {"access": Slot}}}}
   }},
@@ -849,9 +850,10 @@ was, and a cache that cannot be written does not fail the command. A viewer
   the file that started that path. `cuts`: every place a cut stopped a path;
   `file` is where that path started and `by` the file whose `off` stopped it (the
   host's, the user's, `on/<host>.toml` or a set's). `off_by_file`: a user's own
-  `off`, per file (`off` is both together).
+  `off`, per file (`off` is both together); `use_by_file` the same for `use`. `own_sets`: the sets the
+user brings through their own `use`, even when the host brings them too.
   `deviations`: values the own file decides against its sets. `used_by`: who
-  uses a set and what each of them cuts below it.
+  uses a set (a host, or a user whose `own_sets` has it) and what each of them cuts below it.
 - `kind` ∈ `fact | policy | package | program | service | setting` (owned:
   `fragment | effect`). `scope` ∈ `host | user | user@host`. `merge` ∈ `single`
   (the nearest decides) | `union` (lists: every layer adds its items).

@@ -550,6 +550,10 @@ let
           use = revU.use ++ revUH.use;
           off = ownCuts;
           offByFile = { user = revU.off; "user@host" = revUH.off; };
+          useByFile = { user = revU.use; "user@host" = revUH.use; };
+          # What the user brings themselves (from their own `use`), whether or not the
+          # host brings it too: who uses a set (DESIGN §6) counts them.
+          ownReached = attrNames ownTree.reached;
           active = filter on (attrNames reached);
           deviations = deviationsOf detail;
           values = lib.mapAttrs (_: lib.mapAttrs (_: r: r.value)) detail;
@@ -740,6 +744,8 @@ let
           user_values = lib.mapAttrs (u: x: {
             inherit (x) files use off active deviations;
             off_by_file = x.offByFile;
+            use_by_file = x.useByFile;
+            own_sets = filter (n: k n == "set") x.ownReached;
             tree = toContract.tree k x.on x.tree;
             cuts = toContract.cuts x.tree;
             sets = toContract.sets k x.tree;
@@ -756,7 +762,7 @@ let
         lib.optional (lib.any (x: x.name == s) hv.sets) { host = h; user = null; cuts = ownCutsUnder s [ hv.file ] hv.cuts; }
         ++ concatMap (u:
           let uv = hv.user_values.${u}; in
-          lib.optional (lib.any (x: x.name == s && x.attached_in != hv.file) uv.sets)
+          lib.optional (elem s uv.own_sets)
             { host = h; user = u; cuts = ownCutsUnder s ([ hv.file ] ++ attrValues uv.files) uv.cuts; }
         ) hv.users
       ) hosts;

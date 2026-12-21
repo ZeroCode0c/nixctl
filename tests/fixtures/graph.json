@@ -226,6 +226,10 @@
       "user": [],
       "user@host": []
      },
+     "own_sets": [
+      "base",
+      "studio"
+     ],
      "sets": [
       {
        "attached_in": "hosts/desktop/host.toml",
@@ -288,6 +292,12 @@
      "use": [
       "studio"
      ],
+     "use_by_file": {
+      "user": [
+       "studio"
+      ],
+      "user@host": []
+     },
      "values": {
       "engine": {
        "access": {
@@ -399,6 +409,10 @@
       "user": [],
       "user@host": []
      },
+     "own_sets": [
+      "base",
+      "studio"
+     ],
      "sets": [
       {
        "attached_in": "users/alice/user.toml",
@@ -473,6 +487,12 @@
      "use": [
       "studio"
      ],
+     "use_by_file": {
+      "user": [
+       "studio"
+      ],
+      "user@host": []
+     },
      "values": {
       "engine": {
        "access": {
@@ -570,6 +590,13 @@
      "user": null
     },
     {
+     "cuts": [
+      "tui/aliases"
+     ],
+     "host": "desktop",
+     "user": "alice"
+    },
+    {
      "cuts": [],
      "host": "laptop",
      "user": "alice"
@@ -602,6 +629,13 @@
      ],
      "host": "desktop",
      "user": null
+    },
+    {
+     "cuts": [
+      "tui/aliases"
+     ],
+     "host": "desktop",
+     "user": "alice"
     },
     {
      "cuts": [],

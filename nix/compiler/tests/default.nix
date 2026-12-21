@@ -343,7 +343,9 @@ let
       ok = lib.sort (x: y: x < y) graph.hosts.desktop.user_values.alice.active == [ "engine" "tui" ]; }
     { name = "graph: alice's set brings the engine to laptop, which lacks it"; ok = !graph.hosts.laptop.ok && map (e: e.code) graph.hosts.laptop.errors == [ "requirement" ]; }
     { name = "graph: union from a set"; ok = graph.hosts.desktop.user_values.alice.values.engine.extra.value == [ "gimp" ]; }
-    { name = "graph: who uses each set"; ok = map (x: x.host + ":" + toString x.user) graph.sets.studio.used_by == [ "desktop:" "laptop:alice" ]; }
+    { name = "graph: who uses each set, a user who brings it too though the host has it"; ok = map (x: x.host + ":" + toString x.user) graph.sets.studio.used_by == [ "desktop:" "desktop:alice" "laptop:alice" ]; }
+    { name = "graph: a user's own sets and use, per file"; ok = let a = graph.hosts.desktop.user_values.alice; in
+        lib.elem "studio" a.own_sets && lib.elem "base" a.own_sets && a.use_by_file == { user = [ "studio" ]; "user@host" = [ ]; }; }
     { name = "graph: an unused set is suggested"; ok = lib.any (s: s.code == "unused_set" && s.set == "old") graph.suggestions; }
     { name = "graph: no drop suggestion when only one user of the set cuts"; ok = !(lib.any (s: s.code == "drop_member") graph.suggestions); }
     # repo-drop: hosts one and two use kit → studio → {engine, base → tui}; base cuts

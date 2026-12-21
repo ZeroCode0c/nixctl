@@ -8,7 +8,7 @@ All notable changes are documented here. The format follows
 
 ### Added
 - Graph: `spec batch [--yes]` reads several edits as JSON from stdin and applies them with one lock and one evaluation, undoing every file byte for byte if the configuration stops compiling; without `--yes` it shows one diff per file. Every evaluation keeps `~/.cache/nixctl/graph.json` (the document `graph --json` prints) up to date for viewers to watch.
-- Graph: each cut says which file declares it (`cuts[].by`), and a user's `off` comes split per file (`off_by_file`).
+- Graph: each cut says which file declares it (`cuts[].by`), and a user's `off` and `use` come split per file (`off_by_file`, `use_by_file`), with the sets they bring themselves (`own_sets`).
 - Compiler: halves may use the flake inputs the instance passes (`inputs`), and nothing else from specialArgs; the host's name is data in `<ns>.host.name`; a user brings or cuts the home half of a two-half primitive; a host's `off` also cuts what its users bring; the leak check ignores comments and repo paths such as `modules/home/`.
 - Configuration compiler (SPEC §16, design in `docs/DESIGN.es.md`), `nixctl.lib.compiler`: a flake lists its primitives (one kind each, with the fragments and effects they own) and keeps their spec in `hosts/{host}/host.toml`, `users/{user}/user.toml`, `users/{user}/on/{host}.toml` and `sets/{set}.toml`. A node is on where it is reachable from `use`, and `off` cuts any node at any depth; the nearest file or set decides each value. The compiler reports every error at once (in English or Spanish), hides the host and user from the halves, gives each slot a single writer, and can check that every module of the repository is a primitive or listed as pending, with a debt that can only go down.
 - Configuration graph (SPEC §15), for flakes that publish `nixctl.graph`: `graph` shows each machine's sets, primitives and values with where each value comes from, at any depth (`graph`, `graph HOST`, `graph HOST PRIMITIVE`, `graph --sets`); `check` lists every machine's spec errors and warnings; `explain HOST PRIMITIVE.SLOT` shows every layer behind a value. `spec set|unset|add|remove|attach|detach|off|on TARGET … --yes` edits the spec files (`host:`, `user:`, `user:U@H`, `set:`), keeping their comments, and undoes the edit byte for byte if the flake stops compiling or a machine gains an error; without `--yes` it only shows the diff.
@@ -23,6 +23,7 @@ All notable changes are documented here. The format follows
 - NixOS and Home Manager modules; English and Spanish messages.
 
 ### Fixed
+- Graph: `used_by` lists a user who uses a set the host already uses.
 - Graph: `drop_member` no longer counts cuts that the set itself, or a set inside it, declares, and never suggests a node the set already cuts.
 - `storage`: a wrapper with the same name and version as what it wraps (neovim's symlink farm around haskell-language-server, an app's `wrapProgram`, `quickshell-0.3.2-multimedia`) was counted as a second copy, so families reported gigabytes of duplication that did not exist (5.5 GB of 16.8 GB on a real desktop). A version that reaches another version of its family now joins it.
 
