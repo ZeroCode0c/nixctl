@@ -814,11 +814,12 @@ already makes it fast, and every edit changes it.
     "users": ["alice"], "use": ["studio"], "off": ["tui/aliases"],
     "active": ["engine", "tui"],
     "tree": [{"name": "studio", "kind": "set", "via": ["studio"], "file": "hosts/desktop/host.toml", "on": false}],
-    "cuts": [{"node": "tui/aliases", "via": ["studio", "base", "tui", "tui/aliases"], "file": "hosts/desktop/host.toml"}],
+    "cuts": [{"node": "tui/aliases", "via": ["studio", "base", "tui", "tui/aliases"], "file": "hosts/desktop/host.toml", "by": "hosts/desktop/host.toml"}],
     "deviations": [{"ref": "engine.x", "value": 2, "set": "studio", "set_value": 1, "file": "hosts/desktop/host.toml"}],
     "sets": [{"name": "studio", "via": ["studio"], "attached_in": "hosts/desktop/host.toml"}],
     "values": {"engine": {}},
     "user_values": {"alice": {"files": {"user": "…", "user@host": "…"}, "use": [], "off": [],
+                              "off_by_file": {"user": [], "user@host": []},
                               "active": ["engine", "tui"], "tree": [Node], "cuts": [Cut], "deviations": [Deviation],
                               "sets": [SetUse], "values": {"engine": {"access": Slot}}}}
   }},
@@ -835,7 +836,10 @@ already makes it fast, and every edit changes it.
   each name unique. `level`: where a node is switched, `host` (it has a system
   half) or `user`. `active`: nodes on for the host (for a user: `user_values.<u>.active`).
 - `tree`: every node reachable from `use`, with the first path to it (`via`) and
-  the file that started that path. `cuts`: every place a cut stopped a path.
+  the file that started that path. `cuts`: every place a cut stopped a path;
+  `file` is where that path started and `by` the file whose `off` stopped it (the
+  host's, the user's, `on/<host>.toml` or a set's). `off_by_file`: a user's own
+  `off`, per file (`off` is both together).
   `deviations`: values the own file decides against its sets. `used_by`: who
   uses a set and what each of them cuts below it.
 - `kind` ∈ `fact | policy | package | program | service | setting` (owned:
@@ -847,7 +851,8 @@ already makes it fast, and every edit changes it.
   `{"kind": "default"}`, `{"kind": "file", "path"}` or `{"kind": "set", "path",
   "set", "via", "attached_in"}`.
 - `suggestions[].code` ∈ `drop_member` (everyone who uses the set cuts that
-  node) | `unused_set`. `conformance` is null unless the flake asks for it (§16.3).
+  node in their own file — a cut made by the set itself or by a set inside it does
+  not count, and a node the set already cuts is never suggested) | `unused_set`. `conformance` is null unless the flake asks for it (§16.3).
 - `errors[].code` ∈ `scope | unknown | shape | type | missing | catalog |
   visibility | hosting | requirement | conflict | cycle | dependency |
   conformance`; `message` is the compiler's own text, in the language the flake

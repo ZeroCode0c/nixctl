@@ -255,6 +255,18 @@ let
           ok = let d = diag { host.use = [ "w" ]; user.off = [ "w" ]; }; in clean d && lib.elem "w" (on d) && !(lib.elem "w" (userOn d)); }
         { name = "only a system half: a user still cannot cut it"; ok = only "scope" (diag { host.use = [ "a" ]; user.off = [ "a" ]; }); }
         { name = "only a system half: a user's use of it is still a requirement"; ok = only "requirement" (diag { user.use = [ "a" ]; }); }
+        # --- a cut knows the file that declares it (`by`), not only where its path started
+        { name = "cut by: the host's own off is the host file";
+          ok = let d = diag { host = { use = [ "s" ]; off = [ "c" ]; }; sets.s.use = [ "a" "c" ]; }; in
+            map (h: { inherit (h) name by; }) d.detail.tree.cutHits == [ { name = "c"; by = "hosts/H/host.toml"; } ]; }
+        { name = "cut by: a set's own off is the set file, though the path starts in the host";
+          ok = let d = diag { host.use = [ "s" ]; sets.s = { use = [ "a" "c" ]; off = [ "c" ]; }; }; in
+            map (h: { inherit (h) name file by; }) d.detail.tree.cutHits == [ { name = "c"; file = "hosts/H/host.toml"; by = "sets/s.toml"; } ]; }
+        { name = "cut by: a user's cut in on/<H>.toml names that file, and off_by_file splits the two files";
+          ok = let d = diag { user = { use = [ "s" ]; off = [ "w" ]; }; onHost.off = [ "t" ]; sets.s.use = [ "t" "w" ]; }; u = d.detail.users.u; in
+            lib.sort (x: y: x.name < y.name) (map (h: { inherit (h) name by; }) u.tree.cutHits)
+              == [ { name = "t"; by = "users/u/on/H.toml"; } { name = "w"; by = "users/u/user.toml"; } ]
+            && u.offByFile == { user = [ "w" ]; "user@host" = [ "t" ]; }; }
         { name = "the host cuts a node only its user brings: it is off and the cut is not dead";
           ok = let d = diag { host.off = [ "t" ]; user.use = [ "t" ]; }; in clean d && !(lib.elem "t" (userOn d)) && warnings d == 0; }
 
@@ -321,11 +333,12 @@ let
 
   # The fixture repo, end to end: files on disk → graph and modules.
   graph = C.graph [ "desktop" "laptop" ];
+  dropGraph = (mkWith { root = ./repo-drop; } "en").graph [ "one" "two" ];
   repoTests = [
     { name = "graph is JSON"; ok = (builtins.tryEval (builtins.toJSON graph)).success; }
     { name = "graph: schema, catalog, files"; ok = graph.schema == 1 && map (p: p.name) graph.catalog == [ "engine" "tui" ] && graph.files.host == "hosts/{host}/host.toml"; }
     { name = "graph: desktop compiles, with its sets"; ok = graph.hosts.desktop.ok && lib.sort (x: y: x < y) (map (s: s.name) graph.hosts.desktop.sets) == [ "base" "studio" ]; }
-    { name = "graph: desktop's deep cut is on its edge"; ok = graph.hosts.desktop.cuts == [ { node = "tui/aliases"; via = [ "studio" "base" "tui" "tui/aliases" ]; file = "hosts/desktop/host.toml"; } ]; }
+    { name = "graph: desktop's deep cut is on its edge"; ok = graph.hosts.desktop.cuts == [ { node = "tui/aliases"; via = [ "studio" "base" "tui" "tui/aliases" ]; file = "hosts/desktop/host.toml"; by = "hosts/desktop/host.toml"; } ]; }
     { name = "graph: desktop's user has the TUI but not its aliases";
       ok = lib.sort (x: y: x < y) graph.hosts.desktop.user_values.alice.active == [ "engine" "tui" ]; }
     { name = "graph: alice's set brings the engine to laptop, which lacks it"; ok = !graph.hosts.laptop.ok && map (e: e.code) graph.hosts.laptop.errors == [ "requirement" ]; }
@@ -333,6 +346,14 @@ let
     { name = "graph: who uses each set"; ok = map (x: x.host + ":" + toString x.user) graph.sets.studio.used_by == [ "desktop:" "laptop:alice" ]; }
     { name = "graph: an unused set is suggested"; ok = lib.any (s: s.code == "unused_set" && s.set == "old") graph.suggestions; }
     { name = "graph: no drop suggestion when only one user of the set cuts"; ok = !(lib.any (s: s.code == "drop_member") graph.suggestions); }
+    # repo-drop: hosts one and two use kit → studio → {engine, base → tui}; base cuts
+    # tui/aliases itself, studio cuts engine itself, and both hosts cut engine in their own file.
+    { name = "drop: every user of kit cuts engine in their own file: drop suggested";
+      ok = lib.any (s: s.code == "drop_member" && s.set == "kit" && s.node == "engine") dropGraph.suggestions; }
+    { name = "drop: a cut made by a set (base) is nobody's own cut: no suggestion for kit, studio or base";
+      ok = !(lib.any (s: s.code == "drop_member" && s.node == "tui/aliases") dropGraph.suggestions); }
+    { name = "drop: studio already cuts engine itself: nothing to drop from studio";
+      ok = !(lib.any (s: s.code == "drop_member" && s.set == "studio") dropGraph.suggestions); }
     { name = "resolve throws for a host with errors"; ok = fails (C.resolve (C.load "laptop")) && !(fails (C.resolve (C.load "desktop"))); }
     { name = "messages come in the language asked, codes do not change";
       ok = let

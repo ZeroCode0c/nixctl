@@ -81,6 +81,7 @@
    }
   }
  ],
+ "conformance": null,
  "files": {
   "host": "hosts/{host}/host.toml",
   "set": "sets/{set}.toml",
@@ -116,6 +117,7 @@
    ],
    "cuts": [
     {
+     "by": "hosts/desktop/host.toml",
      "file": "hosts/desktop/host.toml",
      "node": "tui/aliases",
      "via": [
@@ -203,6 +205,7 @@
      ],
      "cuts": [
       {
+       "by": "hosts/desktop/host.toml",
        "file": "hosts/desktop/host.toml",
        "node": "tui/aliases",
        "via": [
@@ -219,6 +222,10 @@
       "user@host": "users/alice/on/desktop.toml"
      },
      "off": [],
+     "off_by_file": {
+      "user": [],
+      "user@host": []
+     },
      "sets": [
       {
        "attached_in": "hosts/desktop/host.toml",
@@ -388,6 +395,10 @@
       "user@host": "users/alice/on/laptop.toml"
      },
      "off": [],
+     "off_by_file": {
+      "user": [],
+      "user@host": []
+     },
      "sets": [
       {
        "attached_in": "users/alice/user.toml",

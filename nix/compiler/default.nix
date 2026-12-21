@@ -291,22 +291,26 @@ let
     };
 
   # ---------------------------------------------------------------------------
-  # Reachability. `roots` = [ { name; file; } ], `cuts` = names cut by the attacher.
+  # Reachability. `roots` = [ { name; file; } ], `cuts` = what the attacher cuts: names,
+  # or { name; by; } with `by` the file that declares the cut.
   # Walks sets (their `use`, under their own `off`) and primitives (their owned nodes).
   # A node reached by several paths keeps the first; a node is reached if at least one
   # path to it passes no cut. Returns
-  #   reached.<name> = { via; file; }   cutHits = [ { name; via; file; } ]   cycles
+  #   reached.<name> = { via; file; }   cutHits = [ { name; via; file; by; } ]   cycles
+  # (`file` = where the path started, `by` = the file whose `off` stopped it.)
   walk = { nodes, roots, cuts }:
     let
       childrenOf = n:
         let x = nodes.${n}; in
-        if x.node == "set" then { names = x.use; cuts = x.off; }
+        if x.node == "set" then { names = x.use; cuts = map (c: { name = c; by = setFile n; }) x.off; }
         else if x.node == "primitive" then { names = map (o: o.id) (attrValues x.owns); cuts = [ ]; }
         else { names = [ ]; cuts = [ ]; };
-      key = n: cs: n + "|" + concatStringsSep "," (lib.sort (a: b: a < b) cs);
+      norm = c: if builtins.isString c then { name = c; by = null; } else c;
+      key = n: cs: n + "|" + concatStringsSep "," (lib.sort (a: b: a < b) (map (c: "${c.name}@${toString c.by}") cs));
       visit = file: state: { name, path, cs }:
-        if elem name cs then
-          state // { cutHits = state.cutHits ++ [ { inherit name file; via = path ++ [ name ]; } ]; }
+        let hit = lib.findFirst (c: c.name == name) null cs; in
+        if hit != null then
+          state // { cutHits = state.cutHits ++ [ { inherit name file; inherit (hit) by; via = path ++ [ name ]; } ]; }
         else if elem name path then
           state // { cycles = state.cycles ++ [ (path ++ [ name ]) ]; }
         else if elem (key name cs) state.keys then state
@@ -322,7 +326,7 @@ let
           lib.foldl' (visit file) state' (map (c: { name = c; path = here; cs = lib.unique (cs ++ ch.cuts); }) ch.names);
       start = { keys = [ ]; reached = { }; cutHits = [ ]; cycles = [ ]; };
     in
-    lib.foldl' (st: r: visit r.file st { name = r.name; path = [ ]; cs = cuts; }) start (filter (r: nodes ? ${r.name}) roots);
+    lib.foldl' (st: r: visit r.file st { name = r.name; path = [ ]; cs = map norm cuts; }) start (filter (r: nodes ? ${r.name}) roots);
 
   # Every set a set contains, transitively (ignoring cuts): who is "nearer" in §5.
   containsOf = sets:
@@ -439,7 +443,9 @@ let
         where = fileOf { inherit host; user = onlyUser; };
       };
       hostRoots = map (n: { name = n; file = hostFile; }) revHost.use;
-      hostTree = walk { inherit nodes; roots = hostRoots; cuts = revHost.off; };
+      cutsBy = by: map (name: { inherit name by; });
+      hostCuts = cutsBy hostFile revHost.off;
+      hostTree = walk { inherit nodes; roots = hostRoots; cuts = hostCuts; };
       hostReached = hostTree.reached;
       kindOfNode = n: let x = nodes.${n}; in if x.node == "set" then "set" else if x.node == "owned" then x.kind else "primitive";
       levelOfNode = n: nodes.${n}.level or "host";
@@ -494,8 +500,9 @@ let
           revUH = checkFile { kind = "user@host"; file = fileUH; data = spec.dataOnHost or { }; inherit byName nodes where; };
           ownRoots = map (n: { name = n; file = fileU; }) revU.use ++ map (n: { name = n; file = fileUH; }) revUH.use;
           ownCuts = revU.off ++ revUH.off;
-          tree = walk { inherit nodes; roots = hostRoots ++ ownRoots; cuts = revHost.off ++ ownCuts; };
-          ownTree = walk { inherit nodes; roots = ownRoots; cuts = revHost.off ++ ownCuts; };
+          ownCutsBy = cutsBy fileU revU.off ++ cutsBy fileUH revUH.off;
+          tree = walk { inherit nodes; roots = hostRoots ++ ownRoots; cuts = hostCuts ++ ownCutsBy; };
+          ownTree = walk { inherit nodes; roots = ownRoots; cuts = hostCuts ++ ownCutsBy; };
           reached = tree.reached;
           on = n: isPrimLike n && reached ? ${n} && (hasHome n || hostOn n);
 
@@ -542,6 +549,7 @@ let
           inherit detail tree reached on;
           use = revU.use ++ revUH.use;
           off = ownCuts;
+          offByFile = { user = revU.off; "user@host" = revUH.off; };
           active = filter on (attrNames reached);
           deviations = deviationsOf detail;
           values = lib.mapAttrs (_: lib.mapAttrs (_: r: r.value)) detail;
@@ -704,7 +712,7 @@ let
     slot = r: { inherit (r) value defined layers; };
     values = lib.mapAttrs (_: lib.mapAttrs (_: toContract.slot));
     tree = kindOfNode: on: t: map (n: { name = n; kind = kindOfNode n; inherit (t.reached.${n}) via file; on = on n; }) (attrNames t.reached);
-    cuts = t: map (c: { node = c.name; inherit (c) via file; }) t.cutHits;
+    cuts = t: map (c: { node = c.name; inherit (c) via file by; }) t.cutHits;
     sets = kindOfNode: t: map (n: { name = n; via = t.reached.${n}.via; attached_in = t.reached.${n}.file; })
       (filter (n: kindOfNode n == "set") (attrNames t.reached));
   };
@@ -731,6 +739,7 @@ let
           values = toContract.values d.detail.host;
           user_values = lib.mapAttrs (u: x: {
             inherit (x) files use off active deviations;
+            off_by_file = x.offByFile;
             tree = toContract.tree k x.on x.tree;
             cuts = toContract.cuts x.tree;
             sets = toContract.sets k x.tree;
@@ -739,19 +748,23 @@ let
         }) diagnosed;
 
       cs = checkSets { inherit byName setData; nodes = nodesOf catalog // lib.mapAttrs (_: _: { node = "set"; use = [ ]; off = [ ]; }) setData; };
-      # Who uses each set, and what each of them cuts below it (DESIGN §6).
+      # Who uses each set, and what each of them cuts below it (DESIGN §6). Only the
+      # attacher's own cuts count: the set's own `off` (or a nested set's) is not theirs.
+      ownCutsUnder = s: files: cuts: lib.unique (map (c: c.node) (filter (c: elem s c.via && elem c.by files) cuts));
       attachers = s: concatMap (h:
         let hv = perHost.${h}; in
-        lib.optional (lib.any (x: x.name == s) hv.sets) { host = h; user = null; cuts = map (c: c.node) (filter (c: elem s c.via) hv.cuts); }
+        lib.optional (lib.any (x: x.name == s) hv.sets) { host = h; user = null; cuts = ownCutsUnder s [ hv.file ] hv.cuts; }
         ++ concatMap (u:
           let uv = hv.user_values.${u}; in
           lib.optional (lib.any (x: x.name == s && x.attached_in != hv.file) uv.sets)
-            { host = h; user = u; cuts = map (c: c.node) (filter (c: elem s c.via) uv.cuts); }
+            { host = h; user = u; cuts = ownCutsUnder s ([ hv.file ] ++ attrValues uv.files) uv.cuts; }
         ) hv.users
       ) hosts;
       usage = lib.mapAttrs (s: _: attachers s) cs.checked;
       cutByAll = s: let a = usage.${s}; in
-        if a == [ ] then [ ] else filter (n: lib.all (x: elem n x.cuts) a) (lib.unique (concatMap (x: x.cuts) a));
+        # A node the set already cuts itself has nothing left to drop.
+        if a == [ ] then [ ] else filter (n: lib.all (x: elem n x.cuts) a && !(elem n cs.checked.${s}.off))
+          (lib.unique (concatMap (x: x.cuts) a));
       suggestions =
         concatMap (s: map (n: { code = "drop_member"; set = s; node = n; message = M "compiler.suggest_drop" { set = s; node = n; file = setFile s; }; }) (cutByAll s)) (attrNames cs.checked)
         ++ map (s: { code = "unused_set"; set = s; message = M "compiler.suggest_unused" { set = s; file = setFile s; }; })
