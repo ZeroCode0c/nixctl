@@ -64,13 +64,13 @@ let
 in lib.mapAttrs (_: one) cases
 """
 
-VIEWER = ["qs", "ipc", "-c", "modals", "call", "storage", "open"]
+VIEWER = ["qs", "ipc", "-c", "modals", "call", "atlas-storage", "open"]
 CASES = {
     "default": "{ }",
-    "set": '{ programs.nixctl.storage.advancedView = [ "qs" "ipc" "-c" "modals" "call" "storage" "open" ]; }',
+    "set": '{ programs.nixctl.storage.advancedView = [ "qs" "ipc" "-c" "modals" "call" "atlas-storage" "open" ]; }',
     "override": '{ programs.nixctl.storage.advancedView = [ "a" ];'
                 ' programs.nixctl.noctalia.settings.storage_advanced_view = [ "b" "c" ]; }',
-    "string": '{ programs.nixctl.storage.advancedView = "qs ipc call storage open"; }',
+    "string": '{ programs.nixctl.storage.advancedView = "qs ipc call atlas-storage open"; }',
 }
 
 

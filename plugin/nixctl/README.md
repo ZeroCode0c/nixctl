@@ -36,7 +36,7 @@ list of strings with a program first (for example one string with spaces) shows 
 button and logs a warning in Noctalia's log. With Home Manager:
 
 ```nix
-programs.nixctl.storage.advancedView = [ "qs" "ipc" "-c" "modals" "call" "storage" "open" ];
+programs.nixctl.storage.advancedView = [ "qs" "ipc" "-c" "modals" "call" "atlas-storage" "open" ];
 ```
 
 The option writes `storage_advanced_view` into the plugin's settings only when it is

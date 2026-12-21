@@ -86,7 +86,7 @@ in
     storage.advancedView = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
-      example = [ "qs" "ipc" "-c" "modals" "call" "storage" "open" ];
+      example = [ "qs" "ipc" "-c" "modals" "call" "atlas-storage" "open" ];
       description = ''
         Command of an external storage viewer, as a program and its arguments (run
         directly, without a shell). When non-empty, the plugin's Storage tab shows an

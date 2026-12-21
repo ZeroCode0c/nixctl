@@ -545,7 +545,7 @@ local realLog = noctalia.log
 noctalia.log = function(msg) table.insert(LOGS, tostring(msg)); realLog(msg) end
 """
 
-VIEWER = ["qs", "ipc", "-c", "modals", "call", "storage", "open"]
+VIEWER = ["qs", "ipc", "-c", "modals", "call", "atlas-storage", "open"]
 
 
 @pytest.mark.parametrize("lang,label,hint", [
@@ -587,7 +587,7 @@ def test_storage_advanced_view_absent_by_default(tmp_path):
 
 
 @pytest.mark.parametrize("value", [
-    "qs ipc call storage open",          # a string: would need a shell to split
+    "qs ipc call atlas-storage open",          # a string: would need a shell to split
     ["qs", 3],                          # not only strings
     [""],                               # no program
     ["  "],
