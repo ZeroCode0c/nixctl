@@ -12,11 +12,12 @@ from __future__ import annotations
 import difflib
 import json
 import os
+import sys
 import tomllib
 from pathlib import Path
 
 from . import tomledit
-from .common import Lock, NixctlError, emit, load_config, run, t
+from .common import Lock, NixctlError, emit, load_config, paths, run, t
 
 ATTR = "nixctl.graph"
 EVAL_TIMEOUT = 180
@@ -47,6 +48,30 @@ def load(config) -> dict:
     except ValueError:
         raise NixctlError("graph_invalid", t("graph.invalid", what="JSON"))
     validate(doc)
+    return doc
+
+
+def cache_path() -> Path:
+    return paths().cache_dir / "graph.json"
+
+
+def write_cache(doc) -> None:
+    """Keep cache_dir/graph.json equal to the last evaluated graph (§15.1), written
+    atomically so a watcher never reads half a file. Best effort: a cache that cannot be
+    written does not fail the command."""
+    try:
+        path = cache_path()
+        tmp = path.with_name(path.name + ".tmp")
+        tmp.write_text(json.dumps(doc, ensure_ascii=False) + "\n", encoding="utf-8")
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+
+def evaluate(config, loader=None) -> dict:
+    """Evaluate the graph (through `load`, or `loader`) and refresh the cache."""
+    doc = (loader or load)(config)
+    write_cache(doc)
     return doc
 
 
@@ -300,7 +325,7 @@ def _sets_view(doc) -> str:
 
 
 def _graph_cmd(args) -> int:
-    doc = load(load_config())
+    doc = evaluate(load_config())
     if args.sets:
         if args.json:
             emit({"schema": 1, "sets": doc["sets"], "used_by": used_by(doc), "suggestions": doc.get("suggestions", [])})
@@ -337,7 +362,7 @@ def _graph_cmd(args) -> int:
 
 
 def _check_cmd(args) -> int:
-    doc = load(load_config())
+    doc = evaluate(load_config())
     ok = all(h["ok"] for h in doc["hosts"].values())
     if args.json:
         emit({"schema": 1, "ok": ok, "hosts": {n: {k: h[k] for k in ("ok", "errors", "warnings")} for n, h in doc["hosts"].items()},
@@ -355,7 +380,7 @@ def _check_cmd(args) -> int:
 
 
 def _explain_cmd(args) -> int:
-    doc = load(load_config())
+    doc = evaluate(load_config())
     prim, slot, meta, r, user = _slot(doc, args.host, args.slot, args.user)
     h = doc["hosts"][args.host]
     active = prim in (h["user_values"][user].get("active", []) if user else h["active"])
@@ -434,13 +459,17 @@ def _is_list(meta) -> bool:
     return meta.get("merge") == "union" or str(meta.get("type", "")).startswith("list of")
 
 
-def plan_edit(doc, op: str, target: str, ref: str | None, value=None, *, repo: Path) -> dict:
-    """Work out an edit without writing it: {path, created, old, new, diff}."""
+def plan_edit(doc, op: str, target: str, ref: str | None, value=None, *, repo: Path, texts: dict | None = None) -> dict:
+    """Work out an edit without writing it: {path, created, old, new, diff}. `texts`
+    (path → text) stands in for files an earlier edit of a batch already changed."""
     kind, names = parse_target(target)
     path = target_path(doc, kind, names)
     full = repo / path
     created = not full.exists()
-    old = "" if created else full.read_text(encoding="utf-8")
+    if texts is not None and path in texts:
+        old = texts[path]
+    else:
+        old = "" if created else full.read_text(encoding="utf-8")
     try:
         current = tomllib.loads(old)
     except tomllib.TOMLDecodeError as e:
@@ -495,9 +524,12 @@ def plan_edit(doc, op: str, target: str, ref: str | None, value=None, *, repo: P
         new = tomledit.edit(old, table, key, new_value, remove=remove)
     except tomledit.TomlEditError as e:
         raise NixctlError("graph_cannot_edit", t("graph.cannot_edit", path=path, error=str(e)))
-    diff = "".join(difflib.unified_diff(old.splitlines(keepends=True), new.splitlines(keepends=True),
+    return {"path": path, "created": created, "old": old, "new": new, "diff": _diff(path, old, new)}
+
+
+def _diff(path: str, old: str, new: str) -> str:
+    return "".join(difflib.unified_diff(old.splitlines(keepends=True), new.splitlines(keepends=True),
                                         fromfile=f"a/{path}", tofile=f"b/{path}"))
-    return {"path": path, "created": created, "old": old, "new": new, "diff": diff}
 
 
 def _errors(doc) -> set[tuple[str, str]]:
@@ -508,10 +540,13 @@ def _warnings(doc) -> set[tuple[str, str]]:
     return {(host, w["message"]) for host, h in doc["hosts"].items() for w in h["warnings"]}
 
 
-def _write(path: Path, text: str) -> None:
+def _write(path: Path, data: str | bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".nixctl-tmp")
-    tmp.write_text(text, encoding="utf-8")
+    if isinstance(data, bytes):
+        tmp.write_bytes(data)
+    else:
+        tmp.write_text(data, encoding="utf-8")
     if path.exists():
         os.chmod(tmp, path.stat().st_mode & 0o7777)
     os.replace(tmp, path)
@@ -522,49 +557,221 @@ def _git(repo: Path, *argv) -> None:
         run(["git", "-C", str(repo), *argv], timeout=30)
 
 
-def apply_edit(config, before: dict, edit: dict, loader=None) -> dict:
-    """Write the edit, evaluate again, and undo it if it adds errors. A new file is
-    registered with `git add --intent-to-add` so the flake sees it."""
-    loader = loader or load
+def _missing_dirs(repo: Path, full: Path) -> list[Path]:
+    """The parent directories of `full` (inside the repo) that do not exist yet, outermost first."""
+    out, d = [], full.parent
+    while d != repo and repo in d.parents and not d.exists():
+        out.append(d)
+        d = d.parent
+    return out[::-1]
+
+
+def _restore(repo: Path, saved: list) -> None:
+    """Put every touched file back byte for byte; new files are unregistered and
+    removed, and so are the directories made for them."""
+    for rel, full, old, dirs in reversed(saved):
+        if old is None:
+            _git(repo, "reset", "-q", "--", rel)
+            full.unlink(missing_ok=True)
+            for d in reversed(dirs):
+                try:
+                    d.rmdir()
+                except OSError:
+                    break
+        else:
+            _write(full, old)
+
+
+def _apply_files(config, before: dict, edits: list, loader) -> dict:
+    """Write every edit, evaluate once, and undo all of them if that fails or a machine
+    gains an error. The caller holds Lock("graph"). The cache ends equal to the graph of
+    whatever is on disk afterwards."""
     repo = config.repo
-    full = repo / edit["path"]
-    with Lock("graph"):
-        _write(full, edit["new"])
-        if edit["created"]:
-            _git(repo, "add", "--intent-to-add", "--", edit["path"])
-        try:
-            after = loader(config)
-            failure = None
-        except NixctlError as e:
-            after, failure = None, e
-        new_errors = sorted(_errors(after) - _errors(before)) if after else []
-        if failure or new_errors:
-            if edit["created"]:
-                _git(repo, "reset", "-q", "--", edit["path"])
-                full.unlink(missing_ok=True)
-            else:
-                _write(full, edit["old"])
-            return {"written": False, "reverted": True,
-                    "failure": {"code": failure.code, "message": failure.message} if failure else None,
-                    "new_errors": [{"host": h, "message": m} for h, m in new_errors],
-                    "fixed_errors": 0, "new_warnings": []}
+    saved = []
+    try:
+        for edit in edits:
+            full = repo / edit["path"]
+            old = full.read_bytes() if full.exists() else None
+            dirs = _missing_dirs(repo, full) if old is None else []
+            saved.append((edit["path"], full, old, dirs))
+            _write(full, edit["new"])
+            if old is None:
+                _git(repo, "add", "--intent-to-add", "--", edit["path"])
+    except OSError as e:
+        _restore(repo, saved)
+        raise NixctlError("graph_cannot_write", t("graph.cannot_write", path=saved[-1][0] if saved else "-", error=str(e)))
+    try:
+        after = (loader or load)(config)
+        failure = None
+    except NixctlError as e:
+        after, failure = None, e
+    new_errors = sorted(_errors(after) - _errors(before)) if after else []
+    if failure or new_errors:
+        _restore(repo, saved)
+        write_cache(before)
+        return {"written": False, "reverted": True,
+                "failure": {"code": failure.code, "message": failure.message} if failure else None,
+                "new_errors": [{"host": h, "message": m} for h, m in new_errors],
+                "fixed_errors": 0, "new_warnings": []}
+    write_cache(after)
     return {"written": True, "reverted": False, "failure": None, "new_errors": [],
             "fixed_errors": len(_errors(before) - _errors(after)),
             "new_warnings": [{"host": h, "message": m} for h, m in sorted(_warnings(after) - _warnings(before))]}
 
 
+def apply_edit(config, before: dict, edit: dict, loader=None) -> dict:
+    """Write the edit, evaluate again, and undo it if it adds errors. A new file is
+    registered with `git add --intent-to-add` so the flake sees it."""
+    with Lock("graph"):
+        return _apply_files(config, before, [edit], loader)
+
+
+# --- batches -------------------------------------------------------------------------
+
+OP_ARGS = {"set": ("slot", "value"), "unset": ("slot",), "add": ("slot", "item"), "remove": ("slot", "item"),
+           "attach": ("name",), "detach": ("name",), "off": ("name",), "on": ("name",)}
+NOTHING = {"written": False, "reverted": False, "failure": None, "new_errors": [], "fixed_errors": 0, "new_warnings": []}
+
+
+class BatchError(NixctlError):
+    """An edit of a batch that cannot be planned: `index` is its place in the array."""
+
+    def __init__(self, index: int | None, code: str, message: str):
+        super().__init__(code, message)
+        self.index = index
+
+
+def op_value(op: str, args: dict) -> tuple[str | None, object]:
+    """(PRIMITIVE.SLOT or None, the value plan_edit wants) from an op's named arguments."""
+    if op == "set":
+        return args["slot"], tomledit.parse_value(args["value"])
+    if op in ("add", "remove"):
+        return args["slot"], args["item"]
+    if op == "unset":
+        return args["slot"], None
+    return None, args["name"]
+
+
+def parse_batch(text: str) -> list[tuple[str, str, dict]]:
+    """The batch on stdin: [{"op", "target", "args": [str…]}] → [(op, target, {name: arg})].
+    Other keys (a `label`, say) are ignored. Raises BatchError graph_batch_invalid."""
+    try:
+        raw = json.loads(text)
+    except ValueError as e:
+        raise BatchError(None, "graph_batch_invalid", t("graph.batch_not_json", error=str(e)))
+    if not isinstance(raw, list):
+        raise BatchError(None, "graph_batch_invalid", t("graph.batch_not_list"))
+    out = []
+    for i, item in enumerate(raw):
+        def bad(why):
+            return BatchError(i, "graph_batch_invalid", t("graph.batch_item", index=i, message=why))
+        if not isinstance(item, dict):
+            raise bad(t("graph.batch_not_object"))
+        op, target, args = item.get("op"), item.get("target"), item.get("args", [])
+        if op not in OP_ARGS:
+            raise bad(t("graph.batch_unknown_op", op=op, ops=", ".join(OP_ARGS)))
+        if not isinstance(target, str):
+            raise bad(t("graph.batch_no_target"))
+        want = OP_ARGS[op]
+        if not isinstance(args, list) or len(args) != len(want) or not all(isinstance(a, str) for a in args):
+            raise bad(t("graph.batch_args", op=op, n=len(want), names=" ".join(w.upper() for w in want)))
+        out.append((op, target, dict(zip(want, args))))
+    return out
+
+
+def plan_batch(doc, ops: list, *, repo: Path) -> list[dict]:
+    """Plan every edit in order on the files as the earlier ones left them. Returns one
+    entry per file that ends different: {path, created, old, new, diff}, `old` being the
+    file on disk and `diff` covering all its changes. An edit that fails (an unknown name,
+    the wrong scope, a noop given the edits before it…) fails the whole batch: BatchError
+    with its index, and the code and message the single op would give."""
+    texts, first, order = {}, {}, []
+    for i, (op, target, args) in enumerate(ops):
+        try:
+            ref, value = op_value(op, args)
+            e = plan_edit(doc, op, target, ref, value, repo=repo, texts=texts)
+        except NixctlError as err:
+            raise BatchError(i, err.code, t("graph.batch_item", index=i, message=f"{op} {target}: {err.message}"))
+        if e["path"] not in first:
+            first[e["path"]] = (e["old"], e["created"])
+            order.append(e["path"])
+        texts[e["path"]] = e["new"]
+    out = []
+    for path in order:
+        old, created = first[path]
+        new = texts[path]
+        if new != old:
+            out.append({"path": path, "created": created, "old": old, "new": new, "diff": _diff(path, old, new)})
+    return out
+
+
+def run_batch(config, ops: list, *, yes: bool, loader=None) -> tuple[list, dict]:
+    """Plan a parsed batch and, with `yes`, apply it under one Lock("graph") and one
+    evaluation. Returns (files, result)."""
+    if not yes:
+        before = evaluate(config, loader)
+        return plan_batch(before, ops, repo=config.repo), dict(NOTHING)
+    with Lock("graph"):
+        before = evaluate(config, loader)
+        files = plan_batch(before, ops, repo=config.repo)
+        if not files:
+            return files, dict(NOTHING)
+        return files, _apply_files(config, before, files, loader)
+
+
+def _batch_cmd(args) -> int:
+    config = load_config()
+    try:
+        ops = parse_batch(sys.stdin.read())
+        files, result = run_batch(config, ops, yes=args.yes)
+    except BatchError as e:
+        if args.json:
+            emit({"schema": 1, "op": "batch", "error": {"code": e.code, "message": e.message, "index": e.index}})
+        else:
+            print(f"nixctl: {e.message}", file=sys.stderr)
+        return 2
+    if args.json:
+        emit({"schema": 1, "op": "batch", "count": len(ops),
+              "files": [{"file": f["path"], "created": f["created"], "diff": f["diff"]} for f in files], **result})
+        return 1 if result["reverted"] else 0
+    paths_ = ", ".join(f["path"] for f in files)
+    for f in files:
+        print(f["diff"].rstrip("\n"))
+    if not files:
+        print(t("graph.no_diff"))
+    elif not args.yes:
+        print(t("graph.dry_run"))
+    elif result["reverted"]:
+        print(t("graph.batch_reverted", paths=paths_))
+        _print_problems(result)
+    else:
+        print(t("graph.batch_written", paths=paths_))
+        _print_written(result)
+    return 1 if result["reverted"] else 0
+
+
+def _print_problems(result) -> None:
+    if result["failure"]:
+        print("  " + result["failure"]["message"].replace("\n", "\n  "))
+    for e in result["new_errors"]:
+        print(f"  {e['host']}: " + e["message"].replace("\n", "\n  "))
+
+
+def _print_written(result) -> None:
+    if result["fixed_errors"]:
+        print(t("graph.fixed", n=result["fixed_errors"]))
+    for w in result["new_warnings"]:
+        print(f"  {w['host']}: " + t("graph.warning", message=w["message"]))
+    print(t("graph.apply_hint"))
+
+
 def _edit_cmd(args) -> int:
     config = load_config()
-    before = load(config)
+    before = evaluate(config)
     op = args.spec_op
-    if op == "set":
-        value = tomledit.parse_value(args.value)
-    elif op in ("add", "remove", "attach", "detach", "off", "on"):
-        value = args.item if op in ("add", "remove") else args.name
-    else:
-        value = None
-    edit = plan_edit(before, op, args.target, getattr(args, "slot", None), value, repo=config.repo)
-    result = {"written": False, "reverted": False, "failure": None, "new_errors": [], "fixed_errors": 0, "new_warnings": []}
+    ref, value = op_value(op, {name: getattr(args, name) for name in OP_ARGS[op]})
+    edit = plan_edit(before, op, args.target, ref, value, repo=config.repo)
+    result = dict(NOTHING)
     if args.yes:
         result = apply_edit(config, before, edit)
     if args.json:
@@ -575,17 +782,10 @@ def _edit_cmd(args) -> int:
             print(t("graph.dry_run"))
         elif result["reverted"]:
             print(t("graph.reverted", path=edit["path"]))
-            if result["failure"]:
-                print("  " + result["failure"]["message"].replace("\n", "\n  "))
-            for e in result["new_errors"]:
-                print(f"  {e['host']}: " + e["message"].replace("\n", "\n  "))
+            _print_problems(result)
         else:
             print(t("graph.written", path=edit["path"]))
-            if result["fixed_errors"]:
-                print(t("graph.fixed", n=result["fixed_errors"]))
-            for w in result["new_warnings"]:
-                print(f"  {w['host']}: " + t("graph.warning", message=w["message"]))
-            print(t("graph.apply_hint"))
+            _print_written(result)
     return 1 if result["reverted"] else 0
 
 
@@ -628,3 +828,8 @@ def register(sub) -> None:
     op("detach", ("name", "NODE"))
     op("off", ("name", "NODE"))
     op("on", ("name", "NODE"))
+
+    b = ops.add_parser("batch", help=t("graph.op_batch"))
+    b.add_argument("--yes", action="store_true", help=t("graph.opt_yes"))
+    b.add_argument("--json", action="store_true")
+    b.set_defaults(func=_batch_cmd)

@@ -92,5 +92,16 @@
   "graph.user_cuts_host": "{name} is on per host: a user cannot switch it off. Cut it in the host's file.",
   "graph.op_off": "cut a node, at any depth, for a machine, a user or a set",
   "graph.op_on": "undo a cut",
-  "graph.conformance": "Conformance: {in_primitives} of {files} module files are primitives; {pending} pending ({kinds}), debt {debt} (it can only go down)."
+  "graph.conformance": "Conformance: {in_primitives} of {files} module files are primitives; {pending} pending ({kinds}), debt {debt} (it can only go down).",
+  "graph.op_batch": "apply several edits read as JSON from stdin, with one evaluation",
+  "graph.cannot_write": "Could not write {path}: {error}. Every file is back as it was.",
+  "graph.batch_not_json": "The batch on stdin is not JSON: {error}",
+  "graph.batch_not_list": "The batch on stdin must be a JSON array of edits: [{\"op\", \"target\", \"args\"}].",
+  "graph.batch_item": "Edit [{index}] of the batch: {message}",
+  "graph.batch_not_object": "it is not an object {\"op\", \"target\", \"args\"}.",
+  "graph.batch_unknown_op": "unknown op {op} (there are: {ops}).",
+  "graph.batch_no_target": "it has no `target` (host:NAME, user:NAME, user:NAME@HOST or set:NAME).",
+  "graph.batch_args": "{op} takes {n} string arguments: {names}.",
+  "graph.batch_reverted": "Not kept: with these changes the configuration does not compile, so every file ({paths}) is back as it was.",
+  "graph.batch_written": "Written: {paths}. The configuration still compiles."
 }

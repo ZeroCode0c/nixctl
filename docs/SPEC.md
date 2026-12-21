@@ -102,7 +102,8 @@ problem (e.g. plan has blockers), 2 error.
 | `graph [HOST [PRIMITIVE]] [--sets] [--json]` | F | §15.3 views of the configuration graph |
 | `check [--json]` | F | §15.3 errors and warnings of every machine's spec; exit 1 if any error |
 | `explain HOST PRIMITIVE.SLOT [--user U] [--json]` | F | §15.3 a slot's value and the layers behind it |
-| `spec set\|unset\|add\|remove\|attach\|detach TARGET … [--yes] [--json]` | F | §15.4 guarded edit of a spec file |
+| `spec set\|unset\|add\|remove\|attach\|detach\|off\|on TARGET … [--yes] [--json]` | F | §15.4 guarded edit of a spec file |
+| `spec batch [--yes] [--json]` (edits as JSON on stdin) | F | §15.4 several guarded edits, one evaluation |
 
 Goals: `update` (receive + apply system; the self-correcting path),
 `receive`, `apply` (system), `apply-home`, `publish`, `rollback`,
@@ -780,8 +781,16 @@ that writes it works too.
 `nix eval --json --no-write-lock-file .#nixctl.graph` in the repo (a top-level
 flake output, not per system: it holds no derivations). No attribute →
 `graph_unsupported`; evaluation error → `graph_eval_failed` with the tail of
-Nix's error; wrong shape → `graph_invalid`. Not cached: Nix's evaluation cache
-already makes it fast, and every edit changes it.
+Nix's error; wrong shape → `graph_invalid`. nixctl never reads its graph from a
+cache (Nix's evaluation cache already makes it fast, and every edit changes it),
+but it **writes** one for watchers: every successful evaluation (`graph`, `check`,
+`explain`, `spec` and `spec batch`, before and after an edit) replaces
+`cache_dir/graph.json` (`~/.cache/nixctl/graph.json`) atomically (temporary file
+and rename) with the same bytes `graph --json` prints. After `spec --yes` or
+`spec batch --yes` it is the graph of what is on disk: the new one if the edit is
+kept, the one from before if it was undone. A failed evaluation leaves it as it
+was, and a cache that cannot be written does not fail the command. A viewer
+(Atlas-Config) watches that file to see edits made from anywhere.
 
 ### 15.2 Graph document (schema 1)
 
@@ -828,6 +837,7 @@ already makes it fast, and every edit changes it.
 }
 ```
 
+- The same document is kept in `cache_dir/graph.json` (§15.1).
 - `files`: where each kind of spec file lives (`{host}`, `{user}`, `{set}` are
   replaced). `frame_keys`: keys of the file itself rather than of a primitive:
   `use` (the nodes it uses) and `off` (the nodes it cuts). `accepts`: which slot
@@ -901,6 +911,35 @@ Errors that were already there do not block an edit; errors it fixes are
 counted. Result fields: `written`, `reverted`, `failure` (`{code,message}` or
 null), `new_errors` (`[{host,message}]`), `fixed_errors` (count),
 `new_warnings`.
+
+**Batches.** `nixctl spec batch [--yes] [--json]` reads from stdin a JSON array of
+edits, `[{"op", "target", "args": [str…]}]` (other keys, such as a `label`, are
+ignored). `op` is one of the eight above and `args` are its arguments as strings,
+exactly as on the command line (`set`: `["P.S", "VALUE"]` with VALUE a TOML
+literal; `unset`: `["P.S"]`; `add`/`remove`: `["P.S", "ITEM"]`; `attach`,
+`detach`, `off`, `on`: `["NODE"]`). The edits are planned in order, each on the
+files as the edits before it left them (several may touch the same file), with
+the same checks as the single op. **Any edit that fails, including one that is a
+noop given the earlier ones** (say, the same `add` twice), fails the whole batch:
+nothing is written and the command exits 2 with
+`{"schema":1,"op":"batch","error":{"code","message","index"}}`, `index` being
+the edit's place in the array (0-based; `null` when stdin is not a JSON array,
+code `graph_batch_invalid`, which also covers a bad op, target or argument list).
+A noop is refused rather than skipped because it means the caller's picture of
+the files is out of date.
+
+Without `--yes` nothing is written. Otherwise the whole batch runs under one
+`Lock("graph")`: evaluate, plan, write every file (new files and directories
+created and registered as above), evaluate **once**, and if that fails or any
+machine has an error it did not have before, every file is put back byte for
+byte, new files are unregistered and removed with the directories made for them,
+and the command exits 1. Output:
+`{"schema":1,"op":"batch","count":N,"files":[{"file","created","diff"}],
+"written","reverted","failure","new_errors","fixed_errors","new_warnings"}`, one
+entry and one unified diff per file in the order the batch first touches them,
+covering all of its changes; a file whose edits cancel out is not listed (and not
+written). An empty batch, or one whose edits all cancel out, writes nothing and
+does not evaluate again (`written: false`, `reverted: false`).
 
 ### 15.5 Editing TOML (`nixctl_lib/tomledit.py`)
 

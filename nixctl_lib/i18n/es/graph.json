@@ -92,5 +92,16 @@
   "graph.user_cuts_host": "{name} se enciende por equipo: un usuario no lo puede apagar. Córtalo en el archivo del equipo.",
   "graph.op_off": "corta un nodo, a cualquier profundidad, para un equipo, un usuario o un conjunto",
   "graph.op_on": "deshace un corte",
-  "graph.conformance": "Conformidad: {in_primitives} de {files} archivos de módulos son primitivas; {pending} pendientes ({kinds}), deuda {debt} (solo puede bajar)."
+  "graph.conformance": "Conformidad: {in_primitives} de {files} archivos de módulos son primitivas; {pending} pendientes ({kinds}), deuda {debt} (solo puede bajar).",
+  "graph.op_batch": "aplica varias ediciones leídas como JSON por la entrada estándar, con una sola evaluación",
+  "graph.cannot_write": "No se pudo escribir {path}: {error}. Todos los archivos vuelven a estar como estaban.",
+  "graph.batch_not_json": "El lote de la entrada estándar no es JSON: {error}",
+  "graph.batch_not_list": "El lote de la entrada estándar tiene que ser una lista JSON de ediciones: [{\"op\", \"target\", \"args\"}].",
+  "graph.batch_item": "Edición [{index}] del lote: {message}",
+  "graph.batch_not_object": "no es un objeto {\"op\", \"target\", \"args\"}.",
+  "graph.batch_unknown_op": "operación desconocida {op} (hay: {ops}).",
+  "graph.batch_no_target": "no tiene `target` (host:NOMBRE, user:NOMBRE, user:NOMBRE@EQUIPO o set:NOMBRE).",
+  "graph.batch_args": "{op} lleva {n} argumentos de texto: {names}.",
+  "graph.batch_reverted": "No se conserva: con estos cambios la configuración no compila, así que todos los archivos ({paths}) vuelven a estar como estaban.",
+  "graph.batch_written": "Escrito: {paths}. La configuración sigue compilando."
 }
