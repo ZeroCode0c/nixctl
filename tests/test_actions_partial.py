@@ -321,3 +321,27 @@ def test_the_run_rechecks_and_stops_if_things_changed(tmp_path, evaluator):
     with pytest.raises(actions.StepBlocked) as e:
         actions.step_send_check(ctx, {})
     assert e.value.code == "send_breaks"
+
+
+def test_propose_counts_split_commits(tmp_path, evaluator, monkeypatch):
+    """With `ops infer`, each group may become two commits (exact spec ops first): what
+    stays off main and what goes to the proposal must still be counted right."""
+    from nixctl_lib import graph, replay
+    monkeypatch.setattr(graph, "describe", lambda exe=None: {"schema": 2, "commands": ["ops", "spec"]})
+
+    def infer(ctx, *argv, stdin=None):
+        files = [{"file": f, "exact": True, "reason": None,
+                  "ops": [{"v": 1, "op": "set", "target": "x:y", "args": [f, "1"]}]} for f in argv[4:]]
+        return 0, {"schema": 2, "op": "infer", "files": files}, ""
+    monkeypatch.setattr(replay, "ariadne", infer)
+    remote, a, _ = machines(tmp_path)
+    edit(a, "sets/base.toml", "shared = 1\n")
+    edit(a, "modules/y.nix", "{ }\n")
+    edit(a, "hosts/pc/host.toml", "mine = 1\n")
+    edit(a, "hosts/pc/hardware.nix", "{ }\n")
+    run_send(a, "sync", "propose", auth=AUTH)
+    assert {"hosts/pc/host.toml", "hosts/pc/hardware.nix"} <= set(remote_files(remote))
+    assert not {"sets/base.toml", "modules/y.nix"} & set(remote_files(remote))
+    assert {"sets/base.toml", "modules/y.nix"} <= set(remote_files(remote, "proposals/pc"))
+    assert git(a, "rev-list", "--count", "origin/main..HEAD").strip() == "2"  # both shared commits wait
+    assert git(a, "status", "--porcelain") == ""

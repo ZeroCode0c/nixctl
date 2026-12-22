@@ -7,11 +7,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797977180,
-        "narHash": "sha256-Fjhu2ZDVdjkW+LYQgKcYbcMzDBSdoeC/1ak0lZk9YuY=",
+        "lastModified": 1797978243,
+        "narHash": "sha256-yLSZSHvtNvnrsW9NjGq6KMlVRkp3tObyB3izzCy0fE8=",
         "owner": "ZeroCode0c",
         "repo": "ariadne",
-        "rev": "a8b06b2ae177b42c8212e150eb2abefedcc829d7",
+        "rev": "584fc14f23c72399cc3361ef16eac461eada69b9",
         "type": "github"
       },
       "original": {

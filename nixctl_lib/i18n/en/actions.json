@@ -353,5 +353,6 @@
   "actions.msg.replay_no_ops": "Could not read the commits' edits: {error}",
   "actions.msg.replay_refused": "Replaying as edits would not evaluate: {error}",
   "actions.msg.replay_failed": "Replaying as edits failed: nothing was lost, your commits are back (also in {branch}).",
-  "actions.msg.replay_unavailable": "No Ariadne with `ops` here: the clash stays a text conflict."
+  "actions.msg.replay_unavailable": "No Ariadne with `ops` here: the clash stays a text conflict.",
+  "actions.msg.infer_failed": "Could not read the edits as ops ({error}): committed without Ariadne-Op trailers."
 }

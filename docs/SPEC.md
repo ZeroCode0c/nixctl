@@ -496,6 +496,12 @@ rules for `update` (from the config repo's `docs/NIX.es.md`):
    writing fails, the branch goes back to the local commits (`replay_failed`).
    Without an Ariadne that has `ops` (`ariadne commands`), the text conflict stands.
    The run unit gets `NIXCTL_ARIADNE`, so it uses the package's Ariadne.
+   Commits get those trailers from `ariadne ops infer --base HEAD <spec files>` (§1.6):
+   every commit nixctl makes (`commit`, `sync`, a partial send) puts the spec files
+   whose change is exactly some ops in a commit of their own, with one `Ariadne-Op`
+   trailer per op, and the rest (inexact spec files, modules, dotfiles) in a second
+   commit without them. If Ariadne cannot say, it is one commit without trailers, as
+   before (`infer_failed` in the log).
 
 ## 8. Privileged helper (owner B)
 

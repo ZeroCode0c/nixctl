@@ -7,6 +7,7 @@ All notable changes are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Commits carry `Ariadne-Op` trailers: spec edits that are exactly ops (`ariadne ops infer`) go in a commit of their own, the rest in a second one, so receive can replay them. Ariadne bumped to 584fc14.
 - Receive replays this machine's spec edits as Ariadne ops when the text rebase clashes and every local commit is only ops (two machines adding different packages to one list no longer conflict); clashing ops are kept in `replay-pending.json` for the machine to decide (SPEC §7 rule 12). Ariadne bumped to a8b06b2.
 - Actions catalog (SPEC §5.1): `status --json` has `actions`, one entry per goal in nixctl's order with its localized `label`/`description`, `group`, `danger` (`none|low|high`), `needs_password`, `confirm` (`simple|double`), `available` and `reason` (`{code, message}`), `badge` and `variant` (`flake-update`: `repo|local`). Each entry is the goal's own plan computed without the costly facts, so interfaces stop copying the planner's rules. `texts` names the engine's codes (levels, steps, step states, resolutions, dangers).
 - Plans: `decisions[].choices` (`{id, label, description, danger, style}`) and `warnings[].danger`; a plan with a `high` warning is confirmed twice. Steps that count carry `count`.

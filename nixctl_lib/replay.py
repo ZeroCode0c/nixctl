@@ -82,6 +82,24 @@ def _only_ops(ctx, base: str, commits: list[dict]) -> bool:
     return True
 
 
+def infer(ctx, paths: list[str]) -> tuple[list[str], list[str]]:
+    """The spec files among `paths` whose change from HEAD is exactly some ops, and the
+    `Ariadne-Op` trailers for them (`ariadne ops infer`, Ariadne SPEC §1.6). ([], []) when
+    nothing is exact or Ariadne cannot say: the caller commits as before."""
+    spec = sorted(p for p in paths if _spec_file(p))
+    if not spec or "ops" not in ((graph.describe() or {}).get("commands") or []):
+        return [], []
+    code, doc, err = ariadne(ctx, "ops", "infer", "--base", "HEAD", *spec)
+    if code or not doc or not isinstance(doc.get("files"), list):
+        ctx.log(t("actions.msg.infer_failed", error=(err.strip() or "?")[-300:]), "stderr")
+        return [], []
+    exact = [f["file"] for f in doc["files"] if f.get("exact") and f.get("ops") and f.get("file") in spec]
+    if not exact:
+        return [], []
+    ops = [op for f in doc["files"] if f.get("file") in exact for op in f["ops"]]
+    return exact, [f"Ariadne-Op: {_compact(op)}" for op in ops]
+
+
 def _pending_file() -> Path:
     return paths().state_dir / "replay-pending.json"
 

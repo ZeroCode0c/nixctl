@@ -651,14 +651,27 @@ def _never_committed(ctx: Context) -> set[str]:
     return set() if authority.is_authority(auth, _me(ctx)) else {"flake.lock"}
 
 
-def _commit_paths(ctx: Context, paths: list[str]) -> None:
-    """`git add` + `git commit -- PATHS`: just those paths, whatever else is staged."""
-    commit = ("commit", "--quiet", "-m", _commit_message(ctx, paths),
-              "--trailer", f"Nixctl-Host: {os.uname().nodename}", "--", *paths)
-    for args in (("add", "--all", "--", *paths), commit):
-        code, err = _git_index(ctx, *args)
-        if code:
-            raise _commit_error(ctx, err)
+def _commit_paths(ctx: Context, paths: list[str]) -> int:
+    """Commit just those paths, whatever else is staged; returns how many commits it made.
+    Spec files whose change Ariadne can write as ops (`ariadne ops infer`, exact) go first,
+    in a commit of their own with one `Ariadne-Op` trailer per op, so a later receive can
+    replay them (SPEC §7 rule 12); everything else goes in a second commit, as before."""
+    exact, trailers = replay.infer(ctx, paths)
+    rest = [p for p in paths if p not in exact]
+    made = 0
+    for group, extra in ((exact, trailers), (rest, [])):
+        if not group:
+            continue
+        commit = ["commit", "--quiet", "-m", _commit_message(ctx, group),
+                  "--trailer", f"Nixctl-Host: {os.uname().nodename}"]
+        for tr in extra:
+            commit += ["--trailer", tr]
+        for args in (("add", "--all", "--", *group), (*commit, "--", *group)):
+            code, err = _git_index(ctx, *args)
+            if code:
+                raise _commit_error(ctx, err)
+        made += 1
+    return made
 
 
 def step_commit(ctx: Context, step: dict) -> str:
@@ -704,14 +717,12 @@ def _commit_send(ctx: Context, changed: list[str]) -> str:
     now = sendcheck.hashes(ctx.repo, wanted)
     if any(now.get(p) != checked.get(p) for p in wanted) or any(p not in changed for p in wanted):
         raise StepBlocked("send_changed", t("actions.issue.send_changed"))
-    made = 0
-    for group in (first, second):
-        if group:
-            _commit_paths(ctx, group)
-            made += 1
+    made = _commit_paths(ctx, first) if first else 0
+    made_second = _commit_paths(ctx, second) if second else 0  # one or two commits (exact ops first)
+    made += made_second
     # How many commits on top stay off the remote branch / off the proposal branch.
     if k_send == total:
-        ctx.keep_top = 1 if second else 0
+        ctx.keep_top = made_second
     else:
         ctx.keep_top = total - k_send + made
     if ctx.send_mode == "propose":

@@ -353,5 +353,6 @@
   "actions.msg.replay_no_ops": "No se pudieron leer las ediciones de los commits: {error}",
   "actions.msg.replay_refused": "Repetir como ediciones no evaluaría: {error}",
   "actions.msg.replay_failed": "Falló repetir como ediciones: no se perdió nada, tus commits han vuelto (también en {branch}).",
-  "actions.msg.replay_unavailable": "Aquí no hay un Ariadne con `ops`: el choque se queda como conflicto de texto."
+  "actions.msg.replay_unavailable": "Aquí no hay un Ariadne con `ops`: el choque se queda como conflicto de texto.",
+  "actions.msg.infer_failed": "No se pudieron leer los cambios como ediciones ({error}): se guardan sin trailers Ariadne-Op."
 }

@@ -182,3 +182,66 @@ def test_a_run_unit_gets_the_packages_ariadne(monkeypatch):
     monkeypatch.setenv("NIXCTL_ARIADNE", "/nix/store/x-ariadne/bin/ariadne")
     _, env = runs._exec_argv("id")
     assert env["NIXCTL_ARIADNE"] == "/nix/store/x-ariadne/bin/ariadne"
+
+
+# ── commits carry Ariadne-Op trailers when the change is exactly ops (ops infer) ──
+
+def _infer_fake(exact=True, code=0):
+    calls = []
+
+    def fake(ctx, *argv, stdin=None):
+        calls.append(argv)
+        assert argv[:4] == ("ops", "infer", "--base", "HEAD")
+        files = [{"file": f, "ops": [op("local-item")] if exact else [], "exact": exact,
+                  "reason": None if exact else {"code": "format"}} for f in argv[4:]]
+        return code, {"schema": 2, "op": "infer", "files": files,
+                      "ops": [o for f in files if f["exact"] for o in f["ops"]]}, ""
+    return fake, calls
+
+
+def _dirty_spec_and_module(tmp_path):
+    _, a, _ = setup(tmp_path)
+    (a / SET).write_text(BASE.replace("]\n", '  "local-item",\n]\n'))
+    (a / "module.nix").write_text("{ }\n")
+    return a
+
+
+def _commit(a):
+    ctx = ctx_for(a)
+    ctx.goal = "commit"
+    actions.step_commit(ctx, {})
+    return ctx
+
+
+def test_exact_spec_edits_get_their_own_commit_with_trailers(tmp_path, ariadne):
+    a = _dirty_spec_and_module(tmp_path)
+    fake, calls = _infer_fake()
+    ariadne(fake)
+    _commit(a)
+    assert calls[0][4:] == (SET,)  # only spec files are asked about
+    first, second = git(a, "log", "-2", "--reverse", "--format=%H").split()
+    assert git(a, "show", "--name-only", "--format=", first).split() == [SET]
+    trailer = git(a, "log", "-1", "--format=%(trailers:key=Ariadne-Op,valueonly)", first).strip()
+    assert json.loads(trailer) == op("local-item")
+    assert git(a, "show", "--name-only", "--format=", second).split() == ["module.nix"]
+    assert "Ariadne-Op" not in git(a, "log", "-1", "--format=%B", second)
+    assert git(a, "status", "--porcelain") == ""
+
+
+@pytest.mark.parametrize("exact,code", [(False, 0), (True, 2)])
+def test_inexact_or_failed_infer_commits_as_before(tmp_path, ariadne, exact, code):
+    a = _dirty_spec_and_module(tmp_path)
+    fake, _ = _infer_fake(exact=exact, code=code)
+    ariadne(fake)
+    before = int(git(a, "rev-list", "--count", "HEAD"))
+    _commit(a)
+    assert int(git(a, "rev-list", "--count", "HEAD")) == before + 1
+    assert "Ariadne-Op" not in git(a, "log", "-1", "--format=%B")
+    assert sorted(git(a, "show", "--name-only", "--format=", "HEAD").split()) == ["module.nix", SET]
+
+
+def test_no_ariadne_commits_as_before(tmp_path, monkeypatch):
+    monkeypatch.setattr(graph, "describe", lambda exe=None: None)
+    a = _dirty_spec_and_module(tmp_path)
+    _commit(a)
+    assert sorted(git(a, "show", "--name-only", "--format=", "HEAD").split()) == ["module.nix", SET]
