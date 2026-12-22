@@ -13,6 +13,8 @@
 - **Una sola imagen del equipo.** Commit remoto, clon local, generación aplicada (y el commit del que viene), dotfiles, unidades fallidas, discos y almacén de Nix, todo en un documento JSON.
 - **Actualizaciones que se corrigen solas.** `update` consulta GitHub, avanza el clon, vuelve a planificar con el código recién recibido, construye y solo entonces activa. Si la construcción falla, la generación anterior sigue activa.
 - **Varios equipos, un centro.** `sync` guarda lo que cambió en este equipo, lo pone encima de GitHub y lo envía. Los cambios en líneas distintas se combinan solos; la misma línea editada en dos equipos se detiene limpiamente y te dice dónde.
+- **Solo se envía lo que funciona.** Antes de enviar se evalúan todos los equipos con lo que iría. Si un archivo rompe un equipo (o solo el equipo autoridad puede compartirlo), nixctl dice cuál, por qué y dónde, y ofrece enviar el resto; lo que se queda no se toca.
+- **Versiones por equipo, como una distribución.** El `flake.lock` del repo es el lock de fábrica; cualquier equipo puede usar inputs más nuevos en un lock propio, fuera del repo y que nunca se envía, y las versiones nuevas de fábrica siguen llegando. Lo que necesita el sistema entero sigue siempre al repo; mantener un input atrás es una excepción explícita.
 - **Nada por sorpresa.** Toda acción muestra primero su plan. Publicar, volver atrás, borrar generaciones y actualizar inputs solo ocurren cuando lo pides.
 - **Las ejecuciones sobreviven a la interfaz.** Cada una es una unidad de `systemd --user` con un registro de eventos en vivo que puedes seguir desde cualquier parte.
 - **Root solo donde hace falta.** Activar, volver atrás, recolectar basura y optimizar el almacén pasan por un helper mínimo que autoriza polkit; todo lo demás se ejecuta como tú.
@@ -48,6 +50,8 @@ nixctl gestiona el clon del flake que indiquen `programs.nixctl.repo` (Home Mana
 |---|---|
 | `nixctl status [--fetch]` | Dónde está este equipo (`--json` para el documento completo) |
 | `nixctl sync` | Guarda los cambios locales, los pone sobre GitHub y los envía |
+| `nixctl run flake-update` / `lock-reset [--input NOMBRE]` | Actualiza los inputs (el lock de fábrica en el equipo autoridad, el lock de este equipo en los demás) / vuelve a las versiones de fábrica |
+| `nixctl run lock-hold --input NOMBRE` / `lock-release` | Mantiene un input en su versión actual en este equipo / lo deja avanzar de nuevo |
 | `nixctl plan update` | Muestra lo que haría `update`, con bloqueos y decisiones |
 | `nixctl run update --yes` | Recibe, recarga, construye, activa y verifica |
 | `nixctl run apply` / `apply-home` | Construye y activa el sistema / Home Manager |

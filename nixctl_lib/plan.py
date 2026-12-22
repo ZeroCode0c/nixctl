@@ -12,7 +12,8 @@ from . import authority
 from .common import NixctlError, emit, load_config, t
 
 GOALS = ("update", "sync", "receive", "apply", "apply-home", "publish", "rollback", "gc",
-         "optimise", "clean", "flake-update", "commit")
+         "optimise", "clean", "flake-update", "commit", "lock-reset",
+         "lock-hold", "lock-release")
 NEEDS_HOST = {"update", "apply", "apply-home"}
 WITH_DOTS = {"update", "apply", "apply-home"}
 PRIVILEGED_KINDS = {"switch", "rollback", "gc", "optimise", "generations", "collect", "bootloader"}
@@ -20,6 +21,9 @@ PRIVILEGED_KINDS = {"switch", "rollback", "gc", "optimise", "generations", "coll
 STORE_GOALS = ("rollback", "gc", "optimise", "clean")
 # Goals whose diagnosis needs a fresh look at the remote (SPEC §7 rule 1).
 FETCH_GOALS = {"update", "sync", "receive", "publish"}
+# Goals that push: what they send is evaluated first (SPEC §7 rule 11).
+SEND_GOALS = ("sync", "publish")
+SEND_DECISION = "send_partial"
 
 
 def _step(id_: str, kind: str, label: str, **extra) -> dict:
@@ -134,11 +138,71 @@ def _clean_steps(goal: str, options: dict, facts, steps: list, warnings: list, b
         blockers.append(_issue("nothing_to_clean"))
 
 
+def _items(paths: list[str], limit: int = 12) -> str:
+    if not paths:
+        return t("actions.send.none")
+    shown = ", ".join(paths[:limit])
+    return shown + (f" (+{len(paths) - limit})" if len(paths) > limit else "")
+
+
+def send_reasons(send: dict) -> list[str]:
+    """One localized line per reason of a send check (SPEC §7 rule 11)."""
+    lines = []
+    for r in send.get("reasons") or []:
+        vars_ = {k: v for k, v in r.items() if k != "code"}
+        vars_.setdefault("authority", send.get("authority") or "?")
+        lines.append(t(f"actions.send.reason.{r['code']}", **vars_))
+    return lines
+
+
+def _send_plan(send: dict | None, me: str | None, blockers: list, warnings: list,
+               plan_decisions: list) -> None:
+    """The partial-send dialog from a send check document (sendcheck.check)."""
+    if not send:
+        return
+    state = send.get("state")
+    if state == "error":
+        warnings.append(_issue("send_unchecked", error=str(send.get("error") or "?")))
+        return
+    if state != "partial":
+        return
+    commits = send.get("commits") or {}
+    total, k_send, k_prop = commits.get("total", 0), commits.get("send", 0), commits.get("propose", 0)
+    items = commits.get("items") or []
+    goes = items[:k_send] + list(send.get("send") or [])
+    stays = list(commits.get("keep") or []) + list(send.get("keep") or [])
+    # What only the proposal branch would carry (it holds what goes to the remote too).
+    proposal = items[k_send:k_prop] + list(send.get("propose") or [])
+    can_propose = bool(send.get("authority")) and me != send.get("authority") and (
+        send.get("propose") or k_prop > k_send)
+    reasons = send_reasons(send)
+    options = (["partial"] if goes else []) + (["propose"] if can_propose else []) + ["keep_local"]
+    if options == ["keep_local"]:
+        blockers.append(_issue("send_blocked", reasons="\n".join("- " + r for r in reasons),
+                               paths=stays, resolutions=["open_terminal"]))
+        return
+    message = t("actions.decision.send_partial", reasons="\n".join("- " + r for r in reasons),
+                send=_items(goes), keep=_items(stays))
+    if can_propose:
+        message += "\n" + t("actions.decision.send_propose", branch=send.get("branch"),
+                            authority=send.get("authority"), items=_items(proposal))
+    plan_decisions.append({
+        "id": SEND_DECISION, "message": message, "paths": stays, "options": options, "default": None,
+        "send": goes, "keep": stays, "propose": proposal if can_propose else [],
+        "branch": send.get("branch") if can_propose else None,
+        "reasons": [dict(r, message=line) for r, line in zip(send.get("reasons") or [], reasons)],
+        "fingerprint": send.get("fingerprint"),
+    })
+
+
 def make_plan(goal: str, status: dict, config, decisions: dict | None = None, *,
-              host: str | None = None, options: dict | None = None, facts=None) -> dict:
+              host: str | None = None, options: dict | None = None, facts=None,
+              send: dict | None = None) -> dict:
     """`facts` (clean, gc --keep): {"profiles", "auto_optimise"} or a callable
     retention -> that dict; by default it is read from the machine (clean.facts),
-    so `clean` is the one goal whose plan looks beyond the status document."""
+    so `clean` is the one goal whose plan looks beyond the status document.
+    `send` (sync, publish): the send check document (sendcheck.check, SPEC §7 rule 11);
+    without it the plan has no partial-send decision and the run checks by itself."""
     if goal not in GOALS:
         raise NixctlError("unknown_goal", t("actions.unknown_goal", goal=goal, goals=", ".join(GOALS)))
     decisions = decisions or {}
@@ -228,15 +292,53 @@ def make_plan(goal: str, status: dict, config, decisions: dict | None = None, *,
     # Authority (SPEC §7 rule 9): one machine decides what every machine shares.
     auth = getattr(config, "authority", None)
     me = host or hostname
-    if not authority.is_authority(auth, me):
-        if goal == "flake-update":
-            blockers.append(_issue("lock_authority", authority=auth["host"]))
-        if goal == "sync":
-            held = authority.shared(auth, me, changes)
+    lock = status.get("lock") or {}
+    is_auth = authority.is_authority(auth, me)
+    if not is_auth:
+        if goal == "sync" and not (send and send.get("state") in ("partial", "ok")):
+            held = authority.shared(auth, me, [c for c in changes if c != "flake.lock"])
             if held:
                 warnings.append(_issue("authority_shared", authority=auth["host"], paths=held))
-    if goal == "flake-update" and "flake.lock" in changes:
-        blockers.append(_issue("lock_dirty", paths=["flake.lock"], resolutions=["commit", "open_terminal"]))
+        # Rule 10: the repo's lock is the authority's; it is never committed here.
+        if goal in ("sync", "commit") and "flake.lock" in changes:
+            if goal == "commit" and (only == ["flake.lock"] or (not only and changes == ["flake.lock"])):
+                blockers.append(_issue("lock_not_committed", authority=auth["host"], paths=["flake.lock"]))
+            elif not only or "flake.lock" in only:
+                warnings.append(_issue("lock_stays_local", authority=auth["host"], paths=["flake.lock"]))
+    if goal == "flake-update":
+        if is_auth and "flake.lock" in changes:
+            blockers.append(_issue("lock_dirty", paths=["flake.lock"], resolutions=["commit", "open_terminal"]))
+        if lock.get("follow_missing"):
+            warnings.append(_issue("follow_missing", inputs=", ".join(lock["follow_missing"]),
+                                   paths=list(lock["follow_missing"])))
+    if goal == "lock-reset":
+        wanted = list(options.get("inputs") or [])
+        if not (lock.get("mode") == "local" or lock.get("error")):
+            blockers.append(_issue("no_local_lock"))
+        elif wanted and not set(wanted) & set(lock.get("ahead") or []):
+            blockers.append(_issue("no_override", paths=wanted))
+    if goal == "lock-hold":
+        wanted = list(options.get("inputs") or [])
+        follow = set(lock.get("follow_repo") or [])
+        if is_auth:
+            blockers.append(_issue("hold_authority"))
+        elif not wanted:
+            blockers.append(_issue("hold_which", paths=list(lock.get("holdable") or [])))
+        else:
+            for name in wanted:
+                if name in follow:
+                    blockers.append(_issue("hold_follow_repo", input=name, paths=[name]))
+                elif name not in (lock.get("holdable") or []):
+                    blockers.append(_issue("hold_unknown", input=name, paths=[name]))
+    if goal == "lock-release":
+        wanted = list(options.get("inputs") or [])
+        held = [h["name"] for h in lock.get("holds") or []]
+        if not held:
+            blockers.append(_issue("no_holds"))
+        elif wanted and not set(wanted) & set(held):
+            blockers.append(_issue("not_held", paths=wanted))
+    if goal in SEND_GOALS:
+        _send_plan(send, me, blockers, warnings, plan_decisions)
 
     # Dotfiles (SPEC §7 rule 3).
     dots_state = dots.get("state") or "unknown"
@@ -264,11 +366,15 @@ def make_plan(goal: str, status: dict, config, decisions: dict | None = None, *,
     steps: list[dict] = []
     head = (repo.get("head") or {}).get("short")
     newest = _newest(remote.get("incoming") or [])
-    if goal in ("sync", "commit"):
-        n = len(only) if goal == "commit" and only else len(changes)
-        steps.append(_step("commit", "commit", t("actions.step.commit", n=n)))
     if goal in ("update", "sync", "receive", "publish"):
         steps.append(_step("fetch", "fetch", t("actions.step.fetch")))
+    if goal in SEND_GOALS:
+        steps.append(_step("send_check", "send_check", t("actions.step.send_check")))
+    if goal in ("sync", "commit"):
+        n = len(only) if goal == "commit" and only else len(changes)
+        if not is_auth and "flake.lock" in changes and (not only or "flake.lock" in only):
+            n -= 1
+        steps.append(_step("commit", "commit", t("actions.step.commit", n=n)))
     if goal == "sync":
         steps.append(_step("rebase", "rebase", t("actions.step.rebase")))
         steps.append(_step("push", "push", t("actions.step.push_sync")))
@@ -313,11 +419,35 @@ def make_plan(goal: str, status: dict, config, decisions: dict | None = None, *,
     if goal == "optimise":
         steps.append(_step("optimise", "optimise", t("actions.step.optimise")))
     if goal == "flake-update":
-        steps.append(_step("flake_update", "flake_update", t("actions.step.flake_update")))
+        if is_auth:
+            steps.append(_step("flake_update", "flake_update", t("actions.step.flake_update"), lock="repo"))
+        else:
+            follow = list(lock.get("follow_repo") or [])
+            steps.append(_step("flake_update", "flake_update",
+                               t("actions.step.flake_update_local", authority=auth["host"],
+                                 follow=", ".join(follow) or "-"), lock="local", follow_repo=follow))
+    if goal == "lock-reset":
+        wanted = list(options.get("inputs") or [])
+        label = (t("actions.step.lock_reset_inputs", inputs=", ".join(wanted)) if wanted
+                 else t("actions.step.lock_reset"))
+        steps.append(_step("lock_reset", "lock_reset", label, inputs=wanted))
+        if not wanted and lock.get("holds"):
+            warnings.append(_issue("holds_kept", inputs=", ".join(h["name"] for h in lock["holds"])))
+    if goal == "lock-hold":
+        wanted = list(options.get("inputs") or [])
+        steps.append(_step("lock_hold", "lock_hold", t("actions.step.lock_hold", inputs=", ".join(wanted) or "?"),
+                           inputs=wanted, reason=options.get("reason")))
+    if goal == "lock-release":
+        wanted = list(options.get("inputs") or [])
+        held = [h["name"] for h in lock.get("holds") or []]
+        steps.append(_step("lock_release", "lock_release",
+                           t("actions.step.lock_release", inputs=", ".join(wanted or held) or "?"), inputs=wanted))
 
     # Apply the caller's choices to the decisions (unknown ids/options are errors).
     known = {d["id"]: d for d in plan_decisions}
     for did, option in decisions.items():
+        if did == SEND_DECISION and did not in known:
+            continue  # the check no longer finds anything to hold back: nothing to choose
         if did not in known:
             raise NixctlError("unknown_decision", t("actions.unknown_decision", id=did))
         if option not in known[did]["options"]:
@@ -368,8 +498,14 @@ def print_plan(plan: dict, file=sys.stdout) -> None:
             print(f"      {p}", file=file)
     for w in plan["warnings"]:
         print(f"  ! {w['message']}", file=file)
+        for p in w.get("paths") or []:
+            print(f"      {p}", file=file)
     for d in plan["decisions"]:
-        print(f"  ? {d['message']} [{'/'.join(d['options'])}] → {d.get('chosen', d['default'])}", file=file)
+        chosen_ = d.get("chosen", d["default"])
+        print(f"  ? {d['message']} [{'/'.join(d['options'])}] → {chosen_ if chosen_ is not None else '?'}",
+              file=file)
+        if d["id"] == SEND_DECISION:
+            continue  # the message already lists what goes and what stays
         for p in d.get("paths") or []:
             print(f"      {p}", file=file)
     for i, s in enumerate(plan["steps"], 1):
@@ -377,12 +513,28 @@ def print_plan(plan: dict, file=sys.stdout) -> None:
         print(f"  {i}. {s['label']}{mark}", file=file)
 
 
+def send_facts(goal: str, status: dict, config, host=None, options=None) -> dict | None:
+    """The send check for a goal that pushes (None when it does not apply: other goals,
+    no remote, offline, `--no-check`). It may take a while: it evaluates (cached)."""
+    options = options or {}
+    remote = (status.get("repo") or {}).get("remote") or {}
+    if goal not in SEND_GOALS or options.get("no_check") or remote.get("state") != "ok":
+        return None
+    if goal == "publish" and remote.get("behind"):
+        return None  # blocked anyway: receive first
+    from . import sendcheck
+    me = sendcheck.me_of(config, host or (status.get("machine") or {}).get("host"))
+    return sendcheck.check(config, me)
+
+
 def _plan_cmd(args) -> int:
     config = load_config()
     fetch = args.fetch if args.fetch is not None else args.goal in FETCH_GOALS
     status = collect_status(config, fetch)
     options = options_from_args(args)
-    plan = make_plan(args.goal, status, config, parse_decide(args.decide), host=args.host, options=options)
+    send = send_facts(args.goal, status, config, args.host, options)
+    plan = make_plan(args.goal, status, config, parse_decide(args.decide), host=args.host, options=options,
+                     send=send)
     if args.json:
         emit(plan)
     else:
@@ -401,6 +553,12 @@ def options_from_args(args) -> dict:
             options[name] = True
     if getattr(args, "only", None):
         options["only"] = list(args.only)
+    if getattr(args, "no_check", False):
+        options["no_check"] = True
+    if getattr(args, "input", None):
+        options["inputs"] = list(args.input)
+    if getattr(args, "reason", None):
+        options["reason"] = args.reason
     return options
 
 
@@ -416,6 +574,11 @@ def add_plan_args(p) -> None:
     p.add_argument("--older-than", metavar="DAYS", help=t("actions.opt_older_than"))
     # commit: only these paths (repo-relative, as `git status` names them).
     p.add_argument("--only", action="append", metavar="PATH", help=t("actions.opt_only"))
+    # sync / publish: skip the evaluation of what is sent (SPEC §7 rule 11).
+    p.add_argument("--no-check", action="store_true", help=t("actions.opt_no_check"))
+    # lock-reset: only these inputs go back to the repo's pin.
+    p.add_argument("--input", action="append", metavar="NAME", help=t("actions.opt_input"))
+    p.add_argument("--reason", metavar="TEXT", help=t("actions.opt_reason"))
     # clean: the other steps, each opt-in.
     p.add_argument("--collect", action="store_true", help=t("actions.opt_collect"))
     p.add_argument("--optimise", action="store_true", help=t("actions.opt_optimise"))

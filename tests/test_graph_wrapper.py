@@ -16,6 +16,12 @@ from nixctl_lib.common import paths
 FAKE = r'''#!{python}
 import json, os, sys
 argv = sys.argv[1:]
+if argv == ["commands", "--json"]:
+    cache = os.path.join(os.environ["XDG_CACHE_HOME"], "ariadne")
+    print(json.dumps({{"schema": int(os.environ.get("FAKE_SCHEMA", "2")), "version": "0",
+                      "commands": os.environ.get("FAKE_COMMANDS", "graph check explain spec ops diff commands status").split(),
+                      "cache": {{"graph": os.path.join(cache, "graph.json"), "rev": os.path.join(cache, "rev", "2")}}}}))
+    sys.exit(0)
 data = sys.stdin.read() if "batch" in argv else ""
 log = os.environ["FAKE_LOG"]
 with open(log, "a") as f:
@@ -69,7 +75,8 @@ def test_the_exit_code_and_stdin_pass_through(fake, capfd, monkeypatch):
     monkeypatch.setenv("FAKE_CODE", "1")
     import subprocess
     real = subprocess.run
-    monkeypatch.setattr(subprocess, "run", lambda argv, **kw: real(argv, input='[{"op":"attach"}]', text=True, **kw))
+    monkeypatch.setattr(subprocess, "run", lambda argv, **kw: real(argv, **kw) if "commands" in argv
+                        else real(argv, input='[{"op":"attach"}]', text=True, **kw))
     assert cli.main(["spec", "batch", "--yes", "--json"]) == 1
     assert calls()[0]["stdin"] == '[{"op":"attach"}]'
 
@@ -113,3 +120,53 @@ def test_help_still_lists_the_commands(capsys):
         cli.main(["--help"])
     out = capsys.readouterr().out
     assert all(c in out for c in graph.COMMANDS)
+
+
+def test_whatever_ariadne_lists_is_handed_over_verbatim(fake, capfd):
+    repo, calls = fake
+    assert graph.split(["ops", "replay", "--json"]) == ["ops", "replay", "--json"]
+    assert cli.main(["diff", "HEAD~1", "--host", "desktop", "--json"]) == 0
+    assert calls()[-1]["argv"] == ["--lang", "en", "--flake", str(repo), "diff", "HEAD~1", "--host", "desktop", "--json"]
+
+
+def test_nixctls_own_names_win(fake):
+    assert graph.split(["status"]) is None   # Ariadne lists "status" too in the fake
+
+
+def test_the_list_is_kept_per_executable(fake, monkeypatch, tmp_path):
+    graph.commands()
+    monkeypatch.setenv("FAKE_COMMANDS", "graph")
+    assert "diff" in graph.commands()          # same executable: the kept answer
+    exe = tmp_path / "ariadne"
+    exe.write_text(exe.read_text() + "\n")    # a new Ariadne
+    assert graph.commands() == ["graph"]
+
+
+def test_an_unknown_schema_is_refused(fake, monkeypatch, capsys):
+    monkeypatch.setenv("FAKE_SCHEMA", "9")
+    assert cli.main(["graph", "--json"]) == 2
+    assert json.loads(capsys.readouterr().out)["error"]["code"] == "graph_schema"
+
+
+def test_ariadne_hears_which_lock_wins(fake, capfd, monkeypatch):
+    repo, _ = fake
+    from nixctl_lib import flakelock
+    local = flakelock.local_path(repo)
+    monkeypatch.setattr(flakelock, "prepare", lambda repo, config=None: local)
+    seen = {}
+    real = __import__("subprocess").run
+
+    def spy(argv, **kw):
+        if "commands" not in argv:
+            seen.update(kw.get("env") or {})
+        return real(argv, **kw)
+    monkeypatch.setattr(__import__("subprocess"), "run", spy)
+    cli.main(["check"])
+    assert seen.get(flakelock.ARIADNE_ENV) == str(local)
+
+
+def test_own_names_match_the_parser():
+    from nixctl_lib.plan import GOALS
+    parser = cli.build_parser()
+    names = set(parser._subparsers._group_actions[0].choices) - set(graph.commands())
+    assert names <= graph.OWN and set(GOALS) <= graph.OWN

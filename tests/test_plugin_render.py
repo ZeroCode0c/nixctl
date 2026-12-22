@@ -136,6 +136,8 @@ CANNED = [
     ["plan", "update", "--json", "--host", "desktop"],
     ["plan", "update", "--json", "--host", "laptop"],
     ["plan", "gc", "--json", "--host", "desktop"],
+    ["plan", "sync", "--json", "--host", "desktop"],
+    ["plan", "lock-reset", "--json", "--host", "desktop"],
     ["run", "update", "--json", "--yes", "--host", "desktop", "--decide", "dots_local=keep"],
 ]
 
@@ -235,6 +237,43 @@ def test_panel_plan_then_run_passes_decisions(tmp_path):
       expect(found, "run was started")
       local cmd = noctalia.state.get("command")
       expect(cmd and cmd.action == "watch", "service asked to follow the run")
+    """)
+
+
+def test_panel_shows_the_local_lock_and_what_update_means_here(tmp_path):
+    run_entry(tmp_path, "panel.luau", """
+      noctalia.state.set("status", { doc = decodeJson(RESPONSES["--lang es status --json --no-fetch"].stdout) })
+      onOpen(nil); drain()
+      expect(hasText("Este equipo va por delante del lock de fábrica en: nixpkgs"), "ahead, as information")
+      expect(hasText("Usar la de fábrica") and hasText("Mantener"), "per input: adopt the factory's or hold")
+      expect(hasText("Mantenido: home-manager en aa11bb22cc33"), "the hold is listed as an exception")
+      expect(hasText("se salta dd44ee55ff66"), "the newer version it skips")
+      expect(hasText("Soltar"), "release offered")
+      expect(hasText("Siempre como en el repo: nixctl, ariadne"), "follow_repo shown")
+      expect(hasText("Actualizar versiones (este equipo)"), "flake-update writes this machine's lock")
+      expect(hasText("Volver al lock de fábrica"), "return to the factory lock offered")
+      onIpc("plan", "lock-reset"); drain()
+      expect(hasText("Volver al lock de fábrica"), "its plan opens")
+    """)
+    run_entry(tmp_path, "panel.luau", """
+      noctalia.state.set("status", { doc = decodeJson(RESPONSES["--lang es status --json --no-fetch"].stdout) })
+      onOpen(nil); drain()
+      expect(not hasText("Este equipo va por delante"), "no card with the factory lock")
+      expect(not hasText("Actualizar versiones (este equipo)"), "the usual label")
+    """, scenario="up_to_date")
+
+
+def test_panel_partial_send_dialog_needs_a_choice(tmp_path, monkeypatch):
+    monkeypatch.setenv("NIXCTL_FAKE_PLAN", "partial")
+    run_entry(tmp_path, "panel.luau", """
+      noctalia.state.set("status", { doc = decodeJson(RESPONSES["--lang es status --json --no-fetch"].stdout) })
+      onOpen(nil); drain()
+      onIpc("plan", "sync"); drain()
+      expect(hasText("These changes cannot be sent because:"), "the dialog message")
+      onIpc("confirm", nil); drain()
+      for _, c in ipairs(CALLS) do
+        expect(c[4] ~= "run", "no run before choosing what to send")
+      end
     """)
 
 

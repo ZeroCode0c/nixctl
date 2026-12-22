@@ -82,5 +82,17 @@
   "state.goal.commit": "Commit",
   "state.goal_running.commit": "Guardando en un commit",
   "state.goal.clean": "limpieza a medida",
-  "state.goal_running.clean": "Limpiando a medida"
+  "state.goal_running.clean": "Limpiando a medida",
+  "state.goal.lock-reset": "vuelta al lock de fábrica",
+  "state.goal_running.lock-reset": "Volviendo al lock de fábrica en",
+  "state.human_lock_invalid": "El lock de este equipo ({path}) no se puede usar ({error}); se usa el lock de fábrica.",
+  "state.step.send_check": "evaluando lo que se envía",
+  "state.step_running.send_check": "evaluando todos los equipos con lo que se envía",
+  "state.human_lock_ahead": "El lock de este equipo va por delante del de fábrica en: {inputs}.",
+  "state.follow_missing": "follow_repo de .nixctl.toml nombra inputs que el flake no tiene: {inputs}.",
+  "state.goal.lock-hold": "mantener un input",
+  "state.goal_running.lock-hold": "Manteniendo un input en",
+  "state.goal.lock-release": "soltar inputs mantenidos",
+  "state.goal_running.lock-release": "Soltando inputs mantenidos en",
+  "state.human_lock_held": "Mantenido aquí (excepción): {inputs}."
 }

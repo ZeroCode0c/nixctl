@@ -3,5 +3,10 @@
   "graph.cmd_check": "check every machine's configuration spec (errors and warnings)",
   "graph.cmd_explain": "explain where a slot's value comes from",
   "graph.cmd_spec": "edit the configuration spec (set, unset, add, remove, attach, detach, off, on)",
-  "graph.no_ariadne": "Ariadne's CLI (`ariadne`), which answers graph, check, explain and spec, is not installed: set NIXCTL_ARIADNE to it or put it on PATH."
+  "graph.no_ariadne": "Ariadne's CLI (`ariadne`), which answers graph, check, explain and spec, is not installed: set NIXCTL_ARIADNE to it or put it on PATH.",
+  "graph.cmd_other": "Ariadne's `{name}` (see `nixctl {name} --help`)",
+  "graph.schema": "This Ariadne speaks schema {schema}; nixctl knows {known}. Update nixctl or Ariadne so they match.",
+  "graph.cmd_ops": "list and replay recorded spec edits (Ariadne-Op)",
+  "graph.cmd_diff": "what a change does to each machine (revisions or graphs)",
+  "graph.cmd_commands": "what Ariadne offers through nixctl"
 }

@@ -96,7 +96,18 @@
     "health_ok": "Ninguna unidad fallida",
     "failed_units": "Fallidas: {units}",
     "last_run": "Última ejecución",
-    "actions": "Acciones"
+    "actions": "Acciones",
+    "lock": "Versiones (flake.lock)",
+    "lock_invalid": "El lock de este equipo no se puede usar ({error}); se usa el de fábrica",
+    "lock_input": "{name}: aquí {here} · fábrica {repo}",
+    "lock_follow": "Siempre como en el repo: {inputs}",
+    "lock_adopt": "Usar la de fábrica",
+    "lock_ahead": "Este equipo va por delante del lock de fábrica en: {inputs}",
+    "lock_hold": "Mantener",
+    "lock_held": "Mantenido: {name} en {held}",
+    "lock_skipped": "se salta {repo}",
+    "lock_release": "Soltar",
+    "lock_follow_missing": "follow_repo nombra inputs que el flake no tiene: {inputs}"
   },
   "goal": {
     "update": "Traer de GitHub y aplicar",
@@ -110,7 +121,11 @@
     "flake-update": "Actualizar versiones (flake.lock)",
     "commit": "Guardar en un commit",
     "sync": "Guardar y subir a GitHub",
-    "clean": "Limpieza a medida"
+    "clean": "Limpieza a medida",
+    "lock-reset": "Volver al lock de fábrica",
+    "flake-update-local": "Actualizar versiones (este equipo)",
+    "lock-hold": "Mantener un input",
+    "lock-release": "Soltar inputs mantenidos"
   },
   "goal_hint": {
     "update": "Trae los commits nuevos de GitHub y luego construye y activa el sistema",
@@ -124,7 +139,11 @@
     "flake-update": "Renueva nixpkgs y el resto de inputs; no aplica nada, pero el próximo «Aplicar» traerá muchos cambios",
     "commit": "Hace commit de todo lo pendiente en este equipo; no lo envía a GitHub ni aplica nada",
     "sync": "Hace commit de todo lo pendiente en este equipo, lo pone sobre GitHub y lo envía: llega a los demás equipos",
-    "clean": "Borra las generaciones que elijas, recolecta la basura y deduplica, paso a paso"
+    "clean": "Borra las generaciones que elijas, recolecta la basura y deduplica, paso a paso",
+    "lock-reset": "Vuelve a usar el lock del repo (las versiones de fábrica); los inputs mantenidos siguen así",
+    "flake-update-local": "Inputs más nuevos en el lock de este equipo, fuera del repo y nunca se envía; el lock de fábrica es de {authority} y sus versiones nuevas siguen llegando",
+    "lock-hold": "Deja un input en la versión que usa ahora este equipo, venga lo que venga (una excepción)",
+    "lock-release": "Deja que los inputs mantenidos vuelvan a avanzar"
   },
   "plan": {
     "title": "{goal} en {host}",
@@ -140,7 +159,10 @@
     "option": {
       "stash": "Usar GitHub y guardar copia local",
       "keep": "Conservar aquí",
-      "import": "Importar al repositorio"
+      "import": "Importar al repositorio",
+      "partial": "Enviar los cambios parciales",
+      "propose": "Enviarlos y proponer el resto",
+      "keep_local": "No enviar nada, dejarlo todo aquí"
     },
     "save_host": "Guardar perfil",
     "no_hosts": "El flake no contiene perfiles de host.",
@@ -150,7 +172,8 @@
       "review_dots": "revisa los dotfiles",
       "open_terminal": "abre una terminal",
       "sync": "Sincroniza primero"
-    }
+    },
+    "loading_send": "Evaluando todos los equipos con lo que se enviaría…"
   },
   "run": {
     "idle": "No hay nada en ejecución.",

@@ -13,6 +13,8 @@
 - **One picture of the machine.** Remote commit, local checkout, applied generation (and the commit it came from), dotfiles, failed units, disks and the Nix store, all in one JSON document.
 - **Self-correcting updates.** `update` fetches, fast-forwards, re-plans with the code it just received, builds, and only then switches. If the build fails, the previous generation stays active.
 - **Several machines, one hub.** `sync` commits what changed on this machine, rebases it onto GitHub and pushes. Edits on different lines merge by themselves; the same line edited on two machines stops cleanly and tells you where.
+- **Only what works is sent.** Before pushing, every machine is evaluated with what would go. If one file breaks a machine (or only the authority machine may share it), nixctl says which, why and where, and offers to send the rest; nothing that stays is touched.
+- **Versions per machine, like a distribution.** The repo's `flake.lock` is the factory lock; any machine may run newer inputs in a lock of its own, outside the repo and never pushed, and newer factory versions still come in. What the whole system depends on always follows the repo; holding an input back is an explicit exception.
 - **Nothing by surprise.** Every action shows its plan first. Publishing, rolling back, deleting generations and updating inputs only happen when you ask.
 - **Runs outlive the UI.** Each run is a `systemd --user` unit with a live event log you can follow from anywhere.
 - **Root only where needed.** Switching, rollback, garbage collection and store optimisation go through a tiny helper that polkit authorises; everything else runs as you.
@@ -50,6 +52,8 @@ nixctl manages the flake checkout given by `programs.nixctl.repo` (Home Manager)
 | `nixctl sync` | Commit local changes, rebase onto GitHub, push |
 | `nixctl plan update` | Show what `update` would do, blockers and decisions included |
 | `nixctl run update --yes` | Receive, reload, build, switch and verify |
+| `nixctl run flake-update` / `lock-reset [--input NAME]` | Update the inputs (the factory lock on the authority, this machine's lock elsewhere) / back to the factory versions |
+| `nixctl run lock-hold --input NAME` / `lock-release` | Keep an input at its current version on this machine / let it move again |
 | `nixctl run apply` / `apply-home` | Build and activate the system / Home Manager |
 | `nixctl run rollback` | Back to the previous system generation |
 | `nixctl run gc --older-than 14d` / `optimise` | Clean and deduplicate the store |

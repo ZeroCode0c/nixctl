@@ -11,6 +11,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
+from . import flakelock
 from .common import NixctlError, emit, load_config, paths, run, save_config, t
 
 SYSTEM_PROFILE = Path("/nix/var/nix/profiles/system")
@@ -40,6 +41,7 @@ def _flake_key(repo: Path) -> str:
             h.update((repo / name).read_bytes())
         except OSError:
             h.update(b"-")
+    h.update(flakelock.digest(repo).encode())  # the local lock, when it wins
     return h.hexdigest()
 
 
@@ -55,7 +57,7 @@ def hosts(config=None, refresh: bool = False) -> list[str]:
             return data[str(config.repo)]["hosts"]
     except (OSError, ValueError, AttributeError):
         data = {}
-    r = run(["nix", "eval", "--no-write-lock-file", "--json", "--apply", "builtins.attrNames",
+    r = run(["nix", "eval", *flakelock.nix_args(config.repo, config=config), "--json", "--apply", "builtins.attrNames",
              ".#nixosConfigurations"], cwd=config.repo, timeout=180)
     if not r.ok:
         raise NixctlError("hosts_eval_failed", t("state.hosts_eval_failed",

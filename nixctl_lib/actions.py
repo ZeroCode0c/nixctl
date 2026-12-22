@@ -17,6 +17,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import authority
+from . import flakelock
 from . import helper
 from . import plan as planner
 from . import runs
@@ -79,6 +80,11 @@ class Context:
         self.failed_before: set[str] | None = None
         self.proc: subprocess.Popen | None = None
         self.step: dict = {}
+        # Partial sends (SPEC §7 rule 11), set by the send_check step.
+        self.send: dict | None = None       # the send check document
+        self.send_mode: str | None = None   # None (send all) | partial | propose | keep_local
+        self.keep_top = 0                   # commits on top of HEAD that do not go to the remote
+        self.propose_top: int | None = None  # same for proposals/<host>; None: no proposal
 
     # ── subprocess streaming ─────────────────────────────────────────────────
     def log(self, line: str, stream: str = "stdout") -> None:
@@ -365,7 +371,12 @@ def installable(ctx: Context, target: str) -> str:
 
 def step_build(ctx: Context, step: dict) -> str:
     log = NixLog(ctx)
-    argv = ["nix", "build", "--no-link", "--print-out-paths", "--no-write-lock-file",
+    # This machine's lock, merged with the factory lock (SPEC §7 rule 10).
+    try:
+        lock_args = flakelock.nix_args(ctx.repo, write=True, config=_host_config(ctx))
+    except NixctlError as e:
+        raise StepFailed(e.code, e.message)
+    argv = ["nix", "build", "--no-link", "--print-out-paths", *lock_args,
             "--log-format", "internal-json", "-v", installable(ctx, step.get("target", "system"))]
     code, out = ctx.stream(argv, cwd=str(ctx.repo), on_stderr=log)
     log.emit_progress(force=True)
@@ -605,8 +616,35 @@ class _AriadneLock:
             self.fd = None
 
 
+def _me(ctx: Context) -> str:
+    config = getattr(ctx, "config", None)
+    return getattr(ctx, "host", None) or getattr(config, "host", None) or os.uname().nodename
+
+
+def _never_committed(ctx: Context) -> set[str]:
+    """Paths no commit of this machine may take (SPEC §7 rule 10): the repo's flake.lock
+    off the authority (its own overrides live outside the repo, so they are never a path here)."""
+    auth = getattr(getattr(ctx, "config", None), "authority", None)
+    return set() if authority.is_authority(auth, _me(ctx)) else {"flake.lock"}
+
+
+def _commit_paths(ctx: Context, paths: list[str]) -> None:
+    """`git add` + `git commit -- PATHS`: just those paths, whatever else is staged."""
+    commit = ("commit", "--quiet", "-m", _commit_message(ctx, paths),
+              "--trailer", f"Nixctl-Host: {os.uname().nodename}", "--", *paths)
+    for args in (("add", "--all", "--", *paths), commit):
+        code, err = _git_index(ctx, *args)
+        if code:
+            raise _commit_error(ctx, err)
+
+
 def step_commit(ctx: Context, step: dict) -> str:
-    """Commit every change in the checkout, named after this machine, under Ariadne's lock."""
+    """Commit the changes in the checkout, named after this machine, under Ariadne's lock.
+    `commit --only` takes the paths given; a partial send only what its check let through
+    (in one commit, then the proposal's part in another)."""
+    mode = getattr(ctx, "send_mode", None)
+    if mode == "keep_local":
+        return "skipped"
     with _AriadneLock(ctx):
         porcelain = ctx.git("status", "--porcelain", "-z", "--untracked-files=all")
         paths = _changed_paths(porcelain.stdout)
@@ -616,28 +654,76 @@ def step_commit(ctx: Context, step: dict) -> str:
             if missing:
                 raise StepBlocked("not_changed", t("actions.issue.not_changed") + " " + ", ".join(missing))
             paths = only
+        never = _never_committed(ctx)
+        if never & set(paths):
+            ctx.log(t("actions.issue.lock_stays_local", authority=(ctx.config.authority or {}).get("host", "?")))
+        paths = [p for p in paths if p not in never]
+        if mode in ("partial", "propose"):
+            return _commit_send(ctx, paths)
         if not paths:
             return "skipped"
-        # With --only, `commit -- PATHS` takes just those paths, whatever else is staged.
-        add = ("add", "--all", "--", *only) if only and ctx.goal == "commit" else ("add", "--all")
-        commit = ("commit", "--quiet", "-m", _commit_message(ctx, paths),
-                  "--trailer", f"Nixctl-Host: {os.uname().nodename}")
-        if only and ctx.goal == "commit":
-            commit = (*commit, "--", *only)
-        for args in (add, commit):
-            code, err = _git_index(ctx, *args)
-            if code:
-                raise _commit_error(ctx, err)
+        _commit_paths(ctx, paths)
     return t("actions.msg.committed", n=len(paths))
 
 
+def _commit_send(ctx: Context, changed: list[str]) -> str:
+    """The commits of a partial send: what goes to the remote, then (propose) what goes
+    to proposals/<host>. Refuses if a file changed since the check (the caller holds
+    Ariadne's lock, so nothing writes meanwhile)."""
+    send = ctx.send or {}
+    commits = send.get("commits") or {}
+    total, k_send, k_prop = commits.get("total", 0), commits.get("send", 0), commits.get("propose", 0)
+    first = list(send.get("send") or [])
+    second = list(send.get("propose") or []) if ctx.send_mode == "propose" else []
+    from . import sendcheck
+    wanted = first + second
+    checked = send.get("hashes") or {}
+    now = sendcheck.hashes(ctx.repo, wanted)
+    if any(now.get(p) != checked.get(p) for p in wanted) or any(p not in changed for p in wanted):
+        raise StepBlocked("send_changed", t("actions.issue.send_changed"))
+    made = 0
+    for group in (first, second):
+        if group:
+            _commit_paths(ctx, group)
+            made += 1
+    # How many commits on top stay off the remote branch / off the proposal branch.
+    if k_send == total:
+        ctx.keep_top = 1 if second else 0
+    else:
+        ctx.keep_top = total - k_send + made
+    if ctx.send_mode == "propose":
+        ctx.propose_top = 0 if k_prop == total else total - k_prop + made
+    if not made:
+        return "skipped"
+    return t("actions.msg.committed", n=len(wanted))
+
+
 def step_rebase(ctx: Context, step: dict) -> str:
-    """Put this machine's commits on top of the remote. A real conflict aborts cleanly."""
-    if ctx.offline:
+    """Put this machine's commits on top of the remote. A real conflict aborts cleanly.
+    Edits left out of the commit (a partial send, the repo lock off the authority) are
+    set aside in a stash entry for the rebase and put back right after."""
+    if ctx.offline or getattr(ctx, "send_mode", None) == "keep_local":
         return "skipped"
     ctx.ahead, ctx.behind = _counts(ctx)
     if not ctx.behind:
         return "skipped"
+    if not _tracked_dirty(ctx):
+        return _rebase(ctx)
+    before = ctx.git("rev-parse", "-q", "--verify", "refs/stash").stdout.strip()
+    saved = ctx.git("stash", "push", "-m", "nixctl: kept here during sync", timeout=120)
+    after = ctx.git("rev-parse", "-q", "--verify", "refs/stash").stdout.strip()
+    if not saved.ok or not after or after == before:
+        raise StepFailed("stash_failed", t("actions.msg.stash_failed"))
+    try:
+        return _rebase(ctx)
+    finally:
+        back = ctx.git("stash", "pop", "--index", timeout=120)
+        if not back.ok:
+            ctx.log(back.stderr, "stderr")
+            raise StepFailed("stash_failed", t("actions.msg.kept_in_stash"))
+
+
+def _rebase(ctx: Context) -> str:
     if not ctx.ahead:
         code, _ = ctx.stream(["git", "-C", str(ctx.repo), "merge", "--ff-only", "--no-autostash",
                               "@{upstream}"], env=GIT_ENV)
@@ -650,14 +736,15 @@ def step_rebase(ctx: Context, step: dict) -> str:
     return t("actions.msg.rebased", behind=0, ahead=ctx.ahead)
 
 
-def _held_by_authority(ctx: Context) -> str | None:
-    """Why this machine may not publish its outgoing commits (SPEC §7 rule 9), or None."""
+def _held_by_authority(ctx: Context, rev: str = "HEAD") -> str | None:
+    """Why this machine may not publish its outgoing commits up to `rev` (SPEC §7
+    rule 9), or None."""
     config = getattr(ctx, "config", None)
     auth = getattr(config, "authority", None)
     me = getattr(ctx, "host", None) or getattr(config, "host", None) or os.uname().nodename
     if authority.is_authority(auth, me):
         return None
-    files = [f for f in ctx.git("log", "--format=", "--name-only", "@{upstream}..HEAD").stdout.splitlines() if f]
+    files = [f for f in ctx.git("log", "--format=", "--name-only", f"@{{upstream}}..{rev}").stdout.splitlines() if f]
     held = authority.shared(auth, me, files)
     if not held:
         return None
@@ -666,6 +753,9 @@ def _held_by_authority(ctx: Context) -> str | None:
 
 
 def step_push(ctx: Context, step: dict) -> str:
+    mode = getattr(ctx, "send_mode", None)
+    if mode == "keep_local":
+        return ("skipped", t("actions.msg.send_kept"))
     up = _upstream(ctx)
     if not up:
         raise StepFailed("no_remote", t("actions.issue.no_remote"))
@@ -678,13 +768,69 @@ def step_push(ctx: Context, step: dict) -> str:
             return "skipped"
     if ctx.behind:
         raise StepBlocked("behind", t("actions.issue.behind", n=ctx.behind))
-    held = _held_by_authority(ctx)
-    if held:
-        raise StepBlocked("authority", held)
-    code, _ = ctx.stream(["git", "-C", str(ctx.repo), "push", "--no-follow-tags", remote, f"HEAD:{ref}"], env=GIT_ENV)
-    if code:
-        raise StepFailed("push_failed", t("actions.msg.push_failed"))
-    return t("actions.msg.pushed", remote=remote)
+    keep = getattr(ctx, "keep_top", 0) if mode else 0
+    ahead = ctx.ahead if ctx.ahead else _counts(ctx)[0]
+    sent = []
+    if keep < ahead:
+        rev = f"HEAD~{keep}" if keep else "HEAD"
+        held = _held_by_authority(ctx, rev)
+        if held:
+            raise StepBlocked("authority", held)
+        code, _ = ctx.stream(["git", "-C", str(ctx.repo), "push", "--no-follow-tags", remote, f"{rev}:{ref}"],
+                             env=GIT_ENV)
+        if code:
+            raise StepFailed("push_failed", t("actions.msg.push_failed"))
+        sent.append(t("actions.msg.pushed", remote=remote))
+    if mode == "propose" and getattr(ctx, "propose_top", None) is not None:
+        top = ctx.propose_top
+        rev = f"HEAD~{top}" if top else "HEAD"
+        branch = (ctx.send or {}).get("branch") or f"proposals/{_me(ctx)}"
+        # The host's own branch: each proposal replaces the previous one.
+        code, _ = ctx.stream(["git", "-C", str(ctx.repo), "push", "--no-follow-tags", remote,
+                              f"+{rev}:refs/heads/{branch}"], env=GIT_ENV)
+        if code:
+            raise StepFailed("push_failed", t("actions.msg.push_failed"))
+        sent.append(t("actions.msg.proposed", branch=branch, authority=(ctx.send or {}).get("authority") or "?"))
+    if keep:
+        sent.append(t("actions.msg.kept_commits", n=keep))
+    return " ".join(sent) if sent else ("skipped", t("actions.msg.send_kept"))
+
+
+def _plan_publish_tops(ctx: Context) -> None:
+    """publish has no commit step: the tops come straight from the check's prefixes."""
+    commits = (ctx.send or {}).get("commits") or {}
+    total = commits.get("total", 0)
+    ctx.keep_top = total - commits.get("send", total)
+    if ctx.send_mode == "propose":
+        ctx.propose_top = total - commits.get("propose", total)
+
+
+def step_send_check(ctx: Context, step: dict) -> str:
+    """Evaluate what would be sent (SPEC §7 rule 11) and apply the plan's decision. If the
+    result is not the one the plan showed, stop: the user decides on what is true now."""
+    if ctx.offline or (getattr(ctx, "options", None) or {}).get("no_check"):
+        return "skipped"
+    from . import sendcheck
+    config = _host_config(ctx)
+    doc = sendcheck.check(config, _me(ctx), log=lambda line: ctx.log(line, "stderr"))
+    ctx.send = doc
+    state = doc.get("state")
+    if state in ("skipped", "conflict"):
+        return ("skipped", t("actions.msg.send_conflict") if state == "conflict" else t("actions.msg.skipped"))
+    if state == "error":
+        ctx.log(t("actions.issue.send_unchecked", error=doc.get("error") or "?"), "stderr")
+        return ("skipped", t("actions.issue.send_unchecked", error=doc.get("error") or "?"))
+    if state == "ok":
+        return t("actions.msg.send_ok", n=doc.get("evaluations", 0))
+    planned = next((d for d in ctx.plan.get("decisions", []) if d["id"] == planner.SEND_DECISION), None)
+    choice = ctx.decisions.get(planner.SEND_DECISION)
+    if planned is None or choice is None or planned.get("fingerprint") != doc.get("fingerprint"):
+        lines = planner.send_reasons(doc)
+        raise StepBlocked("send_breaks", t("actions.issue.send_breaks", reasons="; ".join(lines)))
+    ctx.send_mode = choice
+    if ctx.goal == "publish":
+        _plan_publish_tops(ctx)
+    return t(f"actions.msg.send_{choice}")
 
 
 def step_rollback(ctx: Context, step: dict) -> str:
@@ -750,10 +896,76 @@ def step_optimise(ctx: Context, step: dict) -> str:
 
 
 def step_flake_update(ctx: Context, step: dict) -> str:
-    code, _ = ctx.stream(["nix", "flake", "update", "--commit-lock-file"], cwd=str(ctx.repo), env=GIT_ENV)
+    """The authority (or a repo without a policy) updates and commits the factory lock.
+    Any other machine updates its own lock, outside the repo, every input but
+    follow_repo, and merges it with the factory lock again (SPEC §7 rule 10)."""
+    config = _host_config(ctx)
+    try:
+        argv = flakelock.update_argv(config)
+    except NixctlError as e:
+        raise StepFailed(e.code, e.message)
+    code, _ = ctx.stream(argv, cwd=str(ctx.repo), env=GIT_ENV)
     if code:
         raise StepFailed("flake_update_failed", t("actions.msg.flake_update_failed"))
-    return t("actions.msg.flake_updated")
+    if flakelock.updates_repo(config):
+        return t("actions.msg.flake_updated")
+    try:
+        flakelock.after_update(config)
+    except NixctlError as e:
+        raise StepFailed(e.code, e.message)
+    st = flakelock.state(config)
+    return t("actions.msg.flake_updated_local", n=len(st["ahead"]), inputs=", ".join(st["ahead"]) or "-",
+             follow=", ".join(st["follow_repo"]) or "-")
+
+
+def step_lock_reset(ctx: Context, step: dict) -> str:
+    inputs = list((getattr(ctx, "options", None) or {}).get("inputs") or [])
+    try:
+        changed = flakelock.reset(ctx.repo, inputs or None)
+    except NixctlError as e:
+        raise StepFailed(e.code, e.message)
+    if not changed:
+        return "skipped"
+    return t("actions.msg.lock_reset", inputs=", ".join(changed))
+
+
+def step_lock_hold(ctx: Context, step: dict) -> str:
+    """Keep inputs at the version this machine uses now (an explicit exception)."""
+    config = _host_config(ctx)
+    if flakelock.updates_repo(config):
+        raise StepBlocked("hold_authority", t("actions.issue.hold_authority"))
+    options = getattr(ctx, "options", None) or {}
+    done = []
+    for name in options.get("inputs") or []:
+        try:
+            h = flakelock.hold(config, name, options.get("reason"))
+        except NixctlError as e:
+            raise StepBlocked(e.code, e.message)
+        done.append(f"{name} {(h['locked'].get('rev') or '')[:12]}".strip())
+    return t("actions.msg.held", inputs=", ".join(done))
+
+
+def step_lock_release(ctx: Context, step: dict) -> str:
+    names = list((getattr(ctx, "options", None) or {}).get("inputs") or [])
+    gone = flakelock.release(ctx.repo, names or None)
+    if not gone:
+        return "skipped"
+    return t("actions.msg.released", inputs=", ".join(gone))
+
+
+def _host_config(ctx: Context):
+    """The run's config with the run's profile as `host` (authority is per profile)."""
+    from dataclasses import replace
+    config = ctx.config
+    host = getattr(ctx, "host", None)
+    if host and getattr(config, "host", None) != host:
+        try:
+            return replace(config, host=host)
+        except TypeError:  # a test's SimpleNamespace
+            import copy
+            config = copy.copy(config)
+            config.host = host
+    return config
 
 
 HANDLERS = {
@@ -761,7 +973,8 @@ HANDLERS = {
     "build": step_build, "switch": step_switch, "activate": step_activate, "verify": step_verify,
     "push": step_push, "commit": step_commit, "rebase": step_rebase, "rollback": step_rollback, "gc": step_gc, "optimise": step_optimise,
     "generations": step_generations, "collect": step_collect, "bootloader": step_bootloader,
-    "flake_update": step_flake_update,
+    "flake_update": step_flake_update, "lock_reset": step_lock_reset,
+    "lock_hold": step_lock_hold, "lock_release": step_lock_release, "send_check": step_send_check,
 }
 
 

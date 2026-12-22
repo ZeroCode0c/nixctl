@@ -5,6 +5,7 @@ section's keys as null plus an "error", never the whole document."""
 from __future__ import annotations
 
 from . import __version__
+from .flakelock import state as lock_state
 from .common import emit, load_config, now, run, t
 from .git import repo_state
 from .stats import run_summaries
@@ -25,6 +26,9 @@ EMPTY = {
     "dots": {"state": "unknown", "counts": {"local": 0, "incoming": 0, "conflict": 0},
              "items": [], "error": None},
     "health": {"failed_units": [], "failed_user_units": [], "level": "ok"},
+    "lock": {"mode": "repo", "path": None, "updates": "repo", "authority": None, "follow_repo": [],
+             "follow_missing": [], "error": None, "inputs": [], "ahead": [], "repo_newer": [],
+             "holds": [], "holdable": []},
 }
 
 LEVELS = {
@@ -135,6 +139,7 @@ def status_document(do_fetch: bool = False) -> dict:
         "run": active,
         "last_run": last,
         "health": _section("health", health),
+        "lock": _section("lock", lock_state, config),
     }
     doc["summary"] = summarize(doc)
     return doc
@@ -153,6 +158,16 @@ def _human(doc: dict) -> None:
     if system.get("generation") is not None:
         print(t("state.human_system", generation=system["generation"],
                 revision=(system.get("revision") or "?")[:7]))
+    lock = doc.get("lock") or {}
+    if lock.get("ahead"):
+        print(t("state.human_lock_ahead", inputs=", ".join(lock["ahead"])))
+    if lock.get("error"):
+        print(t("state.human_lock_invalid", path=lock.get("path"), error=lock["error"]))
+    if lock.get("follow_missing"):
+        print(t("state.follow_missing", inputs=", ".join(lock["follow_missing"])))
+    if lock.get("holds"):
+        print(t("state.human_lock_held", inputs=", ".join(
+            f"{h['name']} {(h.get('held') or {}).get('rev') or ''}".strip() for h in lock["holds"])))
     units = doc["health"].get("failed_units", []) + doc["health"].get("failed_user_units", [])
     if units:
         print(t("state.human_failed_units", units=", ".join(units)))

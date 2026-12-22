@@ -38,6 +38,12 @@ def test_every_goal_plans_on_a_clean_machine(goal):
         assert codes(p["blockers"]) == ["nothing_to_publish"]
     elif goal == "commit":  # a clean tree has nothing to commit
         assert codes(p["blockers"]) == ["nothing_to_commit"]
+    elif goal == "lock-reset":  # the fixture machine uses the repo lock
+        assert codes(p["blockers"]) == ["no_local_lock"]
+    elif goal == "lock-hold":  # no policy: this machine ships the factory lock itself
+        assert codes(p["blockers"]) == ["hold_authority"]
+    elif goal == "lock-release":
+        assert codes(p["blockers"]) == ["no_holds"]
     else:
         assert p["ok"], p["blockers"]
 
@@ -161,7 +167,7 @@ def test_host_mismatch_warns():
 def test_publish_rules():
     ahead = lambda s: s["repo"]["remote"].update(ahead=3)
     p = plan("publish", mutate=ahead)
-    assert p["ok"] and kinds(p) == ["fetch", "push"]
+    assert p["ok"] and kinds(p) == ["fetch", "send_check", "push"]
     assert codes(plan("publish", "status-behind.json")["blockers"]) == ["behind"]
     assert codes(plan("publish", mutate=lambda s: s["repo"]["remote"].update(state="none"))["blockers"]) == ["no_remote"]
 

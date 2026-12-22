@@ -3,5 +3,10 @@
   "graph.cmd_check": "revisa la especificación de cada equipo (errores y avisos)",
   "graph.cmd_explain": "explica de dónde sale el valor de un hueco",
   "graph.cmd_spec": "edita la especificación (set, unset, add, remove, attach, detach, off, on)",
-  "graph.no_ariadne": "La CLI de Ariadne (`ariadne`), que responde a graph, check, explain y spec, no está instalada: pon su ruta en NIXCTL_ARIADNE o en el PATH."
+  "graph.no_ariadne": "La CLI de Ariadne (`ariadne`), que responde a graph, check, explain y spec, no está instalada: pon su ruta en NIXCTL_ARIADNE o en el PATH.",
+  "graph.cmd_other": "`{name}` de Ariadne (ver `nixctl {name} --help`)",
+  "graph.schema": "Este Ariadne usa el esquema {schema}; nixctl conoce {known}. Actualiza nixctl o Ariadne para que coincidan.",
+  "graph.cmd_ops": "listar y repetir ediciones de la especificación registradas (Ariadne-Op)",
+  "graph.cmd_diff": "qué hace un cambio en cada equipo (revisiones o grafos)",
+  "graph.cmd_commands": "lo que Ariadne ofrece a través de nixctl"
 }

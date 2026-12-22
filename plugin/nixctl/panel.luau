@@ -189,14 +189,19 @@ local function loadHosts(picker)
   end, 60000)
 end
 
-local function openPlan(goal, retention, selectedHost)
+-- `extra`: more arguments for both the plan and the run (e.g. { "--input", "nixpkgs" }).
+local function openPlan(goal, retention, selectedHost, extra)
   plan = { goal = goal, loading = true, choices = {} }
   local pending = plan
   plan.retention = retention
+  plan.extra = extra
   tab = goal == "gc" and "storage" or "status"
   render()
   local args = { "plan", goal, "--json" }
   gcArgs(args, retention)
+  for _, a in ipairs(extra or {}) do
+    table.insert(args, a)
+  end
   local d = doc()
   local host = selectedHost or (d and d.machine and d.machine.host)
   if type(host) == "string" and host ~= "" then
@@ -224,7 +229,7 @@ local function openPlan(goal, retention, selectedHost)
       end
     end
     render()
-  end, 60000)
+  end, (goal == "sync" or goal == "publish") and 900000 or 60000) -- sync/publish evaluate what they send
 end
 
 local function planReady()
@@ -249,6 +254,9 @@ local function startRun()
   local p = plan.doc
   local args = { "run", p.goal or plan.goal, "--json", "--yes" }
   gcArgs(args, plan.retention)
+  for _, a in ipairs(plan.extra or {}) do
+    table.insert(args, a)
+  end
   if type(p.host) == "string" then
     table.insert(args, "--host")
     table.insert(args, p.host)
@@ -353,7 +361,8 @@ local function actionRow(action)
   local risk = fmt.GOAL_RISK[goal] or "medium"
   local color = fmt.RISK_COLOR[risk]
   local enabled = action.enabled ~= false and not runActive()
-  local title = { ui.label({ text = fmt.goalLabel(goal), fontWeight = "bold", color = "on_surface" }) }
+  local hint = action.hint or noctalia.tr("goal_hint." .. goal)
+  local title = { ui.label({ text = action.label or fmt.goalLabel(goal), fontWeight = "bold", color = "on_surface" }) }
   if action.badge then
     table.insert(title, ui.label({ text = action.badge, fontSize = 11, color = "primary" }))
   end
@@ -365,7 +374,7 @@ local function actionRow(action)
     radius = 10,
     fill = "surface_container_high/0.55",
     opacity = enabled and 1 or 0.45,
-    tooltip = noctalia.tr("goal_hint." .. goal),
+    tooltip = hint,
     onClick = enabled and function()
       openPlan(goal)
     end or nil,
@@ -373,7 +382,7 @@ local function actionRow(action)
     ui.glyph({ name = fmt.RISK_GLYPH[risk], color = color, size = 18 }),
     ui.column({ gap = 2, flexGrow = 1 }, {
       ui.row({ gap = 8, align = "center" }, title),
-      muted(noctalia.tr("goal_hint." .. goal), { maxLines = 2 }),
+      muted(hint, { maxLines = 3 }),
     }),
     ui.label({ text = noctalia.tr("risk." .. risk), fontSize = 11, color = color }),
   })
@@ -510,6 +519,69 @@ local function statusTab()
   end
   table.insert(out, card(dotsRows))
 
+  -- Versions: this machine's lock and the factory lock (the repo's). Being ahead of the
+  -- factory lock is the normal case; holds are the explicit exceptions (SPEC §7 rule 10).
+  local lock = d.lock or {}
+  local holds = lock.holds or {}
+  if lock.mode == "local" or lock.error or #holds > 0 or #(lock.follow_missing or {}) > 0 then
+    local lockRows = { heading(noctalia.tr("status.lock")) }
+    local function inputRow(key, text, color, buttons)
+      local cells = { muted(text, { flexGrow = 1, color = color }) }
+      for _, b in ipairs(buttons) do
+        table.insert(cells, ui.button({
+          key = key .. "-" .. b.goal, text = b.text, controlSize = "sm", variant = "ghost", enabled = not runActive(),
+          onClick = function() openPlan(b.goal, nil, nil, b.args) end,
+        }))
+      end
+      table.insert(lockRows, ui.row({ key = key, gap = 8, align = "center" }, cells))
+    end
+    if #(lock.ahead or {}) > 0 then
+      table.insert(lockRows, glyphLine("arrow-up", "primary",
+        noctalia.tr("status.lock_ahead", { inputs = table.concat(lock.ahead, ", ") }), "on_surface"))
+    end
+    local shown = 0
+    for _, inp in ipairs(lock.inputs or {}) do
+      if inp.newer == "local" and shown < 6 then
+        shown += 1
+        local here = inp["local"] and `{inp["local"].rev or "—"} {inp["local"].date or ""}` or "—"
+        local there = inp.repo and `{inp.repo.rev or "—"} {inp.repo.date or ""}` or "—"
+        inputRow("lock-" .. tostring(inp.name),
+          noctalia.tr("status.lock_input", { name = tostring(inp.name), here = here, repo = there }), nil, {
+            { goal = "lock-hold", text = noctalia.tr("status.lock_hold"), args = { "--input", tostring(inp.name) } },
+            { goal = "lock-reset", text = noctalia.tr("status.lock_adopt"), args = { "--input", tostring(inp.name) } },
+          })
+      end
+    end
+    for _, h in ipairs(holds) do
+      local held = h.held and `{h.held.rev or "—"} {h.held.date or ""}` or "—"
+      local text = noctalia.tr("status.lock_held", { name = tostring(h.name), held = held })
+      if h.skipped then
+        text ..= " · " .. noctalia.tr("status.lock_skipped", { repo = `{h.skipped.rev or "—"} {h.skipped.date or ""}` })
+      end
+      if type(h.reason) == "string" and h.reason ~= "" then
+        text ..= " · " .. h.reason
+      end
+      inputRow("hold-" .. tostring(h.name), text, "tertiary", {
+        { goal = "lock-release", text = noctalia.tr("status.lock_release"), args = { "--input", tostring(h.name) } },
+      })
+    end
+    if lock.error then
+      table.insert(lockRows, glyphLine("alert-triangle", "tertiary",
+        noctalia.tr("status.lock_invalid", { error = tostring(lock.error) }), "tertiary"))
+    end
+    if #(lock.follow_missing or {}) > 0 then
+      table.insert(lockRows, glyphLine("alert-triangle", "tertiary",
+        noctalia.tr("status.lock_follow_missing", { inputs = table.concat(lock.follow_missing, ", ") }), "tertiary"))
+    end
+    if #(lock.follow_repo or {}) > 0 then
+      table.insert(lockRows, muted(noctalia.tr("status.lock_follow", { inputs = table.concat(lock.follow_repo, ", ") })))
+    end
+    if lock.mode == "local" or lock.error then
+      table.insert(lockRows, ui.row({ justify = "end" }, { goalButton("lock-reset") }))
+    end
+    table.insert(out, card(lockRows))
+  end
+
   -- Health and last run
   local health = d.health or {}
   local failed = {}
@@ -567,7 +639,11 @@ local function statusTab()
     { goal = "commit", enabled = #(repo.changes or {}) > 0,
       badge = #(repo.changes or {}) > 0 and noctalia.trp("risk.pending", #(repo.changes or {})) or nil },
     { goal = "update", badge = behind > 0 and noctalia.trp("risk.new", behind) or nil },
-    { goal = "flake-update" },
+    -- Off the authority, "update versions" writes this machine's own lock, never the repo's.
+    lock.updates == "local" and {
+      goal = "flake-update", label = noctalia.tr("goal.flake-update-local"),
+      hint = noctalia.tr("goal_hint.flake-update-local", { authority = tostring(lock.authority or "?") }),
+    } or { goal = "flake-update" },
     { goal = "sync", badge = pendingCount > 0 and noctalia.trp("risk.pending", pendingCount) or nil },
     { goal = "rollback" },
   }) do
@@ -589,7 +665,8 @@ local function planView()
     }),
   }
   if plan.loading then
-    table.insert(out, glyphLine("loader-2", "primary", noctalia.tr("plan.loading")))
+    local sending = plan.goal == "sync" or plan.goal == "publish"
+    table.insert(out, glyphLine("loader-2", "primary", noctalia.tr(sending and "plan.loading_send" or "plan.loading")))
   elseif plan.error then
     table.insert(out, errorCard(plan.error, "plan"))
   elseif p then
@@ -640,8 +717,10 @@ local function planView()
             selected = i - 1
           end
         end
-        table.insert(rows, ui.label({ text = tostring(dec.message or dec.id), maxLines = 5 }))
-        for i, path in ipairs(dec.paths or {}) do
+        -- The partial-send dialog says, per file, why it stays and what would go.
+        local partial = dec.id == "send_partial"
+        table.insert(rows, ui.label({ text = tostring(dec.message or dec.id), maxLines = partial and 40 or 5 }))
+        for i, path in ipairs(partial and {} or dec.paths or {}) do
           if i > 6 then
             break
           end

@@ -92,5 +92,71 @@
     "code": "behind",
     "message": "2 commits to receive from GitHub.",
     "badge": 2
+  },
+  "lock": {
+    "mode": "local",
+    "path": "/home/u/.local/state/nixctl/locks/nixos-config-0123456789ab/flake.lock",
+    "updates": "local",
+    "authority": "laptop",
+    "follow_repo": [
+      "nixctl",
+      "ariadne"
+    ],
+    "follow_missing": [],
+    "error": null,
+    "inputs": [
+      {
+        "name": "nixpkgs",
+        "local": {
+          "rev": "6f5e4d3c2b1a",
+          "date": "2026-12-18"
+        },
+        "repo": {
+          "rev": "1a2b3c4d5e6f",
+          "date": "2026-12-10"
+        },
+        "newer": "local",
+        "follows_repo": false
+      },
+      {
+        "name": "nixctl",
+        "local": {
+          "rev": "0a1b2c3d4e5f",
+          "date": "2026-12-01"
+        },
+        "repo": {
+          "rev": "9f8e7d6c5b4a",
+          "date": "2026-12-14"
+        },
+        "newer": "repo",
+        "follows_repo": true
+      }
+    ],
+    "ahead": [
+      "nixpkgs"
+    ],
+    "repo_newer": [
+      "nixctl"
+    ],
+    "holds": [
+      {
+        "name": "home-manager",
+        "held": {
+          "rev": "aa11bb22cc33",
+          "date": "2026-11-30"
+        },
+        "since": "2026-12-01T09:00:00Z",
+        "reason": "waiting for a fix",
+        "skipped": {
+          "rev": "dd44ee55ff66",
+          "date": "2026-12-14"
+        },
+        "applies": true
+      }
+    ],
+    "holdable": [
+      "home-manager",
+      "nixpkgs"
+    ]
   }
 }

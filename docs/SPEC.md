@@ -43,7 +43,7 @@ own; if you need something from another part, use the contract or ask.
 |---|---|
 | `docs/SPEC.md`, `nixctl_lib/{__init__,common,cli,i18n}.py`, `flake.nix`, `pyproject.toml`, `bin/`, `tests/fixtures/`, `tests/conftest.py` | **core** (lead) |
 | `nixctl_lib/{git,system,status,stats}.py`, `nixctl_lib/i18n/*/state.json`, `tests/test_state_*.py` | **A — state** |
-| `nixctl_lib/{plan,runs,actions,helper}.py`, `nixctl_lib/i18n/*/actions.json`, `nix/nixos.nix`, `tests/test_actions_*.py` | **B — actions** |
+| `nixctl_lib/{plan,runs,actions,helper,authority,flakelock,sendcheck}.py`, `nixctl_lib/i18n/*/actions.json`, `nix/nixos.nix`, `tests/test_actions_*.py` | **B — actions** |
 | `plugin/nixctl/**`, `nix/home.nix`, `tools/fake-nixctl`, `tests/test_plugin_*.py` | **C — Noctalia** |
 | `nixctl_lib/dots.py`, `nixctl_lib/i18n/*/dots.json`, `tests/test_dots_*.py`, and in the config repo `scripts/nix-dots.py`, `modules/home/dots.nix`, `flake.nix` (`configurationRevision` only) | **D — dotfiles** |
 | `nixctl_lib/storage/**`, `nixctl_lib/i18n/*/storage.json`, `tests/test_storage_*.py`, `tests/storage_oracle.py`, `tests/fixtures/storage*.json`, `tools/make-storage-fixtures.py` | **E — storage** (§14) |
@@ -107,7 +107,10 @@ problem (e.g. plan has blockers), 2 error.
 Goals: `update` (receive + apply system; the self-correcting path),
 `receive`, `apply` (system), `apply-home`, `publish`, `rollback`,
 `gc` (`--older-than 14d` default from config), `optimise`, `flake-update`,
-`commit` (commit everything pending, or only the `--only PATH` given, named after the machine; no fetch, no push).
+`commit` (commit everything pending, or only the `--only PATH` given, named after the machine; no fetch, no push),
+`lock-reset [--input NAME]…` (back to the factory lock: drop this machine's lock, or its newer version of the inputs named),
+`lock-hold --input NAME… [--reason TEXT]` and `lock-release [--input NAME]…` (keep inputs at their current version on this machine, or let them move again; rule 10).
+`sync` and `publish` evaluate what they would send first (rule 11); `--no-check` skips that.
 
 ## 5. Status document (`nixctl status --json`)
 
@@ -142,6 +145,16 @@ Goals: `update` (receive + apply system; the self-correcting path),
   "run": null,
   "last_run": null,
   "health": {"failed_units": [], "failed_user_units": [], "level": "ok|warn|error"},
+  "lock": {"mode": "repo|local", "path": "/home/u/.local/state/nixctl/locks/<repo-id>/flake.lock",
+           "updates": "repo|local", "authority": "laptop|null", "follow_repo": ["<input>"],
+           "follow_missing": [], "error": null,
+           "inputs": [{"name": "nixpkgs", "local": {"rev": "6f5e4d3c2b1a", "date": "2026-12-18"},
+                       "repo": {"rev": "1a2b3c4d5e6f", "date": "2026-12-10"},
+                       "newer": "local|repo|held", "follows_repo": false}],
+           "ahead": ["nixpkgs"], "repo_newer": [],
+           "holds": [{"name": "home-manager", "held": {"rev": "…", "date": "…"}, "since": "…",
+                      "reason": "…|null", "skipped": {"rev": "…", "date": "…"}, "applies": true}],
+           "holdable": ["home-manager", "nixpkgs"]},
   "summary": {"level": "ok|info|warn|error", "code": "…", "message": "localized", "badge": 2}
 }
 ```
@@ -150,6 +163,15 @@ Goals: `update` (receive + apply system; the self-correcting path),
   (the config repo sets `system.configurationRevision`, owner D). A
   `-dirty` suffix sets `revision_dirty`. `matches_head` is `revision == head.sha`
   (false when unknown).
+- `lock` (§7 rule 10): `mode` is `local` when this machine has a lock of its own, else
+  `repo` (the factory lock as it is; always on the authority). `inputs`: the top-level
+  inputs whose pin differs between the two, with which one is used (`newer`): `ahead`
+  lists where this machine is newer (information, the normal case), `repo_newer` where
+  the factory version is used (it is newer, or the input follows the repo). `holds`: the
+  exceptions, each with the held version, since when, why, and the newer factory
+  version it skips (`skipped`, or null). `holdable`: inputs a hold may name.
+  `follow_missing`: follow_repo names the flake does not have. `error`: an unusable lock
+  of its own (the factory lock is used). `updates` is what `flake-update` writes here.
 - `run`/`last_run` are RunSummary objects (§9) read from the runs directory;
   `run` is non-null only while the run's unit is active.
 - `summary.code`, highest priority first: `running`, `failed` (last run
@@ -251,12 +273,96 @@ rules for `update` (from the config repo's `docs/NIX.es.md`):
    repo's `.nixctl.toml` may name one machine that decides what is shared:
    `[authority] host = "NAME"`, `local = [globs]` (default
    `["hosts/{host}/**", "users/*/on/{host}.toml"]`, `{host}` being the
-   machine's profile). On any other machine `flake-update` is blocked
-   (`lock_authority`), `sync` warns which edits stay local (`authority_shared`),
-   and the push step of `publish`/`sync` blocks with `authority` when an
-   outgoing commit touches a path outside `local`; those commits stay local.
-   Commit, apply and receive are never restricted. No file or no table: no
-   restriction.
+   machine's profile). On any other machine `flake-update` writes the machine's
+   own lock instead of the factory lock (rule 10), the send check holds back what touches a
+   path outside `local` (rule 11: it can be proposed on `proposals/<host>`), and, as
+   the last guard, the push step of `publish`/`sync` blocks with `authority` when an
+   outgoing commit it would push touches such a path; those commits stay local.
+   Without a send check (`--no-check`, offline) `sync` warns which edits stay local
+   (`authority_shared`). Commit, apply and receive are never restricted, except that
+   the repo's `flake.lock` is never committed off the authority. No file or no table:
+   no restriction.
+10. Versions per machine, like a distribution. The authority (or every machine, without
+   a policy) updates and publishes the repo's `flake.lock`: the **factory lock** (`nix
+   flake update --commit-lock-file`, as before); it may be older than what machines run.
+   Every other machine keeps a full **lock of its own** outside the repo,
+   `$XDG_STATE_HOME/nixctl/locks/<repo-id>/flake.lock` (`<repo-id>` = the checkout's
+   directory name and the first 12 hex digits of the SHA-256 of its absolute path), and
+   being ahead of the factory lock is the normal case, not an exception. Its
+   `flake-update` runs `nix flake update --reference-lock-file <its lock, else the
+   factory lock> --output-lock-file <its lock> <every top-level input but follow_repo
+   and holds>`; the factory lock is only read.
+   The version used for each top-level input is the **newer** of the two (by
+   `lastModified`), so a newer factory version comes in by itself, as an upgrade does.
+   Nix builds the merged lock, not nixctl: `nix flake lock --reference-lock-file
+   <factory lock> --output-lock-file <its lock> --override-input NAME URL` for each
+   input where this machine is newer or held (`URL` = the node's `locked` as a flake
+   reference pinned by `rev` and `narHash`: `github:`/`gitlab:`/`sourcehut:`,
+   `git+`/`hg+`, `tarball+`/`file+`, `path:`; another kind keeps the factory version).
+   It runs before nixctl evaluates anything whenever the factory lock, the policy, the
+   lock of its own or the holds changed since the last merge (`merged.json` next to the
+   lock). New inputs come from the factory lock; removed ones go; nested inputs and
+   `follows` are Nix's. When nothing here is newer, the lock of its own is removed and the
+   factory lock is used as it is. Every build, switch and host list nixctl runs gets
+   `--reference-lock-file L` (with `--output-lock-file L` when Nix may have to lock a new
+   input, never the repo's file) or, without L, `--no-write-lock-file`. Ariadne gets
+   `ARIADNE_REFERENCE_LOCK_FILE=L`, which it must pass to its own `nix eval`. The send
+   check merges the same way against each candidate's own flake.lock.
+   **follow_repo.** `.nixctl.toml` `[lock] follow_repo = [NAMES]` lists the inputs the
+   whole system depends on (its compiler, its manager…): they always take the factory
+   version on every machine, since the repo's files are written for them. Whoever adds
+   to the flake an input the whole system depends on must add it there. Only the
+   authority changes that file, so every machine has the same list; a name the flake does
+   not have is pointed out (`follow_missing` in the status, warning `follow_missing` in
+   `flake-update`, a line on stderr before `nixctl check`).
+   **Holds** are the exceptions, like `apt-mark hold`: `lock-hold --input NAME` keeps an
+   input at the version this machine uses now (`holds.json` next to its lock: `{"version":
+   1, "inputs": {NAME: {"url", "locked", "since", "reason"}}}`) even when the factory lock
+   or a local update brings a newer one; `lock-release` lets it move again. A follow_repo
+   input cannot be held (`hold_follow_repo`); the authority holds nothing
+   (`hold_authority`). `lock-reset` keeps holds (warning `holds_kept`).
+   Nothing of this is in the checkout: a received `flake.lock` never conflicts, and
+   `commit`/`sync` never commit `flake.lock` off the authority (warning
+   `lock_stays_local`; a commit of only that file is blocked, `lock_not_committed`).
+11. Partial sends. Before `sync` and `publish` push, the plan (and again the run, step
+   `send_check`) evaluates what would be sent in a temporary detached `git worktree`
+   under `cache_dir` (never in the checkout), with rule 10 (the candidate's own
+   `flake.lock` as factory lock, merged with this machine's lock and holds): every
+   `nixosConfigurations.<H>.config.system.build.toplevel.drvPath`, every
+   `homeConfigurations.<U>.activationPackage.drvPath`, and Ariadne's `check --json`
+   (its cache redirected to a throwaway directory). The candidate is the remote
+   branch, then the outgoing commits (cherry-picked), then the uncommitted edits (as
+   patches; untracked files copied). It **breaks** when a target that evaluated on the
+   remote branch fails, a new target fails, or Ariadne reports an error the remote
+   branch did not have. Units: an uncommitted file (a rename is both paths; a new Nix
+   file goes with the changed Nix files that name it); outgoing commits are never
+   rewritten: the largest prefix that evaluates is what can go (bisected), and the
+   uncommitted edits above a commit that stays, stay. Spec TOML files are one unit
+   each (Ariadne-Op granularity is future work). The search removes the units the new
+   errors name (a unit path in Nix's message, Ariadne's `file`), evaluates again,
+   cascades, bisects an error that names none, and stops after 6 candidate
+   evaluations (`NIXCTL_SEND_MAX_EVALS`): what was not verified stays (`unverified`).
+   Off the authority, units outside `local` are held (`shared`), and what goes to the
+   remote branch is evaluated without them. The repo's `flake.lock` is not a unit off
+   the authority. Results are cached in `cache_dir/send-check.json` by a fingerprint
+   (remote sha, HEAD, each edited file's content hash, the winning lock, host,
+   policy); the base evaluation by remote sha and lock.
+   When something cannot go, the plan has decision `send_partial` (no default: the
+   user must choose) with options `partial` (commit only what goes, under Ariadne's
+   lock, and push it; with commits held, push `HEAD~k`), `propose` (as `partial`, then
+   commit the held part separately and push `HEAD` to `proposals/<host>`, forced: the
+   machine's own branch, for the authority to review), offered off the authority when
+   something is held, and `keep_local` (nothing is committed, rebased or pushed).
+   The decision carries `message` (the dialog: "These changes cannot be sent
+   because: <per item: reason, machine, error>. Would you rather send the partial
+   changes? They would go: … They stay here: …"), `send`, `keep`, `propose`,
+   `branch`, `reasons` (`{code: breaks|check|shared|conflict|unverified|above, item,
+   host?, error?, authority?, message}`) and `fingerprint`. Nothing can go and nothing
+   can be proposed: blocker `send_blocked`. The run re-checks; a different fingerprint
+   blocks with `send_breaks` (open the plan again), and a file edited after the check
+   blocks the commit with `send_changed`. Edits left uncommitted are stashed around
+   the rebase and put back. A check that cannot run (no `nix`, a git failure) is
+   warning `send_unchecked`, and sending goes on as before.
 
 ## 8. Privileged helper (owner B)
 
@@ -793,13 +899,20 @@ guarded edits and the cache, §2 the compiler, and `docs/DESIGN.es.md` the desig
 nixctl keeps `graph`, `check`, `explain` and `spec` (with `spec batch`) as
 wrappers, so the Noctalia plugin and the viewers do not change:
 
+- Which commands: whatever `ariadne commands --json` lists (Ariadne SPEC §1.8), kept
+  in `cache_dir/ariadne-commands.json` per Ariadne executable (real path, mtime,
+  size); an Ariadne without that command means `graph check explain spec`. nixctl's
+  own commands and goals win on a name clash. A `schema` other than 2 is refused
+  (`graph_schema`). Interfaces talk only to nixctl, so everything Ariadne offers
+  (`ops`, `diff`, …) reaches them this way.
 - `nixctl [--lang L] <command> ARGS…` runs `ariadne --lang <nixctl's language>
   --flake <repo> <command> ARGS…` (the program in `$NIXCTL_ARIADNE`, which the
   package sets, else `ariadne` on PATH) with the same stdin, stdout, stderr and
   exit code: the documents and error codes are Ariadne's, which kept nixctl's.
+  It adds `ARIADNE_REFERENCE_LOCK_FILE` when this machine has a lock of its own (§7 rule 10).
   Without Ariadne: `graph_no_ariadne` (exit 2, a document with `--json`).
 - Ariadne evaluates `.#ariadne.graph` and, failing that, `.#nixctl.graph`.
-- The cache: Ariadne keeps `$XDG_CACHE_HOME/ariadne/graph.json`; after each call
+- The cache: Ariadne keeps `cache.graph` (`$XDG_CACHE_HOME/ariadne/graph.json`); after each call
   nixctl copies it (atomically) over `cache_dir/graph.json`
   (`~/.cache/nixctl/graph.json`) when Ariadne rewrote it, so whoever watches the old
   path still sees every evaluation. Transitional: viewers should move to Ariadne's.

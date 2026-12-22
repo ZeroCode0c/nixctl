@@ -82,5 +82,17 @@
   "state.goal.commit": "Commit",
   "state.goal_running.commit": "Committing",
   "state.goal.clean": "custom cleanup",
-  "state.goal_running.clean": "Cleaning up (custom)"
+  "state.goal_running.clean": "Cleaning up (custom)",
+  "state.goal.lock-reset": "return to the factory lock",
+  "state.goal_running.lock-reset": "Returning to the factory lock on",
+  "state.human_lock_invalid": "This machine's lock ({path}) cannot be used ({error}); the factory lock is used.",
+  "state.step.send_check": "evaluating what is sent",
+  "state.step_running.send_check": "evaluating every machine with what is sent",
+  "state.human_lock_ahead": "This machine's lock is ahead of the factory lock in: {inputs}.",
+  "state.follow_missing": "follow_repo in .nixctl.toml names inputs the flake does not have: {inputs}.",
+  "state.goal.lock-hold": "hold an input",
+  "state.goal_running.lock-hold": "Holding an input on",
+  "state.goal.lock-release": "release held inputs",
+  "state.goal_running.lock-release": "Releasing held inputs on",
+  "state.human_lock_held": "Held here (exception): {inputs}."
 }

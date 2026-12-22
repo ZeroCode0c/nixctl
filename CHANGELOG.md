@@ -7,10 +7,16 @@ All notable changes are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Partial sends (SPEC §7 rule 11): before `sync`/`publish` push, every machine's system and Home Manager configuration and Ariadne's `check` are evaluated in a temporary worktree with what would be sent. If something breaks (or, off the authority, is shared), the plan asks, file by file and with the error: send the part that evaluates (`partial`), also propose the held part on `proposals/<host>` (`propose`), or keep everything here (`keep_local`). Outgoing commits are never rewritten: the largest prefix that evaluates is what can go. `--no-check` skips it.
+- Versions per machine, like a distribution (SPEC §7 rule 10): the repo's `flake.lock` is the factory lock, which only the authority updates; every other machine keeps a full lock of its own outside the repo (`~/.local/state/nixctl/locks/<repo-id>/flake.lock`), updated by `flake-update` and never committed or sent. Each input uses the newer of the two, so newer factory versions come in by themselves; Nix builds the merged lock (`nix flake lock --reference-lock-file … --override-input …`) and every build and evaluation uses it (`--reference-lock-file`). `.nixctl.toml` `[lock] follow_repo` lists the inputs the whole system depends on, which always take the factory version. Holds (`lock-hold`, `lock-release`) are the explicit exceptions, like `apt-mark hold`; `lock-reset [--input NAME]` returns to the factory versions. The repo's `flake.lock` is never committed off the authority.
+- Every command `ariadne commands --json` lists is handed to Ariadne (`ops`, `diff`, …), not only `graph|check|explain|spec`; an unknown schema is refused (`graph_schema`).
 - Authority: the config repo's `.nixctl.toml` may name the one machine that updates `flake.lock` and publishes changes outside each machine's own files (`[authority] host`, `local`); the others keep committing and applying locally (SPEC §7 rule 9).
 - `commit --only PATH` (repeatable): commit just those paths, whatever else is staged.
 
 ### Changed
+- Off the authority, `flake-update` no longer stops with `lock_authority`: it updates this machine's own lock.
+- `sync` runs `fetch` before committing, then `send_check`; a plan prints its warnings' paths.
+- Ariadne input bumped to 0785130.
 - Receiving when this machine and the remote both moved no longer stops with `diverged`: the receive step puts the local commits on top of the remote (nothing is pushed). A real conflict aborts and changes nothing (`rebase_conflict`); uncommitted tracked edits must be committed or backed up first (`reconcile_dirty`).
 - The `local_changes=stash` backup goes to a branch `nixctl/backup/<stamp>` instead of a stash entry (restore with `git stash apply BRANCH`); the newest 10 are kept.
 - Commits made by nixctl carry a `Nixctl-Host` trailer and are made under Ariadne's edit lock (`<git common dir>/ariadne.flock`).

@@ -79,5 +79,19 @@
     "code": "failed",
     "message": "The last apply failed while building.",
     "badge": null
+  },
+  "lock": {
+    "mode": "repo",
+    "path": "/home/u/.local/state/nixctl/locks/nixos-config-0123456789ab/flake.lock",
+    "updates": "repo",
+    "authority": null,
+    "follow_repo": [],
+    "follow_missing": [],
+    "error": null,
+    "inputs": [],
+    "ahead": [],
+    "repo_newer": [],
+    "holds": [],
+    "holdable": []
   }
 }

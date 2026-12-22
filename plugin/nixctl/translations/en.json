@@ -96,7 +96,18 @@
     "health_ok": "No failed units",
     "failed_units": "Failed: {units}",
     "last_run": "Last run",
-    "actions": "Actions"
+    "actions": "Actions",
+    "lock": "Versions (flake.lock)",
+    "lock_invalid": "This machine's lock cannot be used ({error}); the factory lock is used",
+    "lock_input": "{name}: here {here} · factory {repo}",
+    "lock_follow": "Always as in the repo: {inputs}",
+    "lock_adopt": "Use the factory's",
+    "lock_ahead": "This machine is ahead of the factory lock in: {inputs}",
+    "lock_hold": "Hold",
+    "lock_held": "Held: {name} at {held}",
+    "lock_skipped": "skipping {repo}",
+    "lock_release": "Release",
+    "lock_follow_missing": "follow_repo names inputs the flake does not have: {inputs}"
   },
   "goal": {
     "update": "Get from GitHub and apply",
@@ -110,7 +121,11 @@
     "flake-update": "Update versions (flake.lock)",
     "commit": "Save in a commit",
     "sync": "Commit and push to GitHub",
-    "clean": "Custom cleanup"
+    "clean": "Custom cleanup",
+    "lock-reset": "Return to the factory lock",
+    "flake-update-local": "Update versions (this machine)",
+    "lock-hold": "Hold an input",
+    "lock-release": "Release held inputs"
   },
   "goal_hint": {
     "update": "Get the new commits from GitHub, then build and activate the system",
@@ -124,7 +139,11 @@
     "flake-update": "Refresh nixpkgs and the other inputs; nothing is applied, but the next “Apply” brings many changes",
     "commit": "Commits everything pending on this machine; nothing is sent to GitHub or applied",
     "sync": "Commit everything pending on this machine, put it on top of GitHub and push it: it reaches the other machines",
-    "clean": "Deletes the generations you choose, collects garbage and deduplicates, step by step"
+    "clean": "Deletes the generations you choose, collects garbage and deduplicates, step by step",
+    "lock-reset": "Use the repo's lock (the factory versions) again; held inputs stay held",
+    "flake-update-local": "Newer inputs in this machine's lock, outside the repo and never sent; the factory lock is {authority}'s, and newer factory versions still come in",
+    "lock-hold": "Keep an input at the version this machine uses now, whatever comes later (an exception)",
+    "lock-release": "Let held inputs move on again"
   },
   "plan": {
     "title": "{goal} on {host}",
@@ -140,7 +159,10 @@
     "option": {
       "stash": "Use GitHub and keep a local backup",
       "keep": "Keep here",
-      "import": "Import into the repo"
+      "import": "Import into the repo",
+      "partial": "Send the partial changes",
+      "propose": "Send them and propose the rest",
+      "keep_local": "Send nothing, keep everything here"
     },
     "save_host": "Save profile",
     "no_hosts": "The flake has no host profiles.",
@@ -150,7 +172,8 @@
       "review_dots": "review the dotfiles",
       "open_terminal": "open a terminal",
       "sync": "Sync first"
-    }
+    },
+    "loading_send": "Evaluating every machine with what would be sent…"
   },
   "run": {
     "idle": "Nothing is running.",

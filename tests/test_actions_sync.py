@@ -112,7 +112,7 @@ def test_plan_sync_steps_and_dirty_update_offers_choice():
     status["repo"]["changes"] = [{"path": "dots/hypr/hyprland.conf", "status": "M"}]
     cfg = SimpleNamespace(gc_older_than_days=14)
     plan = make_plan("sync", status, cfg, {})
-    assert [s["kind"] for s in plan["steps"]] == ["commit", "fetch", "rebase", "push"]
+    assert [s["kind"] for s in plan["steps"]] == ["fetch", "send_check", "commit", "rebase", "push"]
     assert plan["ok"]
     upd = make_plan("update", status, cfg, {})
     assert upd["ok"] and upd["decisions"][0]["id"] == "local_changes"

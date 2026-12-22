@@ -239,7 +239,9 @@ def start_run(goal: str, *, host=None, decisions=None, options=None, status=None
     config = load_config()
     if status is None:
         status = planner.collect_status(config, fetch=goal in planner.FETCH_GOALS)
-    the_plan = planner.make_plan(goal, status, config, decisions or {}, host=host, options=options or {})
+    send = planner.send_facts(goal, status, config, host, options or {})
+    the_plan = planner.make_plan(goal, status, config, decisions or {}, host=host, options=options or {},
+                                 send=send)
     if not the_plan["ok"]:
         raise NixctlError("blocked", "; ".join(b["message"] for b in the_plan["blockers"]))
     choices = planner.chosen(the_plan)
@@ -346,13 +348,23 @@ def _run_cmd(args) -> int:
             raise NixctlError("confirmation_required", t("actions.confirmation_required"))
         config = load_config()
         status = planner.collect_status(config, fetch=args.goal in planner.FETCH_GOALS)
-        preview = planner.make_plan(args.goal, status, config, decisions, host=args.host, options=options)
+        send = planner.send_facts(args.goal, status, config, args.host, options)
+        preview = planner.make_plan(args.goal, status, config, decisions, host=args.host, options=options,
+                                    send=send)
         if not preview["ok"]:
             planner.print_plan(preview, file=sys.stderr)
             return 1
         if not _confirm(preview):
             print(t("actions.not_confirmed"), file=sys.stderr)
             return 1
+        # A decision without a default (the partial-send dialog) is asked here.
+        for d in preview["decisions"]:
+            if d.get("chosen", d.get("default")) is None and d["id"] not in decisions:
+                answer = input(t("actions.decision_prompt", options="/".join(d["options"]))).strip()
+                if answer not in d["options"]:
+                    print(t("actions.not_confirmed"), file=sys.stderr)
+                    return 1
+                decisions[d["id"]] = answer
     result = start_run(args.goal, host=args.host, decisions=decisions, options=options, status=status)
     if args.json:
         emit(result)

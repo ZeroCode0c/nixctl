@@ -1,0 +1,78 @@
+{
+  "schema": 1,
+  "goal": "sync",
+  "host": "desktop",
+  "ok": true,
+  "blockers": [],
+  "decisions": [
+    {
+      "id": "send_partial",
+      "message": "These changes cannot be sent because:\n- hosts/desktop/hardware.nix: breaks the evaluation of laptop: attribute 'x' missing\n- sets/base.toml: shared: only laptop\nWould you rather send the partial changes? They would go: hosts/desktop/host.toml. They stay here: hosts/desktop/hardware.nix, sets/base.toml.\nOr propose the held part to laptop on the branch proposals/desktop: sets/base.toml.",
+      "paths": [
+        "hosts/desktop/hardware.nix",
+        "sets/base.toml"
+      ],
+      "options": [
+        "partial",
+        "propose",
+        "keep_local"
+      ],
+      "default": null,
+      "send": [
+        "hosts/desktop/host.toml"
+      ],
+      "keep": [
+        "hosts/desktop/hardware.nix",
+        "sets/base.toml"
+      ],
+      "propose": [
+        "sets/base.toml"
+      ],
+      "branch": "proposals/desktop",
+      "reasons": [
+        {
+          "code": "breaks",
+          "item": "hosts/desktop/hardware.nix",
+          "host": "laptop",
+          "error": "attribute 'x' missing",
+          "message": "hosts/desktop/hardware.nix: breaks the evaluation of laptop: attribute 'x' missing"
+        },
+        {
+          "code": "shared",
+          "item": "sets/base.toml",
+          "authority": "laptop",
+          "message": "sets/base.toml: shared: only laptop"
+        }
+      ],
+      "fingerprint": "0123456789abcdef0123456789abcdef"
+    }
+  ],
+  "steps": [
+    {
+      "id": "fetch",
+      "kind": "fetch",
+      "label": "Check GitHub"
+    },
+    {
+      "id": "send_check",
+      "kind": "send_check",
+      "label": "Evaluate every machine with what would be sent"
+    },
+    {
+      "id": "commit",
+      "kind": "commit",
+      "label": "Commit 3 local changes"
+    },
+    {
+      "id": "rebase",
+      "kind": "rebase",
+      "label": "Put this machine's commits on top of GitHub"
+    },
+    {
+      "id": "push",
+      "kind": "push",
+      "label": "Send to GitHub"
+    }
+  ],
+  "warnings": []
+}

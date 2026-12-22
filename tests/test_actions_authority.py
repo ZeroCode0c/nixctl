@@ -36,13 +36,15 @@ def _cfg(**kw):
     return SimpleNamespace(gc_older_than_days=14, authority=AUTH, **kw)
 
 
-def test_only_the_authority_updates_the_lock():
+def test_only_the_authority_updates_the_repo_lock():
+    """Elsewhere flake-update is not blocked: it writes the machine's own lock (rule 10)."""
     status = load_fixture("status-up_to_date.json")
     status["machine"]["host"] = "pc"
     p = make_plan("flake-update", status, _cfg())
-    assert [b["code"] for b in p["blockers"]] == ["lock_authority"]
+    assert p["ok"] and p["steps"][0]["lock"] == "local"
     status["machine"]["host"] = "boss"
-    assert make_plan("flake-update", status, _cfg())["ok"]
+    p = make_plan("flake-update", status, _cfg())
+    assert p["ok"] and p["steps"][0]["lock"] == "repo"
 
 
 def test_sync_warns_which_edits_stay_here():
