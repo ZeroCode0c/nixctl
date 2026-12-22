@@ -18,7 +18,7 @@
 - **Nothing by surprise.** Every action shows its plan first. Publishing, rolling back, deleting generations and updating inputs only happen when you ask.
 - **Runs outlive the UI.** Each run is a `systemd --user` unit with a live event log you can follow from anywhere.
 - **Root only where needed.** Switching, rollback, garbage collection and store optimisation go through a tiny helper that polkit authorises; everything else runs as you.
-- **A Noctalia plugin** (bar widget, panel with status, live run, storage charts and history, control-center tile). The engine knows nothing about it: any interface can use the same JSON.
+- **A Noctalia plugin** (bar widget, panel «Nix status» with status, live run, storage charts and history, control-center tile). The engine knows nothing about it: any interface can use the same JSON.
 
 ## Install
 

@@ -135,10 +135,13 @@ CANNED = [
     ["runs", "--json", "--limit", "50"],
     ["plan", "update", "--json", "--host", "desktop"],
     ["plan", "update", "--json", "--host", "laptop"],
-    ["plan", "gc", "--json", "--host", "desktop"],
+    ["plan", "gc", "--json", "--older-than", "3", "--host", "desktop"],
+    ["plan", "clean", "--json", "--preset", "deep", "--host", "desktop"],
     ["plan", "sync", "--json", "--host", "desktop"],
     ["plan", "lock-reset", "--json", "--host", "desktop"],
     ["run", "update", "--json", "--yes", "--host", "desktop", "--decide", "dots_local=keep"],
+    ["run", "clean", "--json", "--yes", "--preset", "deep", "--host", "desktop"],
+    ["run", "gc", "--json", "--yes", "--older-than", "3", "--host", "desktop"],
 ]
 
 
@@ -500,6 +503,49 @@ def test_actions_start_with_apply_and_go_from_least_to_most_risky(tmp_path):
     """)
 
 
+def test_commit_is_off_when_only_the_repo_lock_changed_off_the_authority(tmp_path):
+    # nixctl blocks that commit (lock_not_committed): the panel must not offer it.
+    script = FIND + """
+      local d = decodeJson(RESPONSES["--lang es status --json --no-fetch"].stdout)
+      d.repo.dirty = true
+      d.repo.changes = { { path = "flake.lock", status = "M" } }
+      d.lock.updates = UPDATES
+      noctalia.state.set("status", { doc = d })
+      onOpen(nil); drain()
+      local row = find("act-commit")
+      expect((row.onClick ~= nil) == WANT, "commit offered: " .. tostring(row.onClick ~= nil))
+    """
+    run_entry(tmp_path, "panel.luau", 'UPDATES = "local"; WANT = false\n' + script)
+    run_entry(tmp_path, "panel.luau", 'UPDATES = "repo"; WANT = true\n' + script)
+
+
+def test_changing_a_decision_asks_nixctl_for_the_plan_again(tmp_path):
+    run_entry(tmp_path, "panel.luau", FIND + """
+      noctalia.state.set("status", { doc = decodeJson(RESPONSES["--lang es status --json --no-fetch"].stdout) })
+      onOpen(nil); drain()
+      onIpc("plan", "update"); drain()
+      local before = #CALLS
+      find("dec-dots_local").onChange(1)
+      expect(not find("goal-gc") and hasText("Actualizando el plan"), "says it is updating")
+      drain()
+      local asked = table.concat(CALLS[before + 1] or {}, " ")
+      expect(string.find(asked, "plan update --json --host desktop --decide dots_local=import", 1, true) ~= nil,
+        "re-planned with the choice: " .. asked)
+      expect(not hasText("Actualizando el plan"), "done")
+      onIpc("confirm", nil); drain()
+      expect(string.find(lastRun(), "--decide dots_local=import", 1, true) ~= nil, "the run keeps the choice")
+    """)
+
+
+def test_panel_and_tile_are_called_nix_status(tmp_path):
+    for lang, name in (("es", "Estado de Nix"), ("en", "Nix status")):
+        run_entry(tmp_path, "panel.luau", f"""
+          noctalia.state.set("status", {{ doc = decodeJson(RESPONSES["--lang {lang} status --json --no-fetch"].stdout) }})
+          onOpen(nil); drain()
+          expect(hasText({lua_str(name)}), "panel title")
+        """, lang=lang)
+
+
 def test_no_host_save_then_preview(tmp_path):
     run_entry(tmp_path, "panel.luau", """
       local function reply(args, doc)
@@ -528,32 +574,73 @@ def test_no_host_save_then_preview(tmp_path):
     """)
 
 
-def test_storage_retention_picker(tmp_path):
-    run_entry(tmp_path, "panel.luau", """
-      local function find(key, node)
-        node = node or OBS.tree
-        if node.props.key == key then return node.props end
-        for _, child in ipairs(node.children) do
-          local match = find(key, child)
-          if match then return match end
-        end
-      end
+FIND = """
+  local function find(key, node)
+    node = node or OBS.tree
+    if node.props.key == key then return node.props end
+    for _, child in ipairs(node.children) do
+      local match = find(key, child)
+      if match then return match end
+    end
+  end
+  local function lastRun()
+    for i = #CALLS, 1, -1 do
+      if CALLS[i][4] == "run" then return table.concat(CALLS[i], " ") end
+    end
+  end
+"""
+
+
+def test_storage_cleanup_offers_nixctls_presets(tmp_path):
+    # The presets, their names and the default come from nixctl (status.cleanup): the
+    # panel only remembers which one was picked.
+    run_entry(tmp_path, "panel.luau", FIND + """
+      noctalia.state.set("status", { doc = decodeJson(RESPONSES["--lang es status --json --no-fetch"].stdout) })
       onOpen(nil); onIpc("tab", "storage"); drain()
-      expect(find("gc-mode").options[3] == "Más de 14 días", "default age")
-      find("gc-mode").onChange(5)
-      find("gc-days").onChange("0")
+      local mode = find("gc-mode")
+      expect(mode.options[1] == "Recommended" and mode.options[2] == "Deep" and mode.options[3] == "Garbage only",
+        "nixctl's presets, in its order: " .. table.concat(mode.options, ","))
+      expect(mode.selectedIndex == 0, "nixctl's default preset is selected")
+      expect(hasText("Keeps the 5 newest generations"), "the preset says what it keeps")
+      mode.onChange(1); drain()
+      expect(find("gc-mode").selectedIndex == 1, "the choice is kept")
+      expect(hasText("You will not be able to go back"), "the dangerous preset warns before the plan")
+      find("goal-gc").onClick(); drain()
+      expect(hasText("Limpiar generaciones antiguas · Deep"), "plan title names the preset")
+      expect(hasText("you will not be able to go back to them"), "nixctl's warning is shown")
+      onIpc("confirm", nil); drain()
+      expect(string.find(lastRun(), "run clean --json --yes --preset deep", 1, true) ~= nil,
+        "the run is the preset: " .. tostring(lastRun()))
+      onIpc("tab", "storage"); drain()
+      expect(find("gc-mode").selectedIndex == 1, "still the user's preset afterwards")
+    """)
+
+
+def test_storage_cleanup_custom_age_is_gc_older_than(tmp_path):
+    run_entry(tmp_path, "panel.luau", FIND + """
+      noctalia.state.set("status", { doc = decodeJson(RESPONSES["--lang es status --json --no-fetch"].stdout) })
+      onOpen(nil); onIpc("tab", "storage"); drain()
+      find("gc-mode").onChange(3); drain()
+      expect(find("gc-days").value == "14", "custom starts at the default preset's age (nixctl's)")
+      find("gc-days").onChange("0"); drain()
       expect(not find("goal-gc").enabled, "reject zero")
-      find("gc-days").onChange("3")
+      find("gc-days").onChange("3"); drain()
       expect(find("goal-gc").enabled, "accept three days")
-      find("gc-mode").onChange(6)
-      expect(hasText("Perderás"), "warn before preview")
-      RESPONSES["--lang es plan gc --json --keep-current"] = {
-        exitCode=0, stderr="", stdout=encodeJson({goal="gc",ok=true,steps={{id="gc",label="Eliminar",privileged=true}}})
-      }
       find("goal-gc").onClick(); drain()
       expect(find("step-gc").maxLines > 2, "allow long steps")
       onIpc("confirm", nil); drain()
-      expect(CALLS[#CALLS][4] == "run" and CALLS[#CALLS][8] == "--keep-current", "run matches preview")
+      expect(string.find(lastRun(), "run gc --json --yes --older-than 3", 1, true) ~= nil, tostring(lastRun()))
+    """)
+
+
+def test_storage_cleanup_without_presets_from_an_old_nixctl(tmp_path):
+    run_entry(tmp_path, "panel.luau", FIND + """
+      local d = decodeJson(RESPONSES["--lang es status --json --no-fetch"].stdout)
+      d.cleanup = nil
+      noctalia.state.set("status", { doc = d })
+      onOpen(nil); onIpc("tab", "storage"); drain()
+      expect(#find("gc-mode").options == 1, "only the custom age")
+      expect(not find("goal-gc").enabled, "no age to start from: the user types one")
     """)
 
 

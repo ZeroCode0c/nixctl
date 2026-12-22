@@ -18,7 +18,7 @@
 - **Nada por sorpresa.** Toda acción muestra primero su plan. Publicar, volver atrás, borrar generaciones y actualizar inputs solo ocurren cuando lo pides.
 - **Las ejecuciones sobreviven a la interfaz.** Cada una es una unidad de `systemd --user` con un registro de eventos en vivo que puedes seguir desde cualquier parte.
 - **Root solo donde hace falta.** Activar, volver atrás, recolectar basura y optimizar el almacén pasan por un helper mínimo que autoriza polkit; todo lo demás se ejecuta como tú.
-- **Un plugin de Noctalia** (widget de barra, panel con estado, ejecución en vivo, gráficas de almacenamiento e historial, atajo en el centro de control). El motor no sabe nada de él: cualquier interfaz puede usar el mismo JSON.
+- **Un plugin de Noctalia** (widget de barra, panel «Estado de Nix» con estado, ejecución en vivo, gráficas de almacenamiento e historial, atajo en el centro de control). El motor no sabe nada de él: cualquier interfaz puede usar el mismo JSON.
 
 ## Instalación
 

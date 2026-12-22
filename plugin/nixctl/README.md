@@ -7,9 +7,10 @@ starts what you confirm, nothing more.
 - **Bar widget** — snowflake coloured by the state (up to date, needs attention, problem),
   the number of commits waiting on GitHub, and a spinner while a run is going on.
   Left click opens the panel; right click opens the terminal menu (`NIX`).
-- **Panel** — *Status* (repository, GitHub, applied generation, dotfiles, failed units,
+- **Panel «Nix status»** («Estado de Nix» in Spanish; its id stays `panel`) — *Status* (repository, GitHub, applied generation, dotfiles, failed units,
   actions), *Run* (live steps and log, cancel), *Storage* (disks, store size over time,
-  generations with their sizes, clean-up) and *History* (past runs).
+  generations with their sizes, clean-up with nixctl's presets or a custom age) and
+  *History* (past runs).
 - **Every action is previewed.** Update, Apply, Rollback… first show nixctl's plan:
   blockers, your decisions (for example keep or import a dotfile changed only here) and
   the steps, with the ones that ask for your password marked. Nothing starts until you

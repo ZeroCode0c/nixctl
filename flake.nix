@@ -25,7 +25,8 @@
           # graph, check, explain and spec run Ariadne's CLI (nixctl_lib/graph.py).
           makeWrapperArgs = [ "--suffix" "PATH" ":" (pkgs.lib.makeBinPath [ pkgs.wl-clipboard ])
             "--set-default" "NIXCTL_ARIADNE" (pkgs.lib.getExe ariadne.packages.${pkgs.stdenv.hostPlatform.system}.default) ];
-          nativeCheckInputs = [ pkgs.python3Packages.pytestCheckHook pkgs.git ];
+          # luau: the plugin render tests (tests/test_plugin_render.py) run the Luau entries.
+          nativeCheckInputs = [ pkgs.python3Packages.pytestCheckHook pkgs.git pkgs.luau ];
           preCheck = ''
             export HOME=$TMPDIR
             patchShebangs tools tests bin

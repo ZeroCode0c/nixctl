@@ -48,7 +48,7 @@
     "history": "History"
   },
   "panel": {
-    "title": "NixOS",
+    "title": "Nix status",
     "loading": "Loading…",
     "refresh": "Check GitHub",
     "terminal": "Open terminal",
@@ -171,9 +171,12 @@
       "commit": "commit your changes",
       "review_dots": "review the dotfiles",
       "open_terminal": "open a terminal",
-      "sync": "Sync first"
+      "sync": "Sync first",
+      "watch": "follow the run in progress (Run tab)",
+      "receive": "receive GitHub's changes first"
     },
-    "loading_send": "Evaluating every machine with what would be sent…"
+    "loading_send": "Evaluating every machine with what would be sent…",
+    "updating": "Updating the plan with your choice…"
   },
   "run": {
     "idle": "Nothing is running.",
@@ -198,15 +201,9 @@
     "generations": "Generations",
     "system_gens": "System",
     "home_gens": "Home Manager",
-    "gc_age": {
-      "one": "Older than {count} day",
-      "other": "Older than {count} days"
-    },
-    "gc_custom": "Custom age",
-    "gc_current": "Only current per profile",
+    "gc_custom": "Custom age (delete those older than N days)",
     "gc_review": "Review",
     "gc_days": "Days (1–3650)",
-    "gc_warning": "Previous generations of each profile will be lost. You cannot roll back to them.",
     "gc_roots": {
       "one": "{count} GC root",
       "other": "{count} GC roots"
@@ -250,7 +247,7 @@
     }
   },
   "shortcut": {
-    "label": "NixOS"
+    "label": "Nix status"
   },
   "copy": {
     "button": "Copy",

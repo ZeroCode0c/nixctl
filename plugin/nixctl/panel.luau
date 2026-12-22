@@ -158,17 +158,10 @@ local function loadRuns()
   end)
 end
 
-local gcDays = "14"
-local gcIndex = 2
-local gcPresets = { 1, 7, 14, 30, 90 }
-local function gcArgs(args, retention)
-  if retention == "current" then
-    table.insert(args, "--keep-current")
-  elseif retention then
-    table.insert(args, "--older-than")
-    table.insert(args, retention)
-  end
-end
+-- Cleanup: the presets are nixctl's (status.cleanup, SPEC §8.1); the panel only keeps
+-- which one the user picked ("custom" = `gc --older-than DAYS`) while it is loaded.
+local gcChoice = nil -- preset id or "custom"; nil = nixctl's default preset
+local gcDays = nil -- the custom days as typed; nil = the default preset's own
 
 local statusPicker = {}
 
@@ -189,30 +182,35 @@ local function loadHosts(picker)
   end, 60000)
 end
 
--- `extra`: more arguments for both the plan and the run (e.g. { "--input", "nixpkgs" }).
-local function openPlan(goal, retention, selectedHost, extra)
-  plan = { goal = goal, loading = true, choices = {} }
+-- Ask nixctl for the plan of `plan` (its goal, extra arguments, host and the choices made
+-- so far). Called again whenever a decision changes, so what the plan says (warnings,
+-- steps) is always nixctl's answer for the current choices, never a guess of the panel.
+local function requestPlan(selectedHost)
   local pending = plan
-  plan.retention = retention
-  plan.extra = extra
-  tab = goal == "gc" and "storage" or "status"
-  render()
-  local args = { "plan", goal, "--json" }
-  gcArgs(args, retention)
-  for _, a in ipairs(extra or {}) do
+  local args = { "plan", plan.goal, "--json" }
+  for _, a in ipairs(plan.extra or {}) do
     table.insert(args, a)
   end
   local d = doc()
-  local host = selectedHost or (d and d.machine and d.machine.host)
+  local host = selectedHost or (plan.doc and plan.doc.host) or (d and d.machine and d.machine.host)
   if type(host) == "string" and host ~= "" then
     table.insert(args, "--host")
     table.insert(args, host)
   end
+  -- Only decisions the last plan has: nixctl refuses an id it did not ask for.
+  for _, dec in ipairs((plan.doc and plan.doc.decisions) or {}) do
+    if plan.choices[dec.id] ~= nil then
+      table.insert(args, "--decide")
+      table.insert(args, tostring(dec.id) .. "=" .. tostring(plan.choices[dec.id]))
+    end
+  end
+  plan.seq = (plan.seq or 0) + 1
+  local seq = plan.seq
   cli.json(args, function(p, err)
-    if plan ~= pending then
+    if plan ~= pending or plan.seq ~= seq then
       return
     end
-    plan.loading = false
+    plan.loading, plan.refreshing = false, false
     plan.doc, plan.error = p, err
     for _, blocker in ipairs((p and p.blockers) or {}) do
       if blocker.code == "no_host" then
@@ -222,18 +220,44 @@ local function openPlan(goal, retention, selectedHost, extra)
       end
     end
     if p and type(p.decisions) == "table" then
+      local kept = {}
       for _, dec in ipairs(p.decisions) do
-        if dec.default ~= nil then
-          plan.choices[dec.id] = dec.default
+        local mine = plan.choices[dec.id]
+        if dec.chosen ~= nil then
+          kept[dec.id] = dec.chosen
+        elseif mine ~= nil then
+          kept[dec.id] = mine
+        elseif dec.default ~= nil then
+          kept[dec.id] = dec.default
         end
       end
+      plan.choices = kept
     end
     render()
-  end, (goal == "sync" or goal == "publish") and 900000 or 60000) -- sync/publish evaluate what they send
+  end, (plan.goal == "sync" or plan.goal == "publish") and 900000 or 60000) -- sync/publish evaluate what they send
+end
+
+-- `extra`: more arguments for both the plan and the run (e.g. { "--input", "nixpkgs" }).
+local function openPlan(goal, extra, selectedHost)
+  plan = { goal = goal, loading = true, choices = {}, extra = extra }
+  tab = (goal == "gc" or goal == "clean") and "storage" or "status"
+  render()
+  requestPlan(selectedHost)
+end
+
+-- A decision changed: nixctl plans again with it.
+local function choose(id, option)
+  if plan == nil or plan.choices[id] == option then
+    return
+  end
+  plan.choices[id] = option
+  plan.refreshing = true
+  render()
+  requestPlan()
 end
 
 local function planReady()
-  if plan == nil or plan.doc == nil or plan.starting then
+  if plan == nil or plan.doc == nil or plan.starting or plan.refreshing then
     return false
   end
   if plan.doc.ok == false or (type(plan.doc.blockers) == "table" and #plan.doc.blockers > 0) then
@@ -253,7 +277,6 @@ local function startRun()
   end
   local p = plan.doc
   local args = { "run", p.goal or plan.goal, "--json", "--yes" }
-  gcArgs(args, plan.retention)
   for _, a in ipairs(plan.extra or {}) do
     table.insert(args, a)
   end
@@ -331,7 +354,7 @@ local function hostPicker(rows, picker, pending)
           statusPicker = {}
           noctalia.state.set("command", { action = "refresh", nonce = noctalia.nowMs() })
           if pending and plan == pending then
-            openPlan(pending.goal, pending.retention, name)
+            openPlan(pending.goal, pending.extra, name)
           else
             render()
           end
@@ -530,7 +553,7 @@ local function statusTab()
       for _, b in ipairs(buttons) do
         table.insert(cells, ui.button({
           key = key .. "-" .. b.goal, text = b.text, controlSize = "sm", variant = "ghost", enabled = not runActive(),
-          onClick = function() openPlan(b.goal, nil, nil, b.args) end,
+          onClick = function() openPlan(b.goal, b.args) end,
         }))
       end
       table.insert(lockRows, ui.row({ key = key, gap = 8, align = "center" }, cells))
@@ -614,7 +637,15 @@ local function statusTab()
   -- to the most risky (fmt.GOAL_RISK), each saying what it does, so the dangerous ones
   -- (push to the other machines, roll back at once) are never the first thing you see.
   local behind = remote.behind or 0
-  local pendingCount = #(repo.changes or {}) + (remote.ahead or 0)
+  -- What a commit would take. Off the authority (it updates its own lock) the repo's
+  -- flake.lock is never committed (SPEC §7 rule 10: nixctl blocks `lock_not_committed`).
+  local committable = 0
+  for _, c in ipairs(repo.changes or {}) do
+    if not (lock.updates == "local" and c.path == "flake.lock") then
+      committable += 1
+    end
+  end
+  local pendingCount = committable + (remote.ahead or 0)
   table.insert(out, heading(noctalia.tr("status.actions")))
   table.insert(out, ui.row({ gap = 10, align = "center" }, {
     ui.button({
@@ -636,8 +667,8 @@ local function statusTab()
   for _, action in ipairs({
     { goal = "apply-home" },
     { goal = "receive", enabled = behind > 0 or (repo.dirty and remote.state == "ok" and (remote.ahead or 0) == 0), badge = behind > 0 and noctalia.trp("risk.new", behind) or nil },
-    { goal = "commit", enabled = #(repo.changes or {}) > 0,
-      badge = #(repo.changes or {}) > 0 and noctalia.trp("risk.pending", #(repo.changes or {})) or nil },
+    { goal = "commit", enabled = committable > 0,
+      badge = committable > 0 and noctalia.trp("risk.pending", committable) or nil },
     { goal = "update", badge = behind > 0 and noctalia.trp("risk.new", behind) or nil },
     -- Off the authority, "update versions" writes this machine's own lock, never the repo's.
     lock.updates == "local" and {
@@ -658,9 +689,14 @@ end
 local function planView()
   local p = plan.doc
   local host = (p and p.host) or (doc() and doc().machine and doc().machine.host) or "—"
+  -- A cleanup preset is "clean old generations" with nixctl's name for the preset.
+  local goalText = fmt.goalLabel(plan.goal)
+  for _, pr in ipairs((p and p.preset and p.presets) or {}) do
+    if pr.id == p.preset and pr.label then goalText = fmt.goalLabel("gc") .. " · " .. tostring(pr.label) end
+  end
   local out = {
     ui.label({
-      text = noctalia.tr("plan.title", { goal = fmt.goalLabel(plan.goal), host = host }),
+      text = noctalia.tr("plan.title", { goal = goalText, host = host }),
       fontSize = 15, fontWeight = "bold", color = "primary",
     }),
   }
@@ -669,7 +705,11 @@ local function planView()
     table.insert(out, glyphLine("loader-2", "primary", noctalia.tr(sending and "plan.loading_send" or "plan.loading")))
   elseif plan.error then
     table.insert(out, errorCard(plan.error, "plan"))
-  elseif p then
+  end
+  if plan.refreshing then
+    table.insert(out, glyphLine("loader-2", "primary", noctalia.tr("plan.updating")))
+  end
+  if not plan.loading and not plan.error and p then
     if #(p.blockers or {}) > 0 then
       local rows = { heading(noctalia.tr("plan.blockers")) }
       for _, b in ipairs(p.blockers) do
@@ -734,8 +774,7 @@ local function planView()
           onChange = function(index)
             local opt = (dec.options or {})[(tonumber(index) or 0) + 1]
             if opt ~= nil then
-              plan.choices[dec.id] = opt
-              render()
+              choose(dec.id, opt)
             end
           end,
         }))
@@ -745,11 +784,9 @@ local function planView()
     if #(p.warnings or {}) > 0 then
       local rows = { heading(noctalia.tr("plan.warnings")) }
       for _, w in ipairs(p.warnings) do
-        if w.code ~= "dirty_build" or plan.choices.local_changes ~= "stash" then
-          table.insert(rows, glyphLine("alert-triangle", "tertiary", tostring(w.message or w.code)))
-        end
+        table.insert(rows, glyphLine("alert-triangle", "tertiary", tostring(w.message or w.code)))
       end
-      if #rows > 1 then table.insert(out, card(rows)) end
+      table.insert(out, card(rows))
     end
     local rows = { heading(noctalia.tr("plan.steps")) }
     for i, step in ipairs(p.steps or {}) do
@@ -1038,30 +1075,47 @@ local function storageTab()
   end
   table.insert(out, card(genRows))
 
-  local options = {}
-  for _, n in ipairs(gcPresets) do
-    table.insert(options, noctalia.trp("storage.gc_age", n))
+  -- Cleanup: nixctl's presets (`clean --preset ID`), or a custom age (`gc --older-than`).
+  -- The plan that opens says what goes and warns that it cannot be rolled back to.
+  local cleanupDoc = (doc() and doc().cleanup) or {}
+  local presets = {}
+  for _, pr in ipairs(cleanupDoc.presets or {}) do
+    if type(pr) == "table" and type(pr.id) == "string" then table.insert(presets, pr) end
+  end
+  local choice = gcChoice or cleanupDoc.default or "custom"
+  local options, selected, chosen = {}, #presets, nil
+  for i, pr in ipairs(presets) do
+    table.insert(options, tostring(pr.label or pr.id))
+    if pr.id == choice then selected, chosen = i - 1, pr end
   end
   table.insert(options, noctalia.tr("storage.gc_custom"))
-  table.insert(options, noctalia.tr("storage.gc_current"))
-  local custom = gcIndex == #gcPresets
-  local current = gcIndex == #gcPresets + 1
-  local days = gcPresets[gcIndex + 1]
-  if custom and string.match(gcDays, "^%d+$") then days = tonumber(gcDays) end
+  local custom = chosen == nil
+  -- The custom age starts at the default preset's own (nixctl's gc_older_than_days).
+  local baseDays = nil
+  for _, pr in ipairs(presets) do
+    if pr.id == cleanupDoc.default and type(pr.options) == "table" then baseDays = pr.options.older_than end
+  end
+  local daysText = gcDays or (baseDays and tostring(baseDays)) or ""
+  local days = string.match(daysText, "^%d+$") and tonumber(daysText) or nil
   local valid = days ~= nil and days >= 1 and days <= 3650
   local controls = {
     ui.select({
-      key = "gc-mode", options = options, selectedIndex = gcIndex, flexGrow = 1, controlSize = "sm",
+      key = "gc-mode", options = options, selectedIndex = selected, flexGrow = 1, controlSize = "sm",
       onChange = function(index)
-        gcIndex = tonumber(index) or 2
+        local pr = presets[(tonumber(index) or 0) + 1]
+        gcChoice = pr and pr.id or "custom"
         render()
       end,
     }),
     ui.button({
       key = "goal-gc", text = noctalia.tr("storage.gc_review"), variant = "primary",
-      controlSize = "sm", enabled = (current or valid) and not runActive(),
+      controlSize = "sm", enabled = (not custom or valid) and not runActive(),
       onClick = function()
-        if current or valid then openPlan("gc", current and "current" or tostring(days)) end
+        if not custom then
+          openPlan("clean", { "--preset", chosen.id })
+        elseif valid then
+          openPlan("gc", { "--older-than", tostring(days) })
+        end
       end,
     }),
   }
@@ -1069,7 +1123,7 @@ local function storageTab()
   if custom then
     table.insert(cleanup, ui.row({ gap = 8, align = "center" }, {
       ui.input({
-        key = "gc-days", value = gcDays, width = 88, controlSize = "sm",
+        key = "gc-days", value = daysText, width = 88, controlSize = "sm",
         onChange = function(value)
           gcDays = tostring(value)
           render()
@@ -1077,8 +1131,12 @@ local function storageTab()
       }),
       muted(noctalia.tr("storage.gc_days"), { color = valid and "on_surface_variant" or "error" }),
     }))
-  elseif current then
-    table.insert(cleanup, glyphLine("alert-triangle", "tertiary", noctalia.tr("storage.gc_warning")))
+  elseif type(chosen.hint) == "string" and chosen.hint ~= "" then
+    if chosen.danger then
+      table.insert(cleanup, glyphLine("alert-triangle", "error", chosen.hint, "error"))
+    else
+      table.insert(cleanup, muted(chosen.hint, { maxLines = 4 }))
+    end
   end
   table.insert(out, card(cleanup))
   return out

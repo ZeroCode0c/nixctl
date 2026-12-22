@@ -33,8 +33,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = Path(os.environ.get("NIXCTL_FAKE_FIXTURES") or ROOT / "tests" / "fixtures")
 STATUS_NAMES = ("up_to_date", "behind", "dots_conflict", "running", "failed", "offline")
-GOALS = ("update", "sync", "receive", "apply", "apply-home", "publish", "rollback", "gc", "optimise", "flake-update",
-         "lock-reset", "lock-hold", "lock-release")
+GOALS = ("update", "sync", "receive", "apply", "apply-home", "publish", "rollback", "gc", "optimise", "clean",
+         "flake-update", "commit", "lock-reset", "lock-hold", "lock-release")
 
 
 def now() -> str:
@@ -197,12 +197,36 @@ def cmd_plan(args) -> int:
                 "gc": set(), "optimise": set(), "flake-update": {"fetch"}}.get(args.goal, set())
         steps = [s for s in doc["steps"] if s["id"] in keep]
         if args.goal == "gc":
-            steps = [{"id": "gc", "kind": "gc", "label": "Delete generations older than 14 days", "privileged": True}]
+            days = args.older_than or "14"
+            steps = [{"id": "gc", "kind": "gc", "label": f"Delete generations older than {days} days",
+                      "privileged": True}]
+            doc["warnings"] = [{"code": "gc_no_return", "message": f"Generations older than {days} days are deleted "
+                                "(not the current one): you will not be able to go back to them."}]
+        elif args.goal == "clean":
+            steps = [{"id": "generations", "kind": "generations", "label": "Keep the newest generations",
+                      "privileged": True},
+                     {"id": "collect", "kind": "collect", "label": "Collect the garbage", "privileged": True}]
+            doc["warnings"] = [{"code": "clean_no_return",
+                                "message": "2 generations are deleted: you will not be able to go back to them."}]
         elif args.goal == "optimise":
             steps = [{"id": "optimise", "kind": "optimise", "label": "Deduplicate the store", "privileged": True}]
         elif args.goal == "publish":
             steps.append({"id": "push", "kind": "push", "label": "Send commits to GitHub"})
         doc["steps"] = steps
+    if args.goal in ("gc", "clean"):
+        cleanup = fixture("status-up_to_date.json")["cleanup"]
+        doc["presets"] = cleanup["presets"]
+        doc["preset"] = ((args.preset or cleanup["default"]) if args.preset is not None else None) \
+            if args.goal == "clean" else None
+    for item in args.decide:  # like nixctl: only the decisions the plan asks for
+        did, _, option = item.partition("=")
+        known = {d["id"]: d for d in doc["decisions"]}
+        if did not in known:
+            emit({"schema": 1, "error": {"code": "unknown_decision", "message": f"No decision {did}."}})
+            return 2
+        known[did]["chosen"] = option
+        if did == "local_changes" and option == "stash":
+            doc["warnings"] = [w for w in doc["warnings"] if w.get("code") != "dirty_build"]
     if args.json:
         emit(doc)
     else:
@@ -338,9 +362,12 @@ def main(argv: list[str]) -> int:
         s.add_argument("--json", action="store_true")
         s.add_argument("--host")
         s.add_argument("--older-than")
+        s.add_argument("--keep-current", action="store_true")
+        s.add_argument("--preset", nargs="?", const="")
+        s.add_argument("--input", action="append")
+        s.add_argument("--decide", action="append", default=[])
         if name == "run":
             s.add_argument("--yes", action="store_true")
-            s.add_argument("--decide", action="append", default=[])
         s.set_defaults(func=func)
 
     s = sub.add_parser("watch")

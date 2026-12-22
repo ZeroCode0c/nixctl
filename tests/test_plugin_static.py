@@ -152,8 +152,13 @@ def test_dynamic_translation_families_are_complete():
         assert f"tabs.{tab}" in en
     for opt in ("keep", "import", "partial", "propose", "keep_local"):
         assert f"plan.option.{opt}" in en
-    for res in ("commit", "review_dots", "open_terminal"):
-        assert f"plan.resolution.{res}" in en
+    # Every resolution the engine can name has a text (they are shown as "→ …").
+    engine = "".join(p.read_text() for p in (ROOT / "nixctl_lib").glob("*.py"))
+    resolutions = {r for group in re.findall(r"resolutions=\[([^\]]*)\]", engine)
+                   for r in re.findall(r'"([a-z_]+)"', group)}
+    assert {"watch", "receive", "commit", "open_terminal"} <= resolutions
+    for res in resolutions:
+        assert f"plan.resolution.{res}" in en, res
 
 
 # ── safety of subprocess use ────────────────────────────────────────────────
