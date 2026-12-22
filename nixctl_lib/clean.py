@@ -61,3 +61,86 @@ def auto_optimise(conf: str = "/etc/nix/nix.conf") -> bool:
 
 def facts(retention: dict | None) -> dict:
     return {"profiles": preview(retention) if retention else [], "auto_optimise": auto_optimise()}
+
+
+# ── presets: the one list every interface offers for "clean old generations" ──
+#
+# Each preset is a set of `clean` options (SPEC §8.1). `nixctl plan|run clean --preset ID`
+# uses them as they are; the status document (`cleanup`) and the plan of `gc`/`clean`
+# (`presets`, `preset`) list them, so no interface keeps its own retention numbers.
+
+PRESET_IDS = ("recommended", "deep", "garbage")
+DEFAULT_PRESET = "recommended"
+# The option keys a preset sets (the planner's names, plan.options_from_args).
+PRESET_KEYS = ("keep", "older_than", "keep_current", "boot_entries", "collect", "optimise")
+
+
+def _preset_options(name: str, config) -> dict:
+    keep = int(getattr(config, "gc_keep", 5) or 5)
+    days = int(getattr(config, "gc_older_than_days", 14) or 14)
+    return {
+        "recommended": {"keep": keep, "older_than": days, "boot_entries": True, "collect": True},
+        "deep": {"keep_current": True, "boot_entries": True, "collect": True, "optimise": True},
+        "garbage": {"collect": True},
+    }[name]
+
+
+def presets(config) -> dict:
+    """{"default", "presets": [{id, label, hint, default, danger, options}]}, localized."""
+    from .i18n import t
+
+    keep = int(getattr(config, "gc_keep", 5) or 5)
+    days = int(getattr(config, "gc_older_than_days", 14) or 14)
+    items = []
+    for name in PRESET_IDS:
+        options = _preset_options(name, config)
+        items.append({
+            "id": name, "label": t(f"actions.preset.{name}"),
+            "hint": t(f"actions.preset_hint.{name}", n=keep, days=days),
+            "default": name == DEFAULT_PRESET,
+            # Leaves nothing to roll back to (warning clean_no_rollback): ask twice.
+            "danger": bool(options.get("keep_current")),
+            "options": options,
+        })
+    return {"default": DEFAULT_PRESET, "presets": items}
+
+
+def _normal(options: dict) -> dict:
+    out = {}
+    for k in PRESET_KEYS:
+        v = options.get(k)
+        if v in (None, False, ""):
+            continue
+        out[k] = int(str(v).strip().lower().removesuffix("d")) if k in ("keep", "older_than") else True
+    return out
+
+
+def matching_preset(options: dict, config) -> str | None:
+    """The preset these options are, or None (a custom cleanup)."""
+    if options.get("preset"):
+        return options["preset"]
+    try:
+        mine = _normal(options)
+    except ValueError:
+        return None
+    for name in PRESET_IDS:
+        if _normal(_preset_options(name, config)) == mine:
+            return name
+    return None
+
+
+def apply_preset(options: dict, name: str | None, config) -> dict:
+    """`options` with preset `name` ("" = the default) filled in. A preset fixes the
+    retention and every step, so it cannot be combined with those flags."""
+    from .common import NixctlError
+    from .i18n import t
+
+    if name is None:
+        return options
+    name = name or DEFAULT_PRESET
+    if name not in PRESET_IDS:
+        raise NixctlError("unknown_preset", t("actions.unknown_preset", preset=name,
+                                              presets=", ".join(PRESET_IDS)))
+    if any(options.get(k) not in (None, False) for k in PRESET_KEYS):
+        raise NixctlError("invalid_preset", t("actions.invalid_preset"))
+    return {**options, **_preset_options(name, config), "preset": name}

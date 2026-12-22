@@ -260,5 +260,23 @@
   "actions.msg.released": "Released: {inputs}.",
   "actions.opt_reason": "lock-hold: why (shown in the status)",
   "actions.done.lock-hold": "Input held on this machine.",
-  "actions.done.lock-release": "Held inputs released."
+  "actions.done.lock-release": "Held inputs released.",
+  "actions.preset.recommended": "Recommended",
+  "actions.preset.deep": "Deep",
+  "actions.preset.garbage": "Garbage only",
+  "actions.preset_hint.recommended": {
+    "one": "Keeps the newest generation of each profile and those younger than {days} days, rewrites the boot menu and collects the garbage.",
+    "other": "Keeps the {n} newest generations of each profile and those younger than {days} days, rewrites the boot menu and collects the garbage."
+  },
+  "actions.preset_hint.deep": "Keeps only the current generation of each profile, rewrites the boot menu, collects the garbage and deduplicates. You will not be able to go back to an earlier system.",
+  "actions.preset_hint.garbage": "Deletes no generation: only removes from the store what nothing uses any more.",
+  "actions.unknown_preset": "Unknown preset: {preset}. Presets: {presets}.",
+  "actions.invalid_preset": "--preset already sets which generations stay and which steps run: it does not combine with --keep, --older-than, --keep-current, --boot-entries, --collect or --optimise.",
+  "actions.preset_goal": "--preset is for clean, not for {goal}.",
+  "actions.opt_preset": "for clean: a preset (recommended, deep, garbage; no name = the recommended one)",
+  "actions.issue.clean_no_return": {
+    "one": "{n} generation is deleted: you will not be able to go back to it.",
+    "other": "{n} generations are deleted: you will not be able to go back to them."
+  },
+  "actions.issue.gc_no_return": "Generations older than {days} days are deleted (not the current one): you will not be able to go back to them."
 }

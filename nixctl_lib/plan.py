@@ -121,6 +121,9 @@ def _clean_steps(goal: str, options: dict, facts, steps: list, warnings: list, b
                            profiles=profiles, deleting=deleting))
         if retention.get("current") or (retention.get("keep") == 1 and not retention.get("days")):
             warnings.append(_issue("clean_no_rollback"))
+        elif deleting:
+            # Whatever goes can never be rolled back to (SPEC §8.1).
+            warnings.append(_issue("clean_no_return", n=deleting))
         if profiles and not deleting:
             warnings.append(_issue("clean_nothing_to_delete"))
         if deleting and not want["collect"]:
@@ -207,6 +210,8 @@ def make_plan(goal: str, status: dict, config, decisions: dict | None = None, *,
         raise NixctlError("unknown_goal", t("actions.unknown_goal", goal=goal, goals=", ".join(GOALS)))
     decisions = decisions or {}
     options = options or {}
+    if options.get("preset") and goal != "clean":
+        raise NixctlError("invalid_preset", t("actions.preset_goal", goal=goal))
 
     machine = status.get("machine") or {}
     repo = status.get("repo") or {}
@@ -413,9 +418,11 @@ def make_plan(goal: str, status: dict, config, decisions: dict | None = None, *,
         _clean_steps(goal, options, facts, steps, warnings, blockers)
     elif goal == "gc" and options.get("keep_current") is True:
         steps.append(_step("gc", "gc", t("actions.step.keep_current"), keep_current=True))
+        warnings.append(_issue("clean_no_rollback"))
     elif goal == "gc":
         days = parse_days(options.get("older_than"), getattr(config, "gc_older_than_days", 14))
         steps.append(_step("gc", "gc", t("actions.step.gc", days=days), days=days))
+        warnings.append(_issue("gc_no_return", days=days))
     if goal == "optimise":
         steps.append(_step("optimise", "optimise", t("actions.step.optimise")))
     if goal == "flake-update":
@@ -455,10 +462,16 @@ def make_plan(goal: str, status: dict, config, decisions: dict | None = None, *,
                                                      options=", ".join(known[did]["options"])))
         known[did]["chosen"] = option
 
-    return {
+    out = {
         "schema": 1, "goal": goal, "host": host, "ok": not blockers,
         "blockers": blockers, "decisions": plan_decisions, "steps": steps, "warnings": warnings,
     }
+    if goal in ("gc", "clean"):
+        # The cleanup presets every interface offers, and which one this plan is.
+        from . import clean
+        out["presets"] = clean.presets(config)["presets"]
+        out["preset"] = clean.matching_preset(options, config) if goal == "clean" else None
+    return out
 
 
 def chosen(plan: dict) -> dict:
@@ -559,6 +572,9 @@ def options_from_args(args) -> dict:
         options["inputs"] = list(args.input)
     if getattr(args, "reason", None):
         options["reason"] = args.reason
+    if getattr(args, "preset", None) is not None:
+        from . import clean
+        options = clean.apply_preset(options, args.preset, load_config())
     return options
 
 
@@ -579,6 +595,8 @@ def add_plan_args(p) -> None:
     # lock-reset: only these inputs go back to the repo's pin.
     p.add_argument("--input", action="append", metavar="NAME", help=t("actions.opt_input"))
     p.add_argument("--reason", metavar="TEXT", help=t("actions.opt_reason"))
+    # clean: a preset (retention and steps together; no name = the default one).
+    p.add_argument("--preset", nargs="?", const="", metavar="NAME", help=t("actions.opt_preset"))
     # clean: the other steps, each opt-in.
     p.add_argument("--collect", action="store_true", help=t("actions.opt_collect"))
     p.add_argument("--optimise", action="store_true", help=t("actions.opt_optimise"))

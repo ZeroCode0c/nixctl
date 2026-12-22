@@ -68,6 +68,7 @@ class Config:
     home_attr: str  # format string with {user} and {host}
     gc_older_than_days: int
     authority: dict | None = None  # authority.load(repo)
+    gc_keep: int = 5  # the cleanup presets keep at least this many generations (clean.presets)
 
 
 def _read_toml(path: Path) -> dict:
@@ -90,11 +91,8 @@ def load_config() -> Config:
     if not host:
         host, source = data.get("host"), "config"
     if not host:
-        legacy = _xdg("XDG_CONFIG_HOME", ".config") / "nix-menu" / "host"
-        try:
-            host, source = legacy.read_text(encoding="utf-8").strip() or None, "legacy"
-        except OSError:
-            host = None
+        host = _migrate_legacy_host()
+        source = "legacy"
     if not host:
         source = "none"
 
@@ -110,7 +108,25 @@ def load_config() -> Config:
         home_attr=str(data.get("home_attr", "{user}@{host}")),
         gc_older_than_days=int(data.get("gc_older_than_days", 14)),
         authority=_authority(repo),
+        gc_keep=int(data.get("gc_keep", 5)),
     )
+
+
+def _migrate_legacy_host() -> str | None:
+    """The profile an older menu kept in `~/.config/nix-menu/host`, moved once into
+    config.toml (renamed to `host.migrated`), so config.toml is the only place it lives."""
+    legacy = _xdg("XDG_CONFIG_HOME", ".config") / "nix-menu" / "host"
+    try:
+        host = legacy.read_text(encoding="utf-8").strip() or None
+    except OSError:
+        return None
+    if host:
+        try:
+            save_config(host=host)
+            os.replace(legacy, legacy.with_name("host.migrated"))
+        except (OSError, NixctlError):
+            pass  # read-only home: keep using it as it is
+    return host
 
 
 def _authority(repo) -> dict | None:

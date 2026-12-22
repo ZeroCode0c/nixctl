@@ -145,3 +145,27 @@ def test_host_set_validates(tmp_path, monkeypatch, capsys):
     assert main(["host", "set", "NOPE"]) == 2
     assert main(["host", "set", "laptop"]) == 0
     assert load_config().host == "laptop"
+
+
+def test_an_old_menu_host_file_moves_once_into_config(tmp_path):
+    # config.toml is the only place the profile lives: the old menu's file is read once.
+    from nixctl_lib.common import paths
+    legacy = tmp_path / "home" / ".config" / "nix-menu" / "host"
+    legacy.parent.mkdir(parents=True)
+    legacy.write_text("laptop\n")
+    first = load_config()
+    assert (first.host, first.host_source) == ("laptop", "legacy")
+    assert not legacy.exists() and legacy.with_name("host.migrated").exists()
+    assert 'host = "laptop"' in (paths().config_dir / "config.toml").read_text()
+    again = load_config()
+    assert (again.host, again.host_source) == ("laptop", "config")
+
+
+def test_config_host_wins_over_an_old_menu_host_file(tmp_path):
+    from nixctl_lib.common import save_config
+    save_config(host="desktop")
+    legacy = tmp_path / "home" / ".config" / "nix-menu" / "host"
+    legacy.parent.mkdir(parents=True)
+    legacy.write_text("laptop\n")
+    assert load_config().host == "desktop"
+    assert legacy.exists()  # never read, so never moved

@@ -125,5 +125,46 @@
     "repo_newer": [],
     "holds": [],
     "holdable": []
+  },
+  "cleanup": {
+    "default": "recommended",
+    "presets": [
+      {
+        "id": "recommended",
+        "label": "Recommended",
+        "hint": "Keeps the 5 newest generations of each profile and those younger than 14 days, rewrites the boot menu and collects the garbage.",
+        "default": true,
+        "danger": false,
+        "options": {
+          "keep": 5,
+          "older_than": 14,
+          "boot_entries": true,
+          "collect": true
+        }
+      },
+      {
+        "id": "deep",
+        "label": "Deep",
+        "hint": "Keeps only the current generation of each profile, rewrites the boot menu, collects the garbage and deduplicates. You will not be able to go back to an earlier system.",
+        "default": false,
+        "danger": true,
+        "options": {
+          "keep_current": true,
+          "boot_entries": true,
+          "collect": true,
+          "optimise": true
+        }
+      },
+      {
+        "id": "garbage",
+        "label": "Garbage only",
+        "hint": "Deletes no generation: only removes from the store what nothing uses any more.",
+        "default": false,
+        "danger": false,
+        "options": {
+          "collect": true
+        }
+      }
+    ]
   }
 }

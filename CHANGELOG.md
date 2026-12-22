@@ -7,6 +7,8 @@ All notable changes are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Cleanup presets, one list for every interface: `clean --preset [NAME]` (`recommended`, the default: keep the newest `gc_keep` (5) generations and those younger than `gc_older_than_days`, boot entries, collect; `deep`; `garbage`), listed localized in `status --json` (`cleanup`) and in the plan of `gc`/`clean` (`presets`, `preset`). New config key `gc_keep`.
+- Every cleanup that deletes generations warns that they cannot be rolled back to (`clean_no_return`, `gc_no_return`; `gc --keep-current` warns `clean_no_rollback`).
 - Partial sends (SPEC §7 rule 11): before `sync`/`publish` push, every machine's system and Home Manager configuration and Ariadne's `check` are evaluated in a temporary worktree with what would be sent. If something breaks (or, off the authority, is shared), the plan asks, file by file and with the error: send the part that evaluates (`partial`), also propose the held part on `proposals/<host>` (`propose`), or keep everything here (`keep_local`). Outgoing commits are never rewritten: the largest prefix that evaluates is what can go. `--no-check` skips it.
 - Versions per machine, like a distribution (SPEC §7 rule 10): the repo's `flake.lock` is the factory lock, which only the authority updates; every other machine keeps a full lock of its own outside the repo (`~/.local/state/nixctl/locks/<repo-id>/flake.lock`), updated by `flake-update` and never committed or sent. Each input uses the newer of the two, so newer factory versions come in by themselves; Nix builds the merged lock (`nix flake lock --reference-lock-file … --override-input …`) and every build and evaluation uses it (`--reference-lock-file`). `.nixctl.toml` `[lock] follow_repo` lists the inputs the whole system depends on, which always take the factory version. Holds (`lock-hold`, `lock-release`) are the explicit exceptions, like `apt-mark hold`; `lock-reset [--input NAME]` returns to the factory versions. The repo's `flake.lock` is never committed off the authority.
 - Every command `ariadne commands --json` lists is handed to Ariadne (`ops`, `diff`, …), not only `graph|check|explain|spec`; an unknown schema is refused (`graph_schema`).
@@ -14,6 +16,8 @@ All notable changes are documented here. The format follows
 - `commit --only PATH` (repeatable): commit just those paths, whatever else is staged.
 
 ### Changed
+- `config.toml` is the only place the host profile lives: an older menu's `~/.config/nix-menu/host` is moved into it once (renamed `host.migrated`).
+- Plugin: the panel is titled «Estado de Nix» / "Nix status" (ids unchanged); cleanup offers nixctl's presets or a custom age; the plan is asked again when a decision changes; commit is not offered when only the repo's `flake.lock` changed off the authority; texts for the `watch` and `receive` resolutions.
 - Off the authority, `flake-update` no longer stops with `lock_authority`: it updates this machine's own lock.
 - `sync` runs `fetch` before committing, then `send_check`; a plan prints its warnings' paths.
 - Ariadne input bumped to 0785130.

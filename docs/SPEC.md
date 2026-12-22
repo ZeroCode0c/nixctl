@@ -58,9 +58,14 @@ Use these instead of re-implementing them:
 - `paths()` → `Paths(config_dir, state_dir, runs_dir, cache_dir)`; creates
   `$XDG_STATE_HOME/nixctl` (mode 0700) on demand.
 - `load_config()` → `Config(repo: Path, host: str|None, remote_timeout: int,
-  dots_command: list[str]|None, home_attr: str)`. Sources, first wins:
+  dots_command: list[str]|None, home_attr: str, gc_older_than_days: int, gc_keep: int)`.
+  Sources, first wins:
   `NIXCTL_REPO` / `NIX_MENU_REPO` env → `config.toml` → defaults. Host:
-  `NIXCTL_HOST` → `config.toml` `host` → legacy `~/.config/nix-menu/host`.
+  `NIXCTL_HOST` → `config.toml` `host`. `config.toml` is the only place the profile
+  lives: an older menu's `~/.config/nix-menu/host` is read once, written to
+  `config.toml` and renamed `host.migrated` (`host_source: "legacy"` that one time).
+  Interfaces read the profile from `status.machine` or `hosts --json` (`current`) and
+  change it with `host set`; they keep no copy of their own.
 - `save_config(**values)` writes `config.toml` atomically.
 - `run(argv, *, cwd=None, timeout=None, check=False, env=None)` →
   `Result(code, stdout, stderr, timed_out)`. Never uses a shell.
@@ -106,7 +111,7 @@ problem (e.g. plan has blockers), 2 error.
 
 Goals: `update` (receive + apply system; the self-correcting path),
 `receive`, `apply` (system), `apply-home`, `publish`, `rollback`,
-`gc` (`--older-than 14d` default from config), `optimise`, `flake-update`,
+`gc` (`--older-than 14d` default from config), `clean` (§8.1; `--preset [NAME]`), `optimise`, `flake-update`,
 `commit` (commit everything pending, or only the `--only PATH` given, named after the machine; no fetch, no push),
 `lock-reset [--input NAME]…` (back to the factory lock: drop this machine's lock, or its newer version of the inputs named),
 `lock-hold --input NAME… [--reason TEXT]` and `lock-release [--input NAME]…` (keep inputs at their current version on this machine, or let them move again; rule 10).
@@ -145,6 +150,10 @@ Goals: `update` (receive + apply system; the self-correcting path),
   "run": null,
   "last_run": null,
   "health": {"failed_units": [], "failed_user_units": [], "level": "ok|warn|error"},
+  "cleanup": {"default": "recommended",
+              "presets": [{"id": "recommended", "label": "localized", "hint": "localized",
+                           "default": true, "danger": false,
+                           "options": {"keep": 5, "older_than": 14, "boot_entries": true, "collect": true}}]},
   "lock": {"mode": "repo|local", "path": "/home/u/.local/state/nixctl/locks/<repo-id>/flake.lock",
            "updates": "repo|local", "authority": "laptop|null", "follow_repo": ["<input>"],
            "follow_missing": [], "error": null,
@@ -172,6 +181,8 @@ Goals: `update` (receive + apply system; the self-correcting path),
   version it skips (`skipped`, or null). `holdable`: inputs a hold may name.
   `follow_missing`: follow_repo names the flake does not have. `error`: an unusable lock
   of its own (the factory lock is used). `updates` is what `flake-update` writes here.
+- `cleanup`: the cleanup presets (§8.1), the one list every interface offers for
+  "clean old generations".
 - `run`/`last_run` are RunSummary objects (§9) read from the runs directory;
   `run` is non-null only while the run's unit is active.
 - `summary.code`, highest priority first: `running`, `failed` (last run
@@ -236,7 +247,13 @@ Goals: `update` (receive + apply system; the self-correcting path),
 ```
 
 `ok` is `blockers == []`. A run refuses to start when the plan has blockers
-or when a decision has no `--decide` value and no default. Self-correction
+or when a decision has no `--decide` value and no default. A `--decide` naming a
+decision the plan does not have is an error (`unknown_decision`), except
+`send_partial` (the check may no longer find anything to hold back): an interface
+reads the plan's `decisions` first and only sends those. `plan --decide` returns the
+plan for those choices (`chosen`); an interface plans again when a choice changes
+instead of guessing what it changes. The plan of `gc` and `clean` also has `presets`
+(§8.1) and `preset` (the one it is, or null). Self-correction
 rules for `update` (from the config repo's `docs/NIX.es.md`):
 
 1. Diagnose before importing or building (status with `--fetch`).
@@ -406,10 +423,22 @@ and the helper never takes a list of generations from its caller.
 The `generations` step carries `retention`, `deleting` (total) and `profiles`:
 `[{"profile":"system","scope":"system|user","current":7,"kept":[…],"delete":[…],"booted":[…]}]`.
 User profiles (`$XDG_STATE_HOME/nix/profiles`) are cleaned as the user, after
-the helper call. Warnings: `clean_no_rollback` (only the current one stays),
-`clean_nothing_to_delete`, `clean_no_collect` (generations go but nothing is
+the helper call. Warnings: `clean_no_rollback` (only the current one stays; also `gc --keep-current`),
+`clean_no_return` (otherwise, whenever generations go: they cannot be rolled back to;
+`gc --older-than` says it as `gc_no_return`), `clean_nothing_to_delete`, `clean_no_collect` (generations go but nothing is
 collected), `clean_boot_stale` (system generations go without `bootloader`),
 `clean_optimise_auto` (`auto-optimise-store = true`) or `clean_optimise_slow`.
+
+**Presets.** `clean --preset NAME` takes the retention and the steps from a preset
+(`--preset` alone: the default one); it does not combine with the retention or step
+flags (`invalid_preset`) or with another goal. `nixctl_lib/clean.py` holds the list, and
+`status.cleanup` and the plan of `gc`/`clean` (`presets`) show it, localized, so no
+interface keeps retention numbers of its own: `recommended` (default: keep the newest
+`gc_keep` (5) generations and those younger than `gc_older_than_days` (14), boot entries,
+collect), `deep` (`danger`: only the current one, boot entries, collect, optimise) and
+`garbage` (collect only). Each is `{id, label, hint, default, danger, options}`, `options`
+using the plan option names (`keep`, `older_than`, `keep_current`, `boot_entries`,
+`collect`, `optimise`).
 
 ## 9. Runs and events (owner B)
 
@@ -467,10 +496,10 @@ Entries:
 - **bar widget**: icon coloured by `summary.level`, badge, spinner while a run
   is active; tooltip = `summary.message`; click toggles the panel; context
   menu: Update, Apply, Open terminal (`NIX`).
-- **panel** with sections: *Status* (machine, repo, system, dots, actions with
+- **panel**, titled «Estado de Nix» / "Nix status" (id `panel`), with sections: *Status* (machine, repo, system, dots, actions with
   plan preview and confirmation), *Run* (live steps + log from
   `nixctl watch --current`), *Storage* (disk rings, store size graph,
-  generations with sizes, gc/optimise), *History* (runs).
+  generations with sizes, cleanup with the presets of `status.cleanup` or a custom age (`gc --older-than`), optimise), *History* (runs).
 - **control-center shortcut**: shows summary, click opens the panel.
 - Setting `command` (default `"nixctl"`) so development can use
   `tools/fake-nixctl`, which serves `tests/fixtures/*.json`.

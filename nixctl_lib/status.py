@@ -5,6 +5,7 @@ section's keys as null plus an "error", never the whole document."""
 from __future__ import annotations
 
 from . import __version__
+from .clean import presets as clean_presets
 from .flakelock import state as lock_state
 from .common import emit, load_config, now, run, t
 from .git import repo_state
@@ -29,6 +30,7 @@ EMPTY = {
     "lock": {"mode": "repo", "path": None, "updates": "repo", "authority": None, "follow_repo": [],
              "follow_missing": [], "error": None, "inputs": [], "ahead": [], "repo_newer": [],
              "holds": [], "holdable": []},
+    "cleanup": {"default": None, "presets": []},
 }
 
 LEVELS = {
@@ -140,6 +142,8 @@ def status_document(do_fetch: bool = False) -> dict:
         "last_run": last,
         "health": _section("health", health),
         "lock": _section("lock", lock_state, config),
+        # The cleanup presets (clean.presets): what every interface offers to clean with.
+        "cleanup": _section("cleanup", clean_presets, config),
     }
     doc["summary"] = summarize(doc)
     return doc

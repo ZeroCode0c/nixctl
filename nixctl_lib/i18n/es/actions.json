@@ -260,5 +260,23 @@
   "actions.msg.released": "Soltado: {inputs}.",
   "actions.opt_reason": "lock-hold: por qué (se ve en el estado)",
   "actions.done.lock-hold": "Input mantenido en este equipo.",
-  "actions.done.lock-release": "Inputs mantenidos soltados."
+  "actions.done.lock-release": "Inputs mantenidos soltados.",
+  "actions.preset.recommended": "Recomendada",
+  "actions.preset.deep": "A fondo",
+  "actions.preset.garbage": "Solo basura",
+  "actions.preset_hint.recommended": {
+    "one": "Conserva la generación más reciente de cada perfil y las de menos de {days} días, rehace el menú de arranque y recolecta la basura.",
+    "other": "Conserva las {n} generaciones más recientes de cada perfil y las de menos de {days} días, rehace el menú de arranque y recolecta la basura."
+  },
+  "actions.preset_hint.deep": "Deja solo la generación actual de cada perfil, rehace el menú de arranque, recolecta la basura y deduplica. No podrás volver a un sistema anterior.",
+  "actions.preset_hint.garbage": "No borra generaciones: solo quita del almacén lo que ya nada usa.",
+  "actions.unknown_preset": "Preset desconocido: {preset}. Presets: {presets}.",
+  "actions.invalid_preset": "--preset ya fija qué generaciones quedan y qué pasos se hacen: no se combina con --keep, --older-than, --keep-current, --boot-entries, --collect ni --optimise.",
+  "actions.preset_goal": "--preset es para clean, no para {goal}.",
+  "actions.opt_preset": "para clean: un preset (recommended, deep, garbage; sin nombre, el recomendado)",
+  "actions.issue.clean_no_return": {
+    "one": "Se borra {n} generación: ya no podrás volver a ella.",
+    "other": "Se borran {n} generaciones: ya no podrás volver a ellas."
+  },
+  "actions.issue.gc_no_return": "Se borran las generaciones con más de {days} días (salvo la actual): ya no podrás volver a ellas."
 }

@@ -181,7 +181,7 @@ def test_clean_everything_in_order():
     gens = p["steps"][0]
     assert gens["retention"] == {"keep": 14} and gens["deleting"] == 2
     assert [x["profile"] for x in gens["profiles"]] == ["system", "profile"]
-    assert codes(p["warnings"]) == ["clean_optimise_auto"]
+    assert codes(p["warnings"]) == ["clean_no_return", "clean_optimise_auto"]
 
 
 def test_clean_steps_are_opt_in():
@@ -196,12 +196,12 @@ def test_clean_warnings():
     p = plan(keep_current=True)
     assert codes(p["warnings"]) == ["clean_no_rollback", "clean_no_collect", "clean_boot_stale"]
     assert codes(plan(keep="1", collect=True, boot_entries=True)["warnings"]) == ["clean_no_rollback"]
-    assert codes(plan(keep="1", older_than="7", collect=True, boot_entries=True)["warnings"]) == []
+    assert codes(plan(keep="1", older_than="7", collect=True, boot_entries=True)["warnings"]) == ["clean_no_return"]
     nothing = plan(keep="99", collect=True, f=facts(delete_system=()))
     assert codes(nothing["warnings"]) == ["clean_nothing_to_delete"]
     # Only a user profile loses generations: the boot menu is not affected.
     user_only = plan(keep="2", collect=True, f=facts(delete_system=(), delete_user=(1,)))
-    assert codes(user_only["warnings"]) == []
+    assert codes(user_only["warnings"]) == ["clean_no_return"]
 
 
 def test_clean_needs_no_repo():
@@ -217,6 +217,47 @@ def test_gc_keep_collects_too():
     assert p["steps"][0]["retention"] == {"keep": 5}
     # The old gc stays as it was.
     assert kinds(plan("gc")) == ["gc"]
+
+
+def test_every_deletion_says_it_cannot_be_rolled_back_to():
+    # Whatever is deleted, the plan says so (the same warning in every interface).
+    assert "clean_no_return" in codes(plan(keep="5", collect=True)["warnings"])
+    assert "1 generation" in next(w["message"] for w in plan(keep="5", collect=True, f=facts(delete_system=(3,)))[
+        "warnings"] if w["code"] == "clean_no_return")
+    assert codes(plan("gc")["warnings"]) == ["gc_no_return"]
+    assert codes(plan("gc", keep_current=True)["warnings"]) == ["clean_no_rollback"]
+
+
+def test_presets_are_the_one_list_and_resolve_to_clean_options():
+    from types import SimpleNamespace
+    cfg = SimpleNamespace(gc_older_than_days=10, gc_keep=3)
+    doc = clean.presets(cfg)
+    assert doc["default"] == "recommended"
+    assert [p["id"] for p in doc["presets"]] == ["recommended", "deep", "garbage"]
+    rec = doc["presets"][0]
+    assert rec["default"] and not rec["danger"] and rec["label"] and "3" in rec["hint"] and "10" in rec["hint"]
+    assert rec["options"] == {"keep": 3, "older_than": 10, "boot_entries": True, "collect": True}
+    assert [p["danger"] for p in doc["presets"]] == [False, True, False]
+    # --preset with no name is the default one; the options are the preset's.
+    assert clean.apply_preset({}, "", cfg) == {**rec["options"], "preset": "recommended"}
+    with pytest.raises(NixctlError) as e:
+        clean.apply_preset({}, "nope", cfg)
+    assert e.value.code == "unknown_preset"
+    with pytest.raises(NixctlError) as e:
+        clean.apply_preset({"keep": "2"}, "deep", cfg)
+    assert e.value.code == "invalid_preset"
+
+
+def test_the_plan_lists_the_presets_and_names_the_one_it_is():
+    p = plan(**clean.apply_preset({}, "deep", CFG))
+    assert p["preset"] == "deep" and [x["id"] for x in p["presets"]] == ["recommended", "deep", "garbage"]
+    assert "clean_no_rollback" in codes(p["warnings"])
+    # The same options typed by hand are the same preset; anything else is custom.
+    assert plan(keep="5", older_than="14", boot_entries=True, collect=True)["preset"] == "recommended"
+    assert plan(keep="4", collect=True)["preset"] is None
+    assert plan("gc")["preset"] is None and plan("gc")["presets"]
+    with pytest.raises(NixctlError):
+        plan("gc", preset="deep")
 
 
 def test_retention_rules():
@@ -249,3 +290,18 @@ def test_step_generations_asks_the_helper_then_cleans_user_profiles(machine, mon
     assert asked == [["generations", "keep", "2"]]
     user = str(machine.user / "nix" / "profiles" / "profile")
     assert streamed == [["nix-env", "-p", user, "--delete-generations", "1"]]
+
+
+def test_cli_preset_without_a_name_plans_the_default_one(monkeypatch, capsys):
+    import json
+    from nixctl_lib import plan as planner
+    from nixctl_lib.cli import main
+    monkeypatch.setattr(planner, "collect_status", lambda config, fetch: load_fixture("status-up_to_date.json"))
+    monkeypatch.setattr(clean, "facts", facts())
+    assert main(["plan", "clean", "--preset", "--json", "--no-fetch"]) == 0
+    doc = json.loads(capsys.readouterr().out)
+    assert doc["preset"] == "recommended"
+    assert [s["kind"] for s in doc["steps"]] == ["generations", "bootloader", "collect"]
+    assert doc["steps"][0]["retention"] == {"keep": 5, "days": 14}
+    assert main(["plan", "clean", "--preset", "deep", "--keep", "3", "--json"]) == 2
+    assert json.loads(capsys.readouterr().out)["error"]["code"] == "invalid_preset"
