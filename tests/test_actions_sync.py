@@ -106,7 +106,7 @@ def test_nothing_to_do_is_skipped(tmp_path):
     assert out[0] == "skipped" and out[2] == "skipped" and out[3] == "skipped"
 
 
-def test_plan_sync_steps_and_dirty_update_points_to_sync():
+def test_plan_sync_steps_and_dirty_update_offers_choice():
     status = load_fixture("status-behind.json")
     status["repo"]["dirty"] = True
     status["repo"]["changes"] = [{"path": "dots/hypr/hyprland.conf", "status": "M"}]
@@ -115,8 +115,48 @@ def test_plan_sync_steps_and_dirty_update_points_to_sync():
     assert [s["kind"] for s in plan["steps"]] == ["commit", "fetch", "rebase", "push"]
     assert plan["ok"]
     upd = make_plan("update", status, cfg, {})
-    blocker = next(b for b in upd["blockers"] if b["code"] == "dirty_tree")
-    assert "sync" in blocker["resolutions"]
+    assert upd["ok"] and upd["decisions"][0]["id"] == "local_changes"
+
+
+@pytest.mark.parametrize("incoming", [True, False])
+def test_receive_backup(tmp_path, incoming):
+    _, a, b = machines(tmp_path)
+    if incoming:
+        (b / "hypr.conf").write_text("remote")
+        git(b, "commit", "-qam", "remote")
+        git(b, "push")
+    (a / "hypr.conf").write_text("local")
+    git(a, "add", "hypr.conf")
+    (a / "new").write_text("new")
+    ctx = ctx_for(a)
+    ctx.goal, ctx.decisions = "receive", {"local_changes": "stash"}
+    actions.step_fetch(ctx, {})
+    actions.step_fast_forward(ctx, {})
+    assert not git(a, "status", "--porcelain")
+    assert (a / "hypr.conf").read_text() == (b / "hypr.conf").read_text()
+    branch = git(a, "branch", "--list", "nixctl/backup/*", "--format=%(refname:short)").split()
+    assert len(branch) == 1
+    assert git(a, "show", f"{branch[0]}:hypr.conf") == "local"
+    assert git(a, "show", f"{branch[0]}^3:new") == "new"
+    assert git(a, "stash", "list") == ""
+    if not incoming:  # the backup comes back with a plain git stash apply
+        git(a, "stash", "apply", "-q", branch[0])
+        assert (a / "hypr.conf").read_text() == "local" and (a / "new").read_text() == "new"
+
+
+def test_receive_keep(tmp_path):
+    _, a, b = machines(tmp_path)
+    (b / "other").write_text("remote")
+    git(b, "add", "other")
+    git(b, "commit", "-qm", "remote")
+    git(b, "push")
+    (a / "hypr.conf").write_text("local")
+    ctx = ctx_for(a)
+    ctx.goal, ctx.decisions = "receive", {}
+    actions.step_fetch(ctx, {})
+    actions.step_fast_forward(ctx, {})
+    assert (a / "hypr.conf").read_text() == "local"
+    assert (a / "other").read_text() == "remote"
 
 
 # ── .git/index.lock held by another git process (20261217-004601-sync) ─────────
@@ -174,3 +214,115 @@ def test_commit_message_names_paths_unquoted(tmp_path):
     (a / "fondo de pantalla ñ.conf").write_text("x\n")
     actions.step_commit(ctx_for(a), {})
     assert "fondo de pantalla ñ.conf" in git(a, "log", "-1", "--format=%s")
+
+
+# ── both sides moved: receive reconciles instead of refusing ──────────────────
+
+def _diverged(tmp_path, a_line="A-one\ntwo\nthree\n", b_line="one\ntwo\nB-three\n"):
+    remote, a, b = machines(tmp_path)
+    (b / "hypr.conf").write_text(b_line)
+    git(b, "commit", "-qam", "from b")
+    git(b, "push", "-q")
+    (a / "hypr.conf").write_text(a_line)
+    git(a, "commit", "-qam", "from a")
+    return remote, a, b
+
+
+def receive(repo, decisions=None):
+    ctx = ctx_for(repo)
+    ctx.goal, ctx.decisions = "receive", decisions or {}
+    actions.step_fetch(ctx, {})
+    return ctx, actions.step_fast_forward(ctx, {})
+
+
+def test_receive_puts_local_commits_on_top_and_sends_nothing(tmp_path):
+    remote, a, _ = _diverged(tmp_path)
+    ctx, msg = receive(a)
+    assert ctx.received
+    assert (a / "hypr.conf").read_text() == "A-one\ntwo\nB-three\n"
+    assert git(a, "log", "--format=%s", "-2").split("\n")[:2] == ["from a", "from b"]
+    assert git(a, "rev-list", "--count", "@{upstream}..HEAD").strip() == "1"
+    assert "from a" not in git(remote, "log", "--format=%s", "main")
+
+
+def test_receive_conflict_changes_nothing(tmp_path):
+    _, a, _ = _diverged(tmp_path, "one\nA\nthree\n", "one\nB\nthree\n")
+    head = git(a, "rev-parse", "HEAD")
+    with pytest.raises(actions.StepBlocked) as e:
+        receive(a)
+    assert e.value.code == "rebase_conflict" and "hypr.conf" in str(e.value)
+    assert git(a, "rev-parse", "HEAD") == head
+    assert git(a, "status", "--porcelain") == ""
+
+
+def test_receive_diverged_with_edits_keeps_them_and_stops(tmp_path):
+    _, a, _ = _diverged(tmp_path)
+    (a / "other.conf").write_text("x\n")
+    git(a, "add", "other.conf")
+    head = git(a, "rev-parse", "HEAD")
+    with pytest.raises(actions.StepBlocked) as e:
+        receive(a)
+    assert e.value.code == "dirty_tree"
+    assert git(a, "rev-parse", "HEAD") == head and (a / "other.conf").exists()
+
+
+def test_receive_diverged_with_backup(tmp_path):
+    _, a, _ = _diverged(tmp_path)
+    (a / "hypr.conf").write_text("edited\n")
+    receive(a, {"local_changes": "stash"})
+    assert (a / "hypr.conf").read_text() == "A-one\ntwo\nB-three\n"
+    (branch,) = git(a, "branch", "--list", "nixctl/backup/*", "--format=%(refname:short)").split()
+    assert git(a, "show", f"{branch}:hypr.conf") == "edited\n"
+
+
+def test_backups_are_pruned_to_the_newest(tmp_path, monkeypatch):
+    monkeypatch.setattr(actions, "BACKUP_KEEP", 2)
+    _, a, _ = machines(tmp_path)
+    for i in range(4):
+        (a / "hypr.conf").write_text(f"edit {i}\n")
+        receive(a, {"local_changes": "stash"})
+    names = git(a, "branch", "--list", "nixctl/backup/*", "--format=%(refname:short)").split()
+    assert len(names) == 2
+    assert git(a, "show", f"{max(names)}:hypr.conf") == "edit 3\n"
+
+
+def test_commit_names_the_machine_in_a_trailer(tmp_path):
+    a = _dirty_clone(tmp_path)
+    actions.step_commit(ctx_for(a), {})
+    trailers = git(a, "log", "-1", "--format=%(trailers:key=Nixctl-Host,valueonly)").strip()
+    assert trailers == __import__("os").uname().nodename
+
+
+# ── Ariadne's edit lock (<git common dir>/ariadne.flock) ─────────────────────
+
+def _hold_ariadne_lock(repo):
+    import fcntl, os
+    fd = os.open(repo / ".git" / "ariadne.flock", os.O_RDWR | os.O_CREAT, 0o600)
+    fcntl.flock(fd, fcntl.LOCK_EX)
+    return fd
+
+
+def test_commit_waits_for_ariadne_and_then_commits(tmp_path):
+    import os, threading
+    a = _dirty_clone(tmp_path)
+    fd = _hold_ariadne_lock(a)
+    threading.Timer(0.5, os.close, [fd]).start()  # closing the fd releases the flock
+    ctx = ctx_for(a)
+    assert actions.step_commit(ctx, {}) != "skipped"
+    assert git(a, "status", "--porcelain") == ""
+    assert any("Ariadne" in line for line in ctx.logs)
+
+
+def test_commit_gives_up_when_ariadne_never_lets_go(tmp_path, monkeypatch):
+    import os
+    monkeypatch.setattr(actions, "ARIADNE_LOCK_WAIT", 0.3)
+    a = _dirty_clone(tmp_path)
+    head = git(a, "rev-parse", "HEAD")
+    fd = _hold_ariadne_lock(a)
+    try:
+        with pytest.raises(actions.StepFailed) as e:
+            actions.step_commit(ctx_for(a), {})
+        assert "ariadne.flock" in str(e.value)
+        assert git(a, "rev-parse", "HEAD") == head
+    finally:
+        os.close(fd)

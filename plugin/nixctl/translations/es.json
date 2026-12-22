@@ -138,6 +138,7 @@
     "cancel": "Cancelar",
     "blocked": "Resuelve antes los problemas de arriba.",
     "option": {
+      "stash": "Usar GitHub y guardar copia local",
       "keep": "Conservar aquí",
       "import": "Importar al repositorio"
     },

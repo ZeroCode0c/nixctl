@@ -6,7 +6,14 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Authority: the config repo's `.nixctl.toml` may name the one machine that updates `flake.lock` and publishes changes outside each machine's own files (`[authority] host`, `local`); the others keep committing and applying locally (SPEC §7 rule 9).
+- `commit --only PATH` (repeatable): commit just those paths, whatever else is staged.
+
 ### Changed
+- Receiving when this machine and the remote both moved no longer stops with `diverged`: the receive step puts the local commits on top of the remote (nothing is pushed). A real conflict aborts and changes nothing (`rebase_conflict`); uncommitted tracked edits must be committed or backed up first (`reconcile_dirty`).
+- The `local_changes=stash` backup goes to a branch `nixctl/backup/<stamp>` instead of a stash entry (restore with `git stash apply BRANCH`); the newest 10 are kept.
+- Commits made by nixctl carry a `Nixctl-Host` trailer and are made under Ariadne's edit lock (`<git common dir>/ariadne.flock`).
 - The configuration compiler and the graph CLI moved to their own repository, Ariadne (history kept). `nixctl graph|check|explain|spec` call Ariadne's CLI with the same arguments and JSON; `~/.cache/nixctl/graph.json` is kept as a copy of Ariadne's cache. `nixctl.lib.compiler` re-exports Ariadne's with the `nixctl` namespace and a deprecation warning.
 
 ### Added

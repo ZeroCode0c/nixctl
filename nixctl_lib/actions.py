@@ -5,6 +5,7 @@ subprocess line into the run's events (SPEC §7, §9)."""
 from __future__ import annotations
 
 import argparse
+import fcntl
 import getpass
 import json
 import os
@@ -12,8 +13,10 @@ import signal
 import subprocess
 import threading
 import time
+from datetime import datetime
 from pathlib import Path
 
+from . import authority
 from . import helper
 from . import plan as planner
 from . import runs
@@ -215,21 +218,83 @@ def step_fetch(ctx: Context, step: dict) -> str:
     return t("actions.msg.fetched", behind=ctx.behind, ahead=ctx.ahead)
 
 
-def step_fast_forward(ctx: Context, step: dict) -> str:
-    if ctx.offline or not ctx.behind:
-        return "skipped"
-    if ctx.ahead:
-        raise StepBlocked("diverged", t("actions.issue.diverged", ahead=ctx.ahead, behind=ctx.behind))
-    dirty = ctx.git("status", "--porcelain", "--untracked-files=no")
-    if dirty.stdout.strip():
-        raise StepBlocked("dirty_tree", t("actions.issue.dirty_tree"))
-    before = ctx.git("rev-parse", "--short", "HEAD").stdout.strip()
-    code, _ = ctx.stream(["git", "-C", str(ctx.repo), "merge", "--ff-only", "--no-autostash",
-                          "--no-overwrite-ignore", "@{upstream}"], env=GIT_ENV)
+BACKUP_PREFIX = "nixctl/backup/"
+BACKUP_KEEP = 10
+
+
+def _tracked_dirty(ctx: Context) -> bool:
+    return bool(ctx.git("status", "--porcelain", "--untracked-files=no").stdout.strip())
+
+
+def _backup(ctx: Context) -> str:
+    """Move every local edit (new files too) to a branch nixctl/backup/<stamp>, leaving the
+    checkout clean. A branch, not a stash entry: it is listed with the other branches, keeps
+    its name and is pruned to the newest BACKUP_KEEP. Restore with `git stash apply BRANCH`."""
+    before = ctx.git("rev-parse", "-q", "--verify", "refs/stash").stdout.strip()
+    saved = ctx.git("stash", "push", "--include-untracked", "-m", "nixctl: before " + ctx.goal, timeout=120)
+    after = ctx.git("rev-parse", "-q", "--verify", "refs/stash").stdout.strip()
+    if not saved.ok or not after or after == before:
+        ctx.log(saved.stderr, "stderr")
+        raise StepFailed("stash_failed", t("actions.msg.stash_failed"))
+    # Fixed width down to microseconds, so the name order is the age order (pruning).
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    name, n = BACKUP_PREFIX + stamp, 1
+    while ctx.git("rev-parse", "-q", "--verify", f"refs/heads/{name}").ok:
+        n += 1
+        name = f"{BACKUP_PREFIX}{stamp}-{n}"
+    if not ctx.git("branch", name, after).ok:
+        # The edits are safe in the stash entry; say so instead of dropping it.
+        raise StepFailed("stash_failed", t("actions.msg.backup_in_stash"))
+    ctx.git("stash", "drop", "-q", "stash@{0}")  # the entry just pushed (checked above)
+    refs = ctx.git("for-each-ref", "--sort=-refname", "--format=%(refname:short)",
+                   "refs/heads/" + BACKUP_PREFIX).stdout.split()
+    for old in refs[BACKUP_KEEP:]:
+        ctx.git("branch", "-D", old)
+    return name
+
+
+def _reconcile(ctx: Context) -> None:
+    """Put this machine's commits on top of the remote. A real conflict aborts cleanly:
+    the checkout stays as it was and the clashing paths are named."""
+    code, _ = ctx.stream(["git", "-C", str(ctx.repo), "rebase", "--no-autostash", "@{upstream}"], env=GIT_ENV)
     if code:
-        raise StepFailed("receive_failed", t("actions.msg.receive_failed"))
+        clash = ctx.git("diff", "--name-only", "--diff-filter=U").stdout.split()
+        ctx.git("rebase", "--abort")
+        raise StepBlocked("rebase_conflict", t("actions.issue.rebase_conflict", paths=", ".join(clash) or "?"))
+
+
+def step_fast_forward(ctx: Context, step: dict) -> str:
+    """Receive: fast-forward, or, when this machine has its own commits too, put them on
+    top of the remote (diverging for a while is normal; it is reconciled here, not refused).
+    With the decision local_changes=stash, local edits go to a backup branch first."""
+    backup = ctx.decisions.get("local_changes") == "stash"
+    if ctx.offline:
+        if backup:
+            raise StepBlocked("offline", t("actions.issue.offline"))
+        return "skipped"
+    saved = None
+    if backup and ctx.git("status", "--porcelain", "--untracked-files=all").stdout.strip():
+        saved = _backup(ctx)
+        ctx.log(t("actions.msg.saved_branch", branch=saved))
+        ctx.received = True
+    if not ctx.behind:
+        return t("actions.msg.saved_branch", branch=saved) if saved else "skipped"
+    before = ctx.git("rev-parse", "--short", "HEAD").stdout.strip()
+    if ctx.ahead:
+        if _tracked_dirty(ctx):
+            raise StepBlocked("dirty_tree", t("actions.issue.reconcile_dirty", ahead=ctx.ahead))
+        _reconcile(ctx)
+    else:
+        code, _ = ctx.stream(["git", "-C", str(ctx.repo), "merge", "--ff-only", "--no-autostash",
+                              "--no-overwrite-ignore", "@{upstream}"], env=GIT_ENV)
+        if code:
+            if not backup and ctx.git("status", "--porcelain").stdout.strip():
+                raise StepBlocked("dirty_tree", t("actions.issue.dirty_tree"))
+            raise StepFailed("receive_failed", t("actions.msg.receive_failed"))
     after = ctx.git("rev-parse", "--short", "HEAD").stdout.strip()
     ctx.received = True
+    if ctx.ahead:
+        return t("actions.msg.reconciled", before=before, after=after, ahead=ctx.ahead)
     return f"{before} → {after}"
 
 
@@ -500,16 +565,69 @@ def _changed_paths(porcelain: str) -> list[str]:
     return paths
 
 
+ARIADNE_LOCK = "ariadne.flock"
+ARIADNE_LOCK_WAIT = 300  # seconds: an Ariadne edit holds it while it evaluates
+
+
+class _AriadneLock:
+    """Ariadne's edit lock (its SPEC §1.4): an exclusive flock(2) on
+    `<git common dir>/ariadne.flock`, shared by every worktree. Held while committing so
+    no `spec --yes` writes between reading the changes and the commit."""
+
+    def __init__(self, ctx: Context):
+        self.ctx, self.fd = ctx, None
+
+    def __enter__(self):
+        r = self.ctx.git("rev-parse", "--path-format=absolute", "--git-common-dir")
+        if not r.ok or not r.stdout.strip():
+            return self  # not a git checkout: the commit itself will say why
+        path = Path(r.stdout.strip()) / ARIADNE_LOCK
+        self.fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+        deadline, told = time.monotonic() + ARIADNE_LOCK_WAIT, False
+        while True:
+            try:
+                fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return self
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    os.close(self.fd)
+                    self.fd = None
+                    raise StepFailed("commit_failed", t("actions.msg.ariadne_busy", path=str(path)))
+                if not told:
+                    self.ctx.log(t("actions.msg.ariadne_wait"), "stderr")
+                    told = True
+                time.sleep(0.2)
+
+    def __exit__(self, *exc):
+        if self.fd is not None:
+            fcntl.flock(self.fd, fcntl.LOCK_UN)
+            os.close(self.fd)
+            self.fd = None
+
+
 def step_commit(ctx: Context, step: dict) -> str:
-    """Commit every change in the checkout, named after this machine."""
-    porcelain = ctx.git("status", "--porcelain", "-z", "--untracked-files=all")
-    paths = _changed_paths(porcelain.stdout)
-    if not paths:
-        return "skipped"
-    for args in (("add", "--all"), ("commit", "--quiet", "-m", _commit_message(ctx, paths))):
-        code, err = _git_index(ctx, *args)
-        if code:
-            raise _commit_error(ctx, err)
+    """Commit every change in the checkout, named after this machine, under Ariadne's lock."""
+    with _AriadneLock(ctx):
+        porcelain = ctx.git("status", "--porcelain", "-z", "--untracked-files=all")
+        paths = _changed_paths(porcelain.stdout)
+        only = list((getattr(ctx, "options", None) or {}).get("only") or [])
+        if only and ctx.goal == "commit":
+            missing = [p for p in only if p not in paths]
+            if missing:
+                raise StepBlocked("not_changed", t("actions.issue.not_changed") + " " + ", ".join(missing))
+            paths = only
+        if not paths:
+            return "skipped"
+        # With --only, `commit -- PATHS` takes just those paths, whatever else is staged.
+        add = ("add", "--all", "--", *only) if only and ctx.goal == "commit" else ("add", "--all")
+        commit = ("commit", "--quiet", "-m", _commit_message(ctx, paths),
+                  "--trailer", f"Nixctl-Host: {os.uname().nodename}")
+        if only and ctx.goal == "commit":
+            commit = (*commit, "--", *only)
+        for args in (add, commit):
+            code, err = _git_index(ctx, *args)
+            if code:
+                raise _commit_error(ctx, err)
     return t("actions.msg.committed", n=len(paths))
 
 
@@ -526,15 +644,25 @@ def step_rebase(ctx: Context, step: dict) -> str:
         if code:
             raise StepFailed("receive_failed", t("actions.msg.receive_failed"))
     else:
-        code, _ = ctx.stream(["git", "-C", str(ctx.repo), "rebase", "--no-autostash", "@{upstream}"], env=GIT_ENV)
-        if code:
-            clash = ctx.git("diff", "--name-only", "--diff-filter=U").stdout.split()
-            ctx.git("rebase", "--abort")
-            raise StepBlocked("rebase_conflict", t("actions.issue.rebase_conflict",
-                                                   paths=", ".join(clash) or "?"))
+        _reconcile(ctx)
     ctx.received = True
     ctx.ahead, ctx.behind = _counts(ctx)
     return t("actions.msg.rebased", behind=0, ahead=ctx.ahead)
+
+
+def _held_by_authority(ctx: Context) -> str | None:
+    """Why this machine may not publish its outgoing commits (SPEC §7 rule 9), or None."""
+    config = getattr(ctx, "config", None)
+    auth = getattr(config, "authority", None)
+    me = getattr(ctx, "host", None) or getattr(config, "host", None) or os.uname().nodename
+    if authority.is_authority(auth, me):
+        return None
+    files = [f for f in ctx.git("log", "--format=", "--name-only", "@{upstream}..HEAD").stdout.splitlines() if f]
+    held = authority.shared(auth, me, files)
+    if not held:
+        return None
+    shown = ", ".join(held[:5]) + (f" (+{len(held) - 5})" if len(held) > 5 else "")
+    return t("actions.issue.authority", authority=auth["host"], host=me, paths=shown)
 
 
 def step_push(ctx: Context, step: dict) -> str:
@@ -550,6 +678,9 @@ def step_push(ctx: Context, step: dict) -> str:
             return "skipped"
     if ctx.behind:
         raise StepBlocked("behind", t("actions.issue.behind", n=ctx.behind))
+    held = _held_by_authority(ctx)
+    if held:
+        raise StepBlocked("authority", held)
     code, _ = ctx.stream(["git", "-C", str(ctx.repo), "push", "--no-follow-tags", remote, f"HEAD:{ref}"], env=GIT_ENV)
     if code:
         raise StepFailed("push_failed", t("actions.msg.push_failed"))

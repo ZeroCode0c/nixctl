@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import sys
 
+from . import authority
 from .common import NixctlError, emit, load_config, t
 
 GOALS = ("update", "sync", "receive", "apply", "apply-home", "publish", "rollback", "gc",
@@ -174,11 +175,15 @@ def make_plan(goal: str, status: dict, config, decisions: dict | None = None, *,
 
     # Remote and working tree.
     if goal in ("update", "receive"):
-        if rstate == "ok" and ahead and behind:
-            blockers.append(_issue("diverged", ahead=ahead, behind=behind, resolutions=["open_terminal"]))
-        elif behind and dirty:
-            blockers.append(_issue("dirty_tree", paths=changes,
-                                   resolutions=["sync", "open_terminal"]))
+        # Both sides moved: the receive step puts this machine's commits on top of the
+        # remote (SPEC §7 rule 4); it needs the tracked files committed or backed up.
+        if rstate == "ok" and ahead and behind and dirty and decisions.get("local_changes") != "stash":
+            warnings.append(_issue("reconcile_dirty", ahead=ahead, paths=changes))
+        if dirty and rstate == "ok":
+            plan_decisions.append({
+                "id": "local_changes", "message": t("actions.decision.local_changes"),
+                "paths": changes, "options": ["keep", "stash"], "default": "keep",
+            })
         if rstate == "unknown":
             warnings.append(_issue("offline"))
         elif rstate == "none":
@@ -186,7 +191,7 @@ def make_plan(goal: str, status: dict, config, decisions: dict | None = None, *,
                 blockers.append(_issue("no_remote", resolutions=["open_terminal"]))
             else:
                 warnings.append(_issue("no_remote"))
-        elif goal == "receive" and not behind:
+        elif goal == "receive" and not behind and not dirty:
             warnings.append(_issue("nothing_to_receive"))
     if goal == "publish":
         if rstate == "none":
@@ -210,10 +215,26 @@ def make_plan(goal: str, status: dict, config, decisions: dict | None = None, *,
             warnings.append(_issue("nothing_to_sync"))
     if goal == "apply" and behind:
         warnings.append(_issue("apply_behind", n=behind))
-    if goal in ("update", "apply", "apply-home") and dirty and not any(b["code"] == "dirty_tree" for b in blockers):
+    if goal in ("update", "apply", "apply-home") and dirty and decisions.get("local_changes") != "stash":
         warnings.append(_issue("dirty_build", paths=changes))
     if goal == "commit" and not dirty:
         blockers.append(_issue("nothing_to_commit"))
+    only = list(options.get("only") or [])
+    if goal == "commit" and only:
+        missing = [p for p in only if p not in changes]
+        if missing:
+            blockers.append(_issue("not_changed", paths=missing))
+
+    # Authority (SPEC §7 rule 9): one machine decides what every machine shares.
+    auth = getattr(config, "authority", None)
+    me = host or hostname
+    if not authority.is_authority(auth, me):
+        if goal == "flake-update":
+            blockers.append(_issue("lock_authority", authority=auth["host"]))
+        if goal == "sync":
+            held = authority.shared(auth, me, changes)
+            if held:
+                warnings.append(_issue("authority_shared", authority=auth["host"], paths=held))
     if goal == "flake-update" and "flake.lock" in changes:
         blockers.append(_issue("lock_dirty", paths=["flake.lock"], resolutions=["commit", "open_terminal"]))
 
@@ -244,7 +265,8 @@ def make_plan(goal: str, status: dict, config, decisions: dict | None = None, *,
     head = (repo.get("head") or {}).get("short")
     newest = _newest(remote.get("incoming") or [])
     if goal in ("sync", "commit"):
-        steps.append(_step("commit", "commit", t("actions.step.commit", n=len(changes))))
+        n = len(only) if goal == "commit" and only else len(changes)
+        steps.append(_step("commit", "commit", t("actions.step.commit", n=n)))
     if goal in ("update", "sync", "receive", "publish"):
         steps.append(_step("fetch", "fetch", t("actions.step.fetch")))
     if goal == "sync":
@@ -254,7 +276,10 @@ def make_plan(goal: str, status: dict, config, decisions: dict | None = None, *,
         extra = {}
         if behind:
             extra = {"from": head, "to": (newest or {}).get("short")}
-        label = t("actions.step.receive", n=behind) if behind else t("actions.step.receive_new")
+        if behind and ahead:
+            label = t("actions.step.reconcile", n=behind, ahead=ahead)
+        else:
+            label = t("actions.step.receive", n=behind) if behind else t("actions.step.receive_new")
         steps.append(_step("receive", "fast_forward", label, **extra))
     if goal == "update":
         steps.append(_step("reload", "reload", t("actions.step.reload")))
@@ -374,6 +399,8 @@ def options_from_args(args) -> dict:
     for name in ("collect", "optimise", "boot_entries"):
         if getattr(args, name, False):
             options[name] = True
+    if getattr(args, "only", None):
+        options["only"] = list(args.only)
     return options
 
 
@@ -387,6 +414,8 @@ def add_plan_args(p) -> None:
     p.add_argument("--keep-current", action="store_true", help=t("actions.step.keep_current"))
     p.add_argument("--keep", metavar="N", help=t("actions.opt_keep"))
     p.add_argument("--older-than", metavar="DAYS", help=t("actions.opt_older_than"))
+    # commit: only these paths (repo-relative, as `git status` names them).
+    p.add_argument("--only", action="append", metavar="PATH", help=t("actions.opt_only"))
     # clean: the other steps, each opt-in.
     p.add_argument("--collect", action="store_true", help=t("actions.opt_collect"))
     p.add_argument("--optimise", action="store_true", help=t("actions.opt_optimise"))

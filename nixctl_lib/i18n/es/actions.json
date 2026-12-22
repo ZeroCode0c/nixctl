@@ -1,4 +1,6 @@
 {
+  "actions.decision.local_changes": "¿Qué hacer con los cambios locales? Puedes hacer commit antes, o moverlos a una rama de copia para usar la versión de GitHub.",
+  "actions.msg.stash_failed": "No se pudo hacer la copia: no se movió nada. Revisa git status.",
   "_meta": {
     "name": "Español"
   },
@@ -36,7 +38,7 @@
   "actions.issue.no_host": "Elige qué perfil de host usa este equipo.",
   "actions.issue.host_mismatch": "Este equipo es {hostname} pero el perfil es {host}: aplicarlo le cambia el nombre.",
   "actions.issue.diverged": "Este clon y GitHub avanzaron los dos ({behind} por recibir, {ahead} por enviar): resuélvelo en Git.",
-  "actions.issue.dirty_tree": "Hay cambios sin commit: guárdalos en un commit antes de recibir.",
+  "actions.issue.dirty_tree": "Git no pudo avanzar. Revisa los cambios, haz commit o elige usar GitHub con copia local.",
   "actions.issue.offline": "No se pudo contactar con GitHub: el estado remoto es desconocido y solo se aplican los cambios locales.",
   "actions.issue.no_remote": "La rama no tiene un remoto configurado.",
   "actions.issue.nothing_to_receive": "No hay nada que recibir.",
@@ -80,7 +82,7 @@
   "actions.msg.no_remote": "Sin remoto configurado: se usa el clon local",
   "actions.msg.fetched": "{behind} por recibir, {ahead} por enviar",
   "actions.msg.fetch_failed": "No se pudo contactar con el remoto: {error}",
-  "actions.msg.receive_failed": "El avance rápido falló: no se cambió nada.",
+  "actions.msg.receive_failed": "No se pudo pasar a la versión de GitHub: no se cambió nada. Revisa git status.",
   "actions.msg.plan_changed": "El plan cambió con el código recibido",
   "actions.msg.plan_unchanged": "El plan no cambió",
   "actions.msg.dots_applied": "actualizado desde el repo: {name}",
@@ -185,5 +187,17 @@
   "actions.msg.collect_done": "Basura recolectada",
   "actions.msg.bootloader_failed": "No se pudo rehacer el menú de arranque.",
   "actions.msg.bootloader_done": "Menú de arranque rehecho",
-  "actions.done.clean": "Limpieza terminada."
+  "actions.done.clean": "Limpieza terminada.",
+  "actions.msg.saved_branch": "Cambios locales guardados en la rama {branch} (recupéralos con git stash apply {branch}).",
+  "actions.msg.backup_in_stash": "No se pudo crear la rama de copia; los cambios están en git stash.",
+  "actions.msg.reconciled": "{before} → {after}: tus {ahead} commits van ahora encima de los de GitHub",
+  "actions.issue.reconcile_dirty": "Este equipo tiene {ahead} commits propios y cambios sin guardar: para recibir, haz commit de los cambios o muévelos a una rama de copia.",
+  "actions.step.reconcile": "Recibir {n} commits y poner encima tus {ahead}",
+  "actions.msg.ariadne_wait": "Esperando a que termine una edición de Ariadne antes del commit…",
+  "actions.msg.ariadne_busy": "Una edición de Ariadne mantuvo su cerrojo demasiado tiempo ({path}): no se guardó nada.",
+  "actions.issue.not_changed": "Estas rutas no tienen cambios que guardar:",
+  "actions.issue.lock_authority": "Solo {authority} actualiza flake.lock (.nixctl.toml): pídeselo y luego recibe.",
+  "actions.issue.authority_shared": "Estos cambios afectan a todos los equipos y solo {authority} los publica: se guardan aquí, pero no se envían.",
+  "actions.issue.authority": "{host} no publica cambios que afectan a todos los equipos; eso lo hace {authority} (.nixctl.toml). No se envió: {paths}. Tus commits se quedan aquí: mueve el cambio a los archivos propios de este equipo (por ejemplo, `off` en su spec) o pídeselo a {authority}.",
+  "actions.opt_only": "commit: solo esta ruta (repetible)"
 }

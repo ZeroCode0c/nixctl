@@ -107,7 +107,7 @@ problem (e.g. plan has blockers), 2 error.
 Goals: `update` (receive + apply system; the self-correcting path),
 `receive`, `apply` (system), `apply-home`, `publish`, `rollback`,
 `gc` (`--older-than 14d` default from config), `optimise`, `flake-update`,
-`commit` (commit everything pending, named after the machine; no fetch, no push).
+`commit` (commit everything pending, or only the `--only PATH` given, named after the machine; no fetch, no push).
 
 ## 5. Status document (`nixctl status --json`)
 
@@ -225,12 +225,38 @@ rules for `update` (from the config repo's `docs/NIX.es.md`):
 3. Dotfiles: unchanged-locally → accept incoming; changed only locally →
    keep (decision `dots_local`: keep | import); changed on both sides, missing
    baseline, or file/directory clash → blocker `dots_conflict` with the paths.
-4. Diverged branches → blocker `diverged`. Offline → warning `offline`; local
+4. Diverging for a while is normal (each machine commits and applies offline).
+   When both sides moved, the receive step puts this machine's commits on top
+   of the remote (`rebase`); nothing is pushed (that is `publish` or `sync`).
+   A real conflict aborts the rebase, leaves the checkout as it was and blocks
+   with `rebase_conflict` naming the paths. Tracked edits must be committed or
+   backed up first: warning `reconcile_dirty`, and the step blocks with
+   `dirty_tree` if they are still there. Offline → warning `offline`; local
    apply still allowed, but never claim "up to date".
 5. Build before switching; verify after (new failed units compared with
    before); on failure the previous generation stays active and the end event
    says `rollback_available`.
 6. `update` never runs `nix flake update`.
+7. Local edits are never discarded. Decision `local_changes` (`keep` |
+   `stash`) when the tree is dirty: `stash` moves every edit, new files too,
+   to a branch `nixctl/backup/<YYYYmmdd-HHMMSS-micro>` (a stash-shaped commit:
+   `git stash apply BRANCH` restores it) and drops the stash entry; only the
+   newest 10 backup branches are kept.
+8. Commits made by nixctl carry the trailer `Nixctl-Host: <hostname>`, since
+   every machine may commit with the same Git identity.
+   nixctl commits under Ariadne's edit lock (`<git common dir>/ariadne.flock`,
+   Ariadne SPEC §1.4), so no `spec --yes` writes between reading the changes and
+   the commit; it waits up to 300 s, then fails without committing.
+9. Authority (a soft policy against accidents, not authentication): the config
+   repo's `.nixctl.toml` may name one machine that decides what is shared:
+   `[authority] host = "NAME"`, `local = [globs]` (default
+   `["hosts/{host}/**", "users/*/on/{host}.toml"]`, `{host}` being the
+   machine's profile). On any other machine `flake-update` is blocked
+   (`lock_authority`), `sync` warns which edits stay local (`authority_shared`),
+   and the push step of `publish`/`sync` blocks with `authority` when an
+   outgoing commit touches a path outside `local`; those commits stay local.
+   Commit, apply and receive are never restricted. No file or no table: no
+   restriction.
 
 ## 8. Privileged helper (owner B)
 

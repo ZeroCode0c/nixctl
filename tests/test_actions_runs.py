@@ -39,9 +39,9 @@ def test_start_run_writes_files_and_starts_unit(status):
 
 
 def test_start_run_refuses_blockers_and_missing_decisions(status):
-    status["repo"]["remote"]["ahead"] = 1
+    status["repo"]["dirty"], status["repo"]["changes"] = False, []
     with pytest.raises(NixctlError) as e:
-        runs.start_run("update", status=status, start=fake_start([]))
+        runs.start_run("commit", status=status, start=fake_start([]))  # nothing_to_commit
     assert e.value.code == "blocked"
 
 

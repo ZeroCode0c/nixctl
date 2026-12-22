@@ -1,4 +1,6 @@
 {
+  "actions.decision.local_changes": "What should happen to local edits? Commit them first if you want, or move them to a backup branch to use GitHub's version.",
+  "actions.msg.stash_failed": "Backup failed: nothing was moved. Check git status.",
   "_meta": {
     "name": "English"
   },
@@ -36,7 +38,7 @@
   "actions.issue.no_host": "Choose which host profile this machine uses.",
   "actions.issue.host_mismatch": "This machine is {hostname} but the profile is {host}: applying it renames the machine.",
   "actions.issue.diverged": "This checkout and GitHub have both moved ({behind} to receive, {ahead} to send): resolve it in Git.",
-  "actions.issue.dirty_tree": "There are uncommitted changes: commit them before receiving.",
+  "actions.issue.dirty_tree": "Git could not advance. Review edits, commit or choose GitHub with a local backup.",
   "actions.issue.offline": "Could not reach GitHub: the remote state is unknown, only local changes are applied.",
   "actions.issue.no_remote": "The branch has no remote configured.",
   "actions.issue.nothing_to_receive": "There is nothing to receive.",
@@ -80,7 +82,7 @@
   "actions.msg.no_remote": "No remote configured: using the local checkout",
   "actions.msg.fetched": "{behind} to receive, {ahead} to send",
   "actions.msg.fetch_failed": "Could not reach the remote: {error}",
-  "actions.msg.receive_failed": "The fast-forward failed: nothing was changed.",
+  "actions.msg.receive_failed": "Could not move to GitHub's version: nothing was changed. Check git status.",
   "actions.msg.plan_changed": "The plan changed with the received code",
   "actions.msg.plan_unchanged": "Plan unchanged",
   "actions.msg.dots_applied": "updated from the repo: {name}",
@@ -185,5 +187,17 @@
   "actions.msg.collect_done": "Garbage collected",
   "actions.msg.bootloader_failed": "Rewriting the boot menu failed.",
   "actions.msg.bootloader_done": "Boot menu rewritten",
-  "actions.done.clean": "Cleanup finished."
+  "actions.done.clean": "Cleanup finished.",
+  "actions.msg.saved_branch": "Local edits saved in the branch {branch} (restore them with git stash apply {branch}).",
+  "actions.msg.backup_in_stash": "The backup branch could not be created; the edits are in git stash.",
+  "actions.msg.reconciled": "{before} → {after}: your {ahead} commits now go on top of GitHub's",
+  "actions.issue.reconcile_dirty": "This machine has {ahead} commits of its own and uncommitted edits: to receive, commit the edits or move them to a backup branch.",
+  "actions.step.reconcile": "Receive {n} commits and put your {ahead} on top",
+  "actions.msg.ariadne_wait": "Waiting for an Ariadne edit to finish before committing…",
+  "actions.msg.ariadne_busy": "An Ariadne edit kept its lock for too long ({path}): nothing was committed.",
+  "actions.issue.not_changed": "These paths have no changes to commit:",
+  "actions.issue.lock_authority": "Only {authority} updates flake.lock (.nixctl.toml): ask there, then receive.",
+  "actions.issue.authority_shared": "These edits affect every machine; only {authority} publishes them. They are committed here but not sent.",
+  "actions.issue.authority": "{host} does not publish changes that affect every machine; {authority} does (.nixctl.toml). Not sent: {paths}. Your commits stay here; move the edit to this machine's own files (for example `off` in its spec) or ask {authority}.",
+  "actions.opt_only": "commit: only this path (repeatable)"
 }

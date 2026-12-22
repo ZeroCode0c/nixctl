@@ -138,6 +138,7 @@
     "cancel": "Cancel",
     "blocked": "Resolve the problems above first.",
     "option": {
+      "stash": "Use GitHub and keep a local backup",
       "keep": "Keep here",
       "import": "Import into the repo"
     },

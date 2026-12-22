@@ -563,7 +563,7 @@ local function statusTab()
   local rows = {}
   for _, action in ipairs({
     { goal = "apply-home" },
-    { goal = "receive", enabled = behind > 0, badge = behind > 0 and noctalia.trp("risk.new", behind) or nil },
+    { goal = "receive", enabled = behind > 0 or (repo.dirty and remote.state == "ok" and (remote.ahead or 0) == 0), badge = behind > 0 and noctalia.trp("risk.new", behind) or nil },
     { goal = "commit", enabled = #(repo.changes or {}) > 0,
       badge = #(repo.changes or {}) > 0 and noctalia.trp("risk.pending", #(repo.changes or {})) or nil },
     { goal = "update", badge = behind > 0 and noctalia.trp("risk.new", behind) or nil },
@@ -640,7 +640,7 @@ local function planView()
             selected = i - 1
           end
         end
-        table.insert(rows, ui.label({ text = tostring(dec.message or dec.id) }))
+        table.insert(rows, ui.label({ text = tostring(dec.message or dec.id), maxLines = 5 }))
         for i, path in ipairs(dec.paths or {}) do
           if i > 6 then
             break
@@ -666,9 +666,11 @@ local function planView()
     if #(p.warnings or {}) > 0 then
       local rows = { heading(noctalia.tr("plan.warnings")) }
       for _, w in ipairs(p.warnings) do
-        table.insert(rows, glyphLine("alert-triangle", "tertiary", tostring(w.message or w.code)))
+        if w.code ~= "dirty_build" or plan.choices.local_changes ~= "stash" then
+          table.insert(rows, glyphLine("alert-triangle", "tertiary", tostring(w.message or w.code)))
+        end
       end
-      table.insert(out, card(rows))
+      if #rows > 1 then table.insert(out, card(rows)) end
     end
     local rows = { heading(noctalia.tr("plan.steps")) }
     for i, step in ipairs(p.steps or {}) do

@@ -56,14 +56,15 @@ def test_update_never_updates_inputs():
         assert "flake_update" not in kinds(plan("update", fx))
 
 
-def test_dirty_and_behind_blocks_update():
+def test_dirty_and_behind_offers_backup():
     def dirty(s):
         s["repo"]["dirty"] = True
         s["repo"]["changes"] = [{"path": "flake.nix", "status": "M"}]
     p = plan("update", "status-behind.json", mutate=dirty)
-    b = p["blockers"][0]
-    assert not p["ok"] and b["code"] == "dirty_tree" and b["paths"] == ["flake.nix"]
-    assert b["resolutions"] == ["sync", "open_terminal"]
+    assert p["ok"]
+    d = p["decisions"][0]
+    assert d["id"] == "local_changes" and d["paths"] == ["flake.nix"]
+    assert d["default"] == "keep" and "stash" in d["options"]
 
 
 def test_dirty_but_up_to_date_only_warns():
@@ -74,11 +75,25 @@ def test_dirty_but_up_to_date_only_warns():
     assert p["ok"] and "dirty_build" in codes(p["warnings"])
 
 
-def test_diverged_blocks():
-    p = plan("update", "status-behind.json", mutate=lambda s: s["repo"]["remote"].update(ahead=1))
-    assert codes(p["blockers"]) == ["diverged"]
-    assert codes(plan("receive", "status-behind.json",
-                      mutate=lambda s: s["repo"]["remote"].update(ahead=1))["blockers"]) == ["diverged"]
+def test_diverged_is_reconciled_not_blocked():
+    """Both sides moved: receive puts the local commits on top (SPEC §7 rule 4)."""
+    ahead = lambda s: s["repo"]["remote"].update(ahead=1)
+    for goal in ("update", "receive"):
+        p = plan(goal, "status-behind.json", mutate=ahead)
+        assert p["ok"] and "diverged" not in codes(p["blockers"])
+        assert "fast_forward" in kinds(p)
+
+
+def test_diverged_and_dirty_warns_unless_backed_up():
+    def both(s):
+        s["repo"]["remote"].update(ahead=1)
+        s["repo"]["dirty"] = True
+        s["repo"]["changes"] = [{"path": "flake.nix", "status": "M"}]
+    p = plan("receive", "status-behind.json", mutate=both)
+    assert "reconcile_dirty" in codes(p["warnings"])
+    assert p["decisions"][0]["id"] == "local_changes"
+    p = plan("receive", "status-behind.json", decisions={"local_changes": "stash"}, mutate=both)
+    assert "reconcile_dirty" not in codes(p["warnings"])
 
 
 def test_offline_warns_but_allows_local_apply():

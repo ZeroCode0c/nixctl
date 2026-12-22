@@ -67,6 +67,7 @@ class Config:
     dots_command: list[str] | None
     home_attr: str  # format string with {user} and {host}
     gc_older_than_days: int
+    authority: dict | None = None  # authority.load(repo)
 
 
 def _read_toml(path: Path) -> dict:
@@ -108,7 +109,13 @@ def load_config() -> Config:
         dots_command=dots,
         home_attr=str(data.get("home_attr", "{user}@{host}")),
         gc_older_than_days=int(data.get("gc_older_than_days", 14)),
+        authority=_authority(repo),
     )
+
+
+def _authority(repo) -> dict | None:
+    from .authority import load  # late: authority imports common
+    return load(Path(os.path.expanduser(str(repo))).resolve())
 
 
 def _toml_value(v) -> str:
