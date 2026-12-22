@@ -28,10 +28,6 @@
     }
   },
   "level": {
-    "ok": "Up to date",
-    "info": "Information",
-    "warn": "Needs attention",
-    "error": "Problem",
     "unknown": "Unknown"
   },
   "error": {
@@ -107,43 +103,9 @@
     "lock_held": "Held: {name} at {held}",
     "lock_skipped": "skipping {repo}",
     "lock_release": "Release",
-    "lock_follow_missing": "follow_repo names inputs the flake does not have: {inputs}"
-  },
-  "goal": {
-    "update": "Get from GitHub and apply",
-    "receive": "Get changes from GitHub",
-    "apply": "Apply system",
-    "apply-home": "Apply Home Manager only",
-    "publish": "Push commits to GitHub",
-    "rollback": "Roll back to the previous generation",
-    "gc": "Clean old generations",
-    "optimise": "Optimise store",
-    "flake-update": "Update versions (flake.lock)",
-    "commit": "Save in a commit",
-    "sync": "Commit and push to GitHub",
-    "clean": "Custom cleanup",
-    "lock-reset": "Return to the factory lock",
-    "flake-update-local": "Update versions (this machine)",
-    "lock-hold": "Hold an input",
-    "lock-release": "Release held inputs"
-  },
-  "goal_hint": {
-    "update": "Get the new commits from GitHub, then build and activate the system",
-    "receive": "Only bring the repository up to date with GitHub; nothing is applied",
-    "apply": "Build and activate what is in this machine's repository now",
-    "apply-home": "Only your user configuration; the system does not change",
-    "publish": "Push the local commits to GitHub",
-    "rollback": "Activate the previous system generation right away",
-    "gc": "Delete old system generations",
-    "optimise": "Deduplicate the Nix store",
-    "flake-update": "Refresh nixpkgs and the other inputs; nothing is applied, but the next “Apply” brings many changes",
-    "commit": "Commits everything pending on this machine; nothing is sent to GitHub or applied",
-    "sync": "Commit everything pending on this machine, put it on top of GitHub and push it: it reaches the other machines",
-    "clean": "Deletes the generations you choose, collects garbage and deduplicates, step by step",
-    "lock-reset": "Use the repo's lock (the factory versions) again; held inputs stay held",
-    "flake-update-local": "Newer inputs in this machine's lock, outside the repo and never sent; the factory lock is {authority}'s, and newer factory versions still come in",
-    "lock-hold": "Keep an input at the version this machine uses now, whatever comes later (an exception)",
-    "lock-release": "Let held inputs move on again"
+    "lock_follow_missing": "follow_repo names inputs the flake does not have: {inputs}",
+    "more_actions": "More actions",
+    "actions_outdated": "This nixctl does not describe its actions (it predates the action catalog): update nixctl. Meanwhile, use the terminal."
   },
   "plan": {
     "title": "{goal} on {host}",
@@ -156,27 +118,11 @@
     "confirm": "Start",
     "cancel": "Cancel",
     "blocked": "Resolve the problems above first.",
-    "option": {
-      "stash": "Use GitHub and keep a local backup",
-      "keep": "Keep here",
-      "import": "Import into the repo",
-      "partial": "Send the partial changes",
-      "propose": "Send them and propose the rest",
-      "keep_local": "Send nothing, keep everything here"
-    },
     "save_host": "Save profile",
     "no_hosts": "The flake has no host profiles.",
-    "resolution": {
-      "choose_host": "Choose host profile",
-      "commit": "commit your changes",
-      "review_dots": "review the dotfiles",
-      "open_terminal": "open a terminal",
-      "sync": "Sync first",
-      "watch": "follow the run in progress (Run tab)",
-      "receive": "receive GitHub's changes first"
-    },
     "loading_send": "Evaluating every machine with what would be sent…",
-    "updating": "Updating the plan with your choice…"
+    "updating": "Updating the plan with your choice…",
+    "confirm_again": "Press again to confirm"
   },
   "run": {
     "idle": "Nothing is running.",
@@ -257,19 +203,5 @@
     "log": "Copy log",
     "log_hint": "Copy the whole run (steps and full log) to the clipboard",
     "error": "Copy error"
-  },
-  "risk": {
-    "heading": "More actions · from least to most risky",
-    "low": "Low risk",
-    "medium": "Medium risk",
-    "high": "High risk",
-    "new": {
-      "one": "{count} new",
-      "other": "{count} new"
-    },
-    "pending": {
-      "one": "{count} pending",
-      "other": "{count} pending"
-    }
   }
 }

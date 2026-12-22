@@ -142,23 +142,20 @@ def test_literal_translation_keys_exist():
 
 def test_dynamic_translation_families_are_complete():
     en = catalogs()["en"]
-    goals = ("update", "receive", "apply", "apply-home", "publish", "rollback", "gc", "optimise", "flake-update",
-             "commit", "sync", "lock-reset", "flake-update-local", "lock-hold", "lock-release")
-    for g in goals:
-        assert f"goal.{g}" in en and f"goal_hint.{g}" in en, g
-    for level in ("ok", "info", "warn", "error", "unknown"):
-        assert f"level.{level}" in en
     for tab in ("status", "run", "storage", "history"):
         assert f"tabs.{tab}" in en
-    for opt in ("keep", "import", "partial", "propose", "keep_local"):
-        assert f"plan.option.{opt}" in en
-    # Every resolution the engine can name has a text (they are shown as "→ …").
-    engine = "".join(p.read_text() for p in (ROOT / "nixctl_lib").glob("*.py"))
-    resolutions = {r for group in re.findall(r"resolutions=\[([^\]]*)\]", engine)
-                   for r in re.findall(r'"([a-z_]+)"', group)}
-    assert {"watch", "receive", "commit", "open_terminal"} <= resolutions
-    for res in resolutions:
-        assert f"plan.resolution.{res}" in en, res
+
+
+def test_engine_texts_are_not_translated_here():
+    # Goal names, hints, decision options, resolutions, levels and danger names come
+    # from nixctl (status.actions/texts, plan choices: SPEC §5.1); the plugin keeps no copy.
+    en = catalogs()["en"]
+    for family in ("goal.", "goal_hint.", "plan.option.", "plan.resolution.", "risk."):
+        assert not [k for k in en if k.startswith(family)], family
+    assert [k for k in en if k.startswith("level.")] == ["level.unknown"]  # shown when nixctl gave nothing
+    code = "\n".join(source_text().values())
+    for gone in ("GOAL_RISK", "RISK_COLOR", "LEVEL_COLOR", "STEP_COLOR"):
+        assert gone not in code, gone
 
 
 # ── safety of subprocess use ────────────────────────────────────────────────

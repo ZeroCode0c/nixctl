@@ -12,7 +12,9 @@ local function apply(status)
   elseif type(summary.badge) == "number" and summary.badge > 0 then
     shortcut.setLabel(noctalia.trp("status.behind", summary.badge))
   else
-    shortcut.setLabel(noctalia.tr("level." .. level))
+    -- nixctl names its levels (texts.levels); an older one: its summary says it.
+    local doc = type(status) == "table" and status.doc or nil
+    shortcut.setLabel(fmt.levelLabel(level, doc) or tostring(summary.message or level))
   end
   shortcut.setIcon("snowflake")
   shortcut.setActive(level ~= "ok")

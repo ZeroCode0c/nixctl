@@ -14,6 +14,9 @@ Environment:
   NIXCTL_FAKE_FIXTURES directory to serve instead of tests/fixtures (localized demo data)
   NIXCTL_FAKE_STATE   directory for the fake run state (default $XDG_RUNTIME_DIR/nixctl-fake)
   NIXCTL_FAKE_PLAN    `partial`: `plan sync|publish` shows the partial-send dialog
+  NIXCTL_FAKE_OLD     when set, `status` has no `actions`/`texts` (a nixctl before SPEC §5.1)
+
+`actions`, `texts` and decision `choices` are computed by nixctl_lib itself, in --lang.
 
 Nothing here touches the system: it only reads fixtures and writes its own state dir.
 """
@@ -31,6 +34,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
 FIXTURES = Path(os.environ.get("NIXCTL_FAKE_FIXTURES") or ROOT / "tests" / "fixtures")
 STATUS_NAMES = ("up_to_date", "behind", "dots_conflict", "running", "failed", "offline")
 GOALS = ("update", "sync", "receive", "apply", "apply-home", "publish", "rollback", "gc", "optimise", "clean",
@@ -133,6 +137,33 @@ def run_summary(run: dict) -> dict:
     }
 
 
+def described(doc: dict, lang: str | None) -> dict:
+    """`actions`/`texts` as the real nixctl computes them (SPEC §5.1), in `lang`, from the
+    document as the fake serves it (a run in progress disables everything)."""
+    from types import SimpleNamespace
+    from nixctl_lib import catalog, i18n
+    from nixctl_lib.authority import DEFAULT_LOCAL
+    i18n.set_lang(lang or "en")
+    auth = (doc.get("lock") or {}).get("authority")
+    cfg = SimpleNamespace(gc_older_than_days=14, gc_keep=5, ui_colors=None,
+                          authority={"host": auth, "local": list(DEFAULT_LOCAL)} if auth else None)
+    doc["actions"] = catalog.actions(doc, cfg)
+    doc["texts"] = catalog.texts(cfg)
+    return doc
+
+
+def localized_plan(doc: dict, lang: str | None) -> dict:
+    from nixctl_lib import i18n, plan as planner
+    i18n.set_lang(lang or "en")
+    from nixctl_lib import style
+    for d in doc.get("decisions") or []:
+        d["choices"] = planner.choices(d)
+    for w in doc.get("warnings") or []:
+        w["danger"] = planner.WARNING_DANGER.get(w.get("code"), "none")
+        w["style"] = style.style(style.WARNING_TONE[w["danger"]])
+    return doc
+
+
 def cmd_status(args) -> int:
     name = os.environ.get("NIXCTL_FAKE_STATUS", "up_to_date")
     if name not in STATUS_NAMES:
@@ -157,6 +188,11 @@ def cmd_status(args) -> int:
             elif summary["state"] == "ok" and doc["summary"]["code"] == "behind":
                 doc["repo"]["remote"].update(behind=0, incoming=[])
                 doc["summary"] = {"level": "ok", "code": "up_to_date", "message": "Up to date.", "badge": None}
+    if os.environ.get("NIXCTL_FAKE_OLD"):  # an older nixctl: no actions, no texts
+        doc.pop("actions", None)
+        doc.pop("texts", None)
+    else:
+        described(doc, args.lang)
     emit(doc)
     return 0
 
@@ -179,6 +215,7 @@ def cmd_plan(args) -> int:
         doc["goal"] = args.goal
         if args.host:
             doc["host"] = args.host
+        localized_plan(doc, args.lang)
         emit(doc) if args.json else print(f"plan {doc['goal']}: ok")
         return 0
     status = os.environ.get("NIXCTL_FAKE_STATUS", "up_to_date")
@@ -227,6 +264,7 @@ def cmd_plan(args) -> int:
         known[did]["chosen"] = option
         if did == "local_changes" and option == "stash":
             doc["warnings"] = [w for w in doc["warnings"] if w.get("code") != "dirty_build"]
+    localized_plan(doc, args.lang)
     if args.json:
         emit(doc)
     else:

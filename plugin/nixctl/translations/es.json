@@ -28,10 +28,6 @@
     }
   },
   "level": {
-    "ok": "Al día",
-    "info": "Información",
-    "warn": "Requiere atención",
-    "error": "Problema",
     "unknown": "Desconocido"
   },
   "error": {
@@ -107,43 +103,9 @@
     "lock_held": "Mantenido: {name} en {held}",
     "lock_skipped": "se salta {repo}",
     "lock_release": "Soltar",
-    "lock_follow_missing": "follow_repo nombra inputs que el flake no tiene: {inputs}"
-  },
-  "goal": {
-    "update": "Traer de GitHub y aplicar",
-    "receive": "Traer cambios de GitHub",
-    "apply": "Aplicar sistema",
-    "apply-home": "Aplicar solo Home Manager",
-    "publish": "Subir commits a GitHub",
-    "rollback": "Volver a la generación anterior",
-    "gc": "Limpiar generaciones antiguas",
-    "optimise": "Optimizar el almacén",
-    "flake-update": "Actualizar versiones (flake.lock)",
-    "commit": "Guardar en un commit",
-    "sync": "Guardar y subir a GitHub",
-    "clean": "Limpieza a medida",
-    "lock-reset": "Volver al lock de fábrica",
-    "flake-update-local": "Actualizar versiones (este equipo)",
-    "lock-hold": "Mantener un input",
-    "lock-release": "Soltar inputs mantenidos"
-  },
-  "goal_hint": {
-    "update": "Trae los commits nuevos de GitHub y luego construye y activa el sistema",
-    "receive": "Solo pone el repositorio al día con GitHub; no aplica nada",
-    "apply": "Construye y activa lo que hay ahora en el repositorio de este equipo",
-    "apply-home": "Solo tu configuración de usuario; el sistema no cambia",
-    "publish": "Envía los commits locales a GitHub",
-    "rollback": "Activa ahora mismo la generación anterior del sistema",
-    "gc": "Borra generaciones antiguas del sistema",
-    "optimise": "Deduplica el almacén de Nix",
-    "flake-update": "Renueva nixpkgs y el resto de inputs; no aplica nada, pero el próximo «Aplicar» traerá muchos cambios",
-    "commit": "Hace commit de todo lo pendiente en este equipo; no lo envía a GitHub ni aplica nada",
-    "sync": "Hace commit de todo lo pendiente en este equipo, lo pone sobre GitHub y lo envía: llega a los demás equipos",
-    "clean": "Borra las generaciones que elijas, recolecta la basura y deduplica, paso a paso",
-    "lock-reset": "Vuelve a usar el lock del repo (las versiones de fábrica); los inputs mantenidos siguen así",
-    "flake-update-local": "Inputs más nuevos en el lock de este equipo, fuera del repo y nunca se envía; el lock de fábrica es de {authority} y sus versiones nuevas siguen llegando",
-    "lock-hold": "Deja un input en la versión que usa ahora este equipo, venga lo que venga (una excepción)",
-    "lock-release": "Deja que los inputs mantenidos vuelvan a avanzar"
+    "lock_follow_missing": "follow_repo nombra inputs que el flake no tiene: {inputs}",
+    "more_actions": "Más acciones",
+    "actions_outdated": "Este nixctl no describe sus acciones (es anterior al catálogo de acciones): actualiza nixctl. Mientras tanto, usa la terminal."
   },
   "plan": {
     "title": "{goal} en {host}",
@@ -156,27 +118,11 @@
     "confirm": "Empezar",
     "cancel": "Cancelar",
     "blocked": "Resuelve antes los problemas de arriba.",
-    "option": {
-      "stash": "Usar GitHub y guardar copia local",
-      "keep": "Conservar aquí",
-      "import": "Importar al repositorio",
-      "partial": "Enviar los cambios parciales",
-      "propose": "Enviarlos y proponer el resto",
-      "keep_local": "No enviar nada, dejarlo todo aquí"
-    },
     "save_host": "Guardar perfil",
     "no_hosts": "El flake no contiene perfiles de host.",
-    "resolution": {
-      "choose_host": "Elegir perfil de host",
-      "commit": "haz commit de tus cambios",
-      "review_dots": "revisa los dotfiles",
-      "open_terminal": "abre una terminal",
-      "sync": "Sincroniza primero",
-      "watch": "sigue la ejecución en curso (pestaña Ejecución)",
-      "receive": "recibe antes los cambios de GitHub"
-    },
     "loading_send": "Evaluando todos los equipos con lo que se enviaría…",
-    "updating": "Actualizando el plan con tu decisión…"
+    "updating": "Actualizando el plan con tu decisión…",
+    "confirm_again": "Pulsa otra vez para confirmar"
   },
   "run": {
     "idle": "No hay nada en ejecución.",
@@ -257,19 +203,5 @@
     "log": "Copiar registro",
     "log_hint": "Copiar la ejecución entera (pasos y registro completo) al portapapeles",
     "error": "Copiar error"
-  },
-  "risk": {
-    "heading": "Más acciones · de menos a más riesgo",
-    "low": "Riesgo bajo",
-    "medium": "Riesgo medio",
-    "high": "Riesgo alto",
-    "new": {
-      "one": "{count} nuevo",
-      "other": "{count} nuevos"
-    },
-    "pending": {
-      "one": "{count} pendiente",
-      "other": "{count} pendientes"
-    }
   }
 }

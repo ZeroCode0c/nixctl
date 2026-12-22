@@ -194,6 +194,94 @@ Goals: `update` (receive + apply system; the self-correcting path),
 - Any section that cannot be computed keeps its keys with `null` values and
   adds `"error": "…"` instead of failing the whole document.
 
+### 5.1 Actions and texts (what an interface renders instead of hard-coding)
+
+The status document also says what this machine offers and how to name the engine's
+codes, so an interface renders a description instead of keeping its own list of goals,
+labels, risk table, availability rules or translations. The pattern is LSP's
+`CodeAction` (`title`, `disabled.reason`) and hypermedia actions (HATEOAS, Siren): the
+engine says what can be done now and, when not, why.
+
+```json
+"actions": [
+  {"id": "flake-update", "label": "Update versions (this machine)",
+   "description": "Newer inputs in this machine's own lock, outside the repo and never sent; …",
+   "group": "lock", "danger": "low", "needs_password": false, "confirm": "simple",
+   "available": true, "reason": null, "badge": null, "variant": "local",
+   "style": {"tone": "warning", "color": "#ffb224"}},
+  {"id": "commit", "label": "Save in a commit", "description": "…",
+   "group": "repo", "danger": "none", "needs_password": false, "confirm": "simple",
+   "available": false,
+   "reason": {"code": "lock_not_committed", "message": "flake.lock is not committed here: …"},
+   "badge": null, "variant": null, "style": {"tone": "ok", "color": "#30a46c"}},
+  {"id": "receive", "…": "…", "available": true, "badge": {"count": 2, "text": "2 new"}}
+],
+"texts": {
+  "levels": {"warn": {"label": "Needs attention", "style": {"tone": "warning", "color": "#ffb224"}}, "…": {}},
+  "steps": {"build": {"label": "building", "running": "building the system",
+                      "style": {"tone": "progress", "color": "#12a594"}}, "…": {}},
+  "step_states": {"failed": {"label": "failed", "style": {"tone": "danger", "color": "#e5484d"}}, "…": {}},
+  "resolutions": {"receive": "receive the changes from GitHub first", "…": "…"},
+  "dangers": {"high": {"label": "High risk", "style": {"tone": "danger", "color": "#e5484d"}}, "…": {}},
+  "tones": {"neutral": "#8b8d98", "info": "#0090ff", "ok": "#30a46c",
+            "warning": "#ffb224", "danger": "#e5484d", "progress": "#12a594"}
+}
+```
+
+- `actions`: one entry per goal of §7, always all of them, in nixctl's order (system:
+  apply, apply-home, update, rollback; repo: receive, commit, sync, publish; lock:
+  flake-update, lock-hold, lock-release, lock-reset; store: optimise, gc, clean).
+  `label`/`description` are localized (`--lang`). `group` is `system|repo|lock|store`.
+- `danger` (`none|low|high`) is engine policy: `none` only touches the checkout or the
+  store and can be redone; `low` builds, activates or changes what the next apply brings
+  (a rollback undoes it); `high` reaches the other machines, switches at once or deletes.
+- `confirm`: `simple` (show the plan, confirm once) or `double` (a second, explicit
+  confirmation: sync, publish, rollback); `none` is reserved. Whatever the goal's
+  `confirm`, a plan with a warning of `danger: "high"` is confirmed twice (a cleanup
+  that leaves nothing to roll back to).
+- `needs_password`: the plan has a privileged step.
+- `available`/`reason`: `reason` is the plan's first blocker (`{code, message}`) or a
+  nothing-to-do warning (`nothing_to_receive`, `nothing_to_sync`); `null` when available.
+  Blockers that only ask for an argument the interface supplies (`no_host`, resolved by
+  choosing a host; `hold_which`, which input) do not make an action unavailable.
+- `badge`: `{count, text}` (incoming commits for receive/update; what commit/sync/publish
+  would take; held inputs for lock-release) or `null`.
+- `variant`: `flake-update` is `repo` (it updates the factory lock: the authority, or
+  every machine without a policy) or `local` (this machine's own lock); the label and
+  description follow it. Other goals: `null`.
+- How it is computed: each entry **is the plan of its goal** (`make_plan`, the same
+  rules `plan` and `run` use) with the cheap inputs only: no send check (rule 11) and no
+  profile reads (`clean` uses its default preset), so it costs milliseconds and reads
+  nothing beyond the status document. The plan stays the final word: an action listed as
+  available may still be blocked by what only its full plan looks at.
+- `texts`: names for the codes interfaces show: summary `levels`, plan/run `steps` (by
+  step id: `label`, `running`), run `step_states` (`pending|running|ok|failed|skipped`),
+  blocker `resolutions` and `dangers`. Shared catalog keys: `state.level.*`,
+  `state.step.*`, `state.step_running.*`, `state.step_state.*`, `actions.resolution.*`,
+  `actions.danger.*`, `actions.goal.*`, `actions.goal_hint.*`.
+- **Colours are suggested, not owned.** Actions, decision choices (§7), warnings,
+  levels, steps, step states and dangers carry `style: {tone, color}`. `tone` is one of
+  `neutral|info|ok|warning|danger|progress`; `color` is nixctl's suggestion for it, from
+  the one palette in `nixctl_lib/style.py` (`texts.tones` lists it), which
+  `~/.config/nixctl/config.toml` may change per tone:
+
+  ```toml
+  [ui.colors]
+  danger = "#ff3b30"   # #rrggbb; anything else is ignored
+  ```
+
+  Tones: danger `none→ok`, `low→warning`, `high→danger`; warnings `none|low→warning`,
+  `high→danger`; choices `none→neutral`; levels `ok→ok`, `info→info`, `warn→warning`,
+  `error→danger`, `unknown→neutral`; steps `progress`; step states `pending|skipped→
+  neutral`, `running→progress`, `ok→ok`, `failed→danger`. An interface uses
+  `style.color` unless it overrides that **tone** itself (the Noctalia panel: a per-tone
+  table, empty by default, §11); it never decides what is dangerous, only how it looks.
+- Old clients ignore both keys. A client that finds no `actions` (an older nixctl) says
+  so (§11) rather than guessing availability.
+- `tools/make-action-fixtures.py` writes `actions`/`texts` into the status fixtures and
+  `choices`/`danger`/`style` into the plan fixtures from the engine itself; the test
+  suite fails when they are out of date.
+
 ## 6. Stats document (`nixctl stats --json`)
 
 ```json
@@ -232,7 +320,11 @@ Goals: `update` (receive + apply system; the self-correcting path),
   "blockers": [{"code": "dirty_tree", "message": "…", "paths": ["…"],
                 "resolutions": ["commit", "review_dots", "open_terminal"]}],
   "decisions": [{"id": "dots_local", "message": "…", "paths": ["…"],
-                 "options": ["keep", "import"], "default": "keep"}],
+                 "options": ["keep", "import"], "default": "keep",
+                 "choices": [{"id": "keep", "label": "Keep them on this machine", "description": "…",
+                              "danger": "none", "style": {"tone": "neutral", "color": "#8b8d98"}},
+                             {"id": "import", "label": "Import them into the repository", "description": "…",
+                              "danger": "low", "style": {"tone": "warning", "color": "#ffb224"}}]}],
   "steps": [
     {"id": "fetch", "kind": "fetch", "label": "…"},
     {"id": "receive", "kind": "fast_forward", "label": "…", "from": "a1", "to": "b2"},
@@ -242,9 +334,18 @@ Goals: `update` (receive + apply system; the self-correcting path),
     {"id": "switch", "kind": "switch", "label": "…", "privileged": true},
     {"id": "verify", "kind": "verify", "label": "…"}
   ],
-  "warnings": [{"code": "offline", "message": "…"}]
+  "warnings": [{"code": "offline", "message": "…", "danger": "none",
+                "style": {"tone": "warning", "color": "#ffb224"}}]
 }
 ```
+
+`decisions[].choices` names each of `options` (same order) with a localized `label`,
+`description`, `danger` and `style`; interfaces show those instead of the ids.
+`warnings[].danger` (`none|low|high`, §5.1): `clean_no_rollback` and `clean_boot_stale`
+are `high`, deletions (`gc_no_return`, `clean_no_return`) and `reconcile_dirty` `low`.
+Blocker `resolutions` stay ids; their names are `texts.resolutions` (§5.1). Steps that
+count something carry `count` (`commit`: the paths it takes; `publish`'s `push`: the
+commits).
 
 `ok` is `blockers == []`. A run refuses to start when the plan has blockers
 or when a decision has no `--decide` value and no default. A `--decide` naming a
@@ -500,6 +601,16 @@ Entries:
   plan preview and confirmation), *Run* (live steps + log from
   `nixctl watch --current`), *Storage* (disk rings, store size graph,
   generations with sizes, cleanup with the presets of `status.cleanup` or a custom age (`gc --older-than`), optimise), *History* (runs).
+  The panel renders `status.actions` and `texts` (§5.1) and the plan's `choices`: it
+  keeps no goal names, hints, risk table, availability rules or translations of engine
+  codes. Layout is its own (apply is the main button; store goals in *Storage*;
+  `lock-hold`/`lock-release` per input in the versions card; the rest listed in nixctl's
+  order, unavailable ones dimmed with `reason.message`), and so are glyphs. Colours are
+  `style.color` unless `lib/format.luau` `TONE_OVERRIDE` (per tone, a theme role or
+  `#rrggbb`; empty by default) says otherwise. `confirm: "double"` or a plan warning with
+  `danger: "high"` needs a second press of Start. A status without `actions` (an older
+  nixctl; the plugin ships with nixctl, so this only happens with a hand-set `command`)
+  shows "update nixctl" and the terminal button instead of guessing.
 - **control-center shortcut**: shows summary, click opens the panel.
 - Setting `command` (default `"nixctl"`) so development can use
   `tools/fake-nixctl`, which serves `tests/fixtures/*.json`.
@@ -539,7 +650,8 @@ developed against them.
   runtime roots included.
 - `failed` fires when the newest finished run (any goal) failed.
 - Shared catalog keys for interfaces: `state.goal.<goal>`, `state.goal_running.<goal>`,
-  `state.step.<step>`, `state.step_running.<step>`.
+  `state.step.<step>`, `state.step_running.<step>`; interfaces read them already
+  rendered from `status.texts` and `status.actions` (§5.1), not from the catalogs.
 
 ## 14. Storage analysis (`nixctl storage`, owner E)
 

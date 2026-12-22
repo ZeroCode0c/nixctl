@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import sys
 
-from . import authority
+from . import authority, style
 from .common import NixctlError, emit, load_config, t
 
 GOALS = ("update", "sync", "receive", "apply", "apply-home", "publish", "rollback", "gc",
@@ -24,6 +24,35 @@ FETCH_GOALS = {"update", "sync", "receive", "publish"}
 # Goals that push: what they send is evaluated first (SPEC §7 rule 11).
 SEND_GOALS = ("sync", "publish")
 SEND_DECISION = "send_partial"
+
+
+# How much harm a warning announces (none | low | high). A plan with a `high` warning is
+# confirmed twice by every interface, whatever the goal's own `confirm` (SPEC §5.1).
+WARNING_DANGER = {
+    "clean_no_rollback": "high",   # nothing left to roll back to
+    "clean_boot_stale": "high",    # the boot menu would list deleted generations
+    "gc_no_return": "low",
+    "clean_no_return": "low",
+    "reconcile_dirty": "low",
+}
+# The same for each option of a decision (default none).
+CHOICE_DANGER = {
+    ("local_changes", "stash"): "low",
+    ("dots_local", "import"): "low",
+    ("send_partial", "partial"): "low",
+    ("send_partial", "propose"): "low",
+}
+
+
+def choices(decision: dict, config=None) -> list[dict]:
+    """A decision's options as {id, label, description, danger}, localized."""
+    did = decision["id"]
+    vars_ = {"branch": decision.get("branch") or "?", "n": len(decision.get("paths") or [])}
+    return [{"id": opt, "label": t(f"actions.choice.{did}.{opt}", **vars_),
+             "description": t(f"actions.choice_hint.{did}.{opt}", **vars_),
+             "danger": CHOICE_DANGER.get((did, opt), "none"),
+             "style": style.style(style.CHOICE_TONE[CHOICE_DANGER.get((did, opt), "none")], config)}
+            for opt in decision.get("options") or []]
 
 
 def _step(id_: str, kind: str, label: str, **extra) -> dict:
@@ -328,7 +357,9 @@ def make_plan(goal: str, status: dict, config, decisions: dict | None = None, *,
         if is_auth:
             blockers.append(_issue("hold_authority"))
         elif not wanted:
-            blockers.append(_issue("hold_which", paths=list(lock.get("holdable") or [])))
+            holdable = list(lock.get("holdable") or [])
+            # Which input is the caller's to choose; with none to hold there is nothing to do.
+            blockers.append(_issue("hold_which", paths=holdable) if holdable else _issue("nothing_to_hold"))
         else:
             for name in wanted:
                 if name in follow:
@@ -379,7 +410,7 @@ def make_plan(goal: str, status: dict, config, decisions: dict | None = None, *,
         n = len(only) if goal == "commit" and only else len(changes)
         if not is_auth and "flake.lock" in changes and (not only or "flake.lock" in only):
             n -= 1
-        steps.append(_step("commit", "commit", t("actions.step.commit", n=n)))
+        steps.append(_step("commit", "commit", t("actions.step.commit", n=n), count=n))
     if goal == "sync":
         steps.append(_step("rebase", "rebase", t("actions.step.rebase")))
         steps.append(_step("push", "push", t("actions.step.push_sync")))
@@ -405,7 +436,7 @@ def make_plan(goal: str, status: dict, config, decisions: dict | None = None, *,
         steps.append(_step("activate", "activate", t("actions.step.activate")))
         steps.append(_step("verify", "verify", t("actions.step.verify"), target="home"))
     if goal == "publish":
-        steps.append(_step("push", "push", t("actions.step.push", n=ahead)))
+        steps.append(_step("push", "push", t("actions.step.push", n=ahead), count=ahead))
     if goal == "rollback":
         steps.append(_step("rollback", "rollback", t("actions.step.rollback")))
         steps.append(_step("verify", "verify", t("actions.step.verify"), target="system"))
@@ -462,6 +493,12 @@ def make_plan(goal: str, status: dict, config, decisions: dict | None = None, *,
                                                      options=", ".join(known[did]["options"])))
         known[did]["chosen"] = option
 
+    for d in plan_decisions:
+        d["choices"] = choices(d, config)
+    for w in warnings:
+        w["danger"] = WARNING_DANGER.get(w["code"], "none")
+        w["style"] = style.style(style.WARNING_TONE[w["danger"]], config)
+
     out = {
         "schema": 1, "goal": goal, "host": host, "ok": not blockers,
         "blockers": blockers, "decisions": plan_decisions, "steps": steps, "warnings": warnings,
@@ -517,6 +554,8 @@ def print_plan(plan: dict, file=sys.stdout) -> None:
         chosen_ = d.get("chosen", d["default"])
         print(f"  ? {d['message']} [{'/'.join(d['options'])}] → {chosen_ if chosen_ is not None else '?'}",
               file=file)
+        for c in d.get("choices") or []:
+            print(f"      {c['id']}: {c['label']}", file=file)
         if d["id"] == SEND_DECISION:
             continue  # the message already lists what goes and what stays
         for p in d.get("paths") or []:

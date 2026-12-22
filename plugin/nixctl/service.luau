@@ -101,7 +101,8 @@ local function notifyRunEnd()
   if noctalia.getConfig("notify_runs") == false then
     return
   end
-  local goal = fmt.goalLabel(run.goal)
+  local st = noctalia.state.get("status")
+  local goal = fmt.goalLabel(run.goal, type(st) == "table" and st.doc or nil)
   local opts = {
     actions = { { id = "show", label = noctalia.tr("notify.show") } },
     onAction = "onNotifyAction",

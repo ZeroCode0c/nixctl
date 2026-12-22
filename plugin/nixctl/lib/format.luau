@@ -79,14 +79,36 @@ function M.duration(s)
   return string.format("%dh %02dm", math.floor(s / 3600), math.floor(s % 3600 / 60))
 end
 
-M.LEVEL_COLOR = {
-  ok = "on_surface",
-  info = "primary",
-  warn = "tertiary",
-  error = "error",
-  unknown = "on_surface_variant",
-}
+-- Colours are nixctl's suggestion (`style: {tone, color}` on actions, choices, warnings,
+-- levels and steps, SPEC §5.1). The panel uses `style.color` unless this table overrides
+-- the tone: a theme role ("error", "primary/0.8") or a hex colour per tone, e.g.
+--   M.TONE_OVERRIDE = { danger = "error", ok = "primary" }
+-- Empty by default, so what nixctl suggests (and its config.toml [ui.colors]) is what shows.
+M.TONE_OVERRIDE = {}
 
+-- Only for documents without styles (an older nixctl) or a missing tone.
+local FALLBACK = "on_surface_variant"
+
+function M.styleColor(style, fallback)
+  if type(style) ~= "table" then
+    return fallback or FALLBACK
+  end
+  local override = type(style.tone) == "string" and M.TONE_OVERRIDE[style.tone] or nil
+  if type(override) == "string" and override ~= "" then
+    return override
+  end
+  if type(style.color) == "string" and string.match(style.color, "^#%x%x%x%x%x%x$") then
+    return style.color
+  end
+  return fallback or FALLBACK
+end
+
+-- The engine's names and styles for its codes (status.texts), or {} with an older nixctl.
+function M.texts(doc)
+  return type(doc) == "table" and type(doc.texts) == "table" and doc.texts or {}
+end
+
+-- Glyphs are the panel's own: one per level, step state and danger.
 M.LEVEL_GLYPH = {
   ok = "circle-check",
   info = "info-circle",
@@ -103,20 +125,40 @@ M.STEP_GLYPH = {
   skipped = "circle-dot",
 }
 
-M.STEP_COLOR = {
-  pending = "on_surface_variant",
-  running = "primary",
-  ok = "primary",
-  failed = "error",
-  skipped = "on_surface_variant",
-}
+M.DANGER_GLYPH = { none = "shield-check", low = "alert-triangle", high = "alert-octagon" }
 
-function M.levelColor(level)
-  return M.LEVEL_COLOR[level or "unknown"] or M.LEVEL_COLOR.unknown
+local function entry(doc, group, code)
+  local t = M.texts(doc)[group]
+  return type(t) == "table" and type(code) == "string" and t[code] or nil
+end
+
+function M.levelColor(level, doc)
+  local e = entry(doc, "levels", level or "unknown")
+  return M.styleColor(e and e.style)
 end
 
 function M.levelGlyph(level)
   return M.LEVEL_GLYPH[level or "unknown"] or M.LEVEL_GLYPH.unknown
+end
+
+function M.stepColor(state, doc)
+  local e = entry(doc, "step_states", state or "pending")
+  return M.styleColor(e and e.style)
+end
+
+-- A level's name: the engine's (texts.levels), else the plugin's own word for "unknown".
+function M.levelLabel(level, doc)
+  local e = entry(doc, "levels", level or "unknown")
+  return e and type(e.label) == "string" and e.label or nil
+end
+
+function M.dangerLabel(danger, doc)
+  local e = entry(doc, "dangers", danger)
+  return e and e.label or tostring(danger or "")
+end
+
+function M.resolutionLabel(id, doc)
+  return entry(doc, "resolutions", id) or tostring(id)
 end
 
 -- Scale numbers into 0..1 for ui.graph, with a margin so a flat series is visible.
@@ -141,35 +183,30 @@ function M.normalize(values)
   return out
 end
 
--- How much a goal can change, for ordering and colouring the actions (see the panel).
---   low     only your user, or only the repository (nothing is applied)
---   medium  builds and activates the system, or brings big changes to the next apply
---   high    reaches the other machines (push) or switches the system at once (rollback)
-M.GOAL_RISK = {
-  ["apply-home"] = "low",
-  receive = "low",
-  apply = "medium",
-  update = "medium",
-  ["flake-update"] = "medium",
-  ["lock-reset"] = "medium",
-  ["lock-hold"] = "low",
-  ["lock-release"] = "medium",
-  commit = "low",
-  sync = "high",
-  publish = "high",
-  rollback = "high",
-  gc = "high",
-  optimise = "low",
-  clean = "high",
-}
-M.RISK_COLOR = { low = "primary", medium = "tertiary", high = "error" }
-M.RISK_GLYPH = { low = "shield-check", medium = "alert-triangle", high = "alert-octagon" }
+-- The actions nixctl offers (status.actions, SPEC §5.1), or nil with an older nixctl.
+function M.actions(doc)
+  if type(doc) == "table" and type(doc.actions) == "table" then
+    return doc.actions
+  end
+  return nil
+end
 
-function M.goalLabel(goal)
+function M.action(doc, goal)
+  for _, a in ipairs(M.actions(doc) or {}) do
+    if type(a) == "table" and a.id == goal then
+      return a
+    end
+  end
+  return nil
+end
+
+-- A goal's name is nixctl's (its action label); the id when nixctl does not say.
+function M.goalLabel(goal, doc)
   if type(goal) ~= "string" then
     return "—"
   end
-  return noctalia.tr("goal." .. goal)
+  local a = M.action(doc, goal)
+  return a and type(a.label) == "string" and a.label or goal
 end
 
 -- A status as the entries share it: { doc = <status document>|nil, error = {code,message}|nil }.
@@ -182,7 +219,7 @@ function M.summary(status)
   end
   local s = status.doc and status.doc.summary
   if type(s) ~= "table" then
-    return { level = "unknown", message = noctalia.tr("level.unknown"), badge = nil, code = "unknown" }
+    return { level = "unknown", message = M.levelLabel("unknown", status.doc) or noctalia.tr("level.unknown"), badge = nil, code = "unknown" }
   end
   return s
 end

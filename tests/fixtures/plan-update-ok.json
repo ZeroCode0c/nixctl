@@ -15,7 +15,29 @@
         "keep",
         "import"
       ],
-      "default": "keep"
+      "default": "keep",
+      "choices": [
+        {
+          "id": "keep",
+          "label": "Keep them on this machine",
+          "description": "The dotfiles changed here stay as they are and are not sent",
+          "danger": "none",
+          "style": {
+            "tone": "neutral",
+            "color": "#8b8d98"
+          }
+        },
+        {
+          "id": "import",
+          "label": "Import them into the repository",
+          "description": "The repository copy takes this machine's version (commit it to send it)",
+          "danger": "low",
+          "style": {
+            "tone": "warning",
+            "color": "#ffb224"
+          }
+        }
+      ]
     }
   ],
   "steps": [

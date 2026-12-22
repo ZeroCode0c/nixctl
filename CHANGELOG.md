@@ -7,6 +7,11 @@ All notable changes are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Actions catalog (SPEC §5.1): `status --json` has `actions`, one entry per goal in nixctl's order with its localized `label`/`description`, `group`, `danger` (`none|low|high`), `needs_password`, `confirm` (`simple|double`), `available` and `reason` (`{code, message}`), `badge` and `variant` (`flake-update`: `repo|local`). Each entry is the goal's own plan computed without the costly facts, so interfaces stop copying the planner's rules. `texts` names the engine's codes (levels, steps, step states, resolutions, dangers).
+- Plans: `decisions[].choices` (`{id, label, description, danger, style}`) and `warnings[].danger`; a plan with a `high` warning is confirmed twice. Steps that count carry `count`.
+- Suggested colours: actions, choices, warnings, levels and steps carry `style: {tone, color}` from one palette (`nixctl_lib/style.py`), configurable per tone in `config.toml` `[ui.colors]`; interfaces may override a tone.
+- `lock-hold` with nothing holdable blocks with `nothing_to_hold`; the CLI lists each decision option with its name.
+- `tools/make-action-fixtures.py` keeps the fixtures' engine-described parts in sync (checked by the tests).
 - Cleanup presets, one list for every interface: `clean --preset [NAME]` (`recommended`, the default: keep the newest `gc_keep` (5) generations and those younger than `gc_older_than_days`, boot entries, collect; `deep`; `garbage`), listed localized in `status --json` (`cleanup`) and in the plan of `gc`/`clean` (`presets`, `preset`). New config key `gc_keep`.
 - Every cleanup that deletes generations warns that they cannot be rolled back to (`clean_no_return`, `gc_no_return`; `gc --keep-current` warns `clean_no_rollback`).
 - Partial sends (SPEC §7 rule 11): before `sync`/`publish` push, every machine's system and Home Manager configuration and Ariadne's `check` are evaluated in a temporary worktree with what would be sent. If something breaks (or, off the authority, is shared), the plan asks, file by file and with the error: send the part that evaluates (`partial`), also propose the held part on `proposals/<host>` (`propose`), or keep everything here (`keep_local`). Outgoing commits are never rewritten: the largest prefix that evaluates is what can go. `--no-check` skips it.
@@ -16,6 +21,7 @@ All notable changes are documented here. The format follows
 - `commit --only PATH` (repeatable): commit just those paths, whatever else is staged.
 
 ### Changed
+- Plugin: goals, their names, hints, availability, badges, danger, decision options, resolutions and level names come from nixctl (`status.actions`, `texts`, plan `choices`); `GOAL_RISK` and those translations are gone. Colours are nixctl's suggestion (`style.color`) unless `fmt.TONE_OVERRIDE` overrides a tone. Unavailable actions are shown disabled with nixctl's reason; sync, publish, rollback and plans with high-danger warnings need a second press. With a nixctl older than the catalog the Status tab asks to update nixctl instead of guessing.
 - `config.toml` is the only place the host profile lives: an older menu's `~/.config/nix-menu/host` is moved into it once (renamed `host.migrated`).
 - Plugin: the panel is titled «Estado de Nix» / "Nix status" (ids unchanged); cleanup offers nixctl's presets or a custom age; the plan is asked again when a decision changes; commit is not offered when only the repo's `flake.lock` changed off the authority; texts for the `watch` and `receive` resolutions.
 - Off the authority, `flake-update` no longer stops with `lock_authority`: it updates this machine's own lock.

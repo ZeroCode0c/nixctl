@@ -44,7 +44,39 @@
           "message": "sets/base.toml: shared: only laptop"
         }
       ],
-      "fingerprint": "0123456789abcdef0123456789abcdef"
+      "fingerprint": "0123456789abcdef0123456789abcdef",
+      "choices": [
+        {
+          "id": "partial",
+          "label": "Send the partial changes",
+          "description": "Commits and sends only what goes; the rest stays here",
+          "danger": "low",
+          "style": {
+            "tone": "warning",
+            "color": "#ffb224"
+          }
+        },
+        {
+          "id": "propose",
+          "label": "Send them and propose the rest",
+          "description": "As partial, then the held part goes to the branch proposals/desktop for review",
+          "danger": "low",
+          "style": {
+            "tone": "warning",
+            "color": "#ffb224"
+          }
+        },
+        {
+          "id": "keep_local",
+          "label": "Send nothing, keep everything here",
+          "description": "Nothing is committed, rebased or pushed",
+          "danger": "none",
+          "style": {
+            "tone": "neutral",
+            "color": "#8b8d98"
+          }
+        }
+      ]
     }
   ],
   "steps": [

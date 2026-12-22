@@ -69,6 +69,7 @@ class Config:
     gc_older_than_days: int
     authority: dict | None = None  # authority.load(repo)
     gc_keep: int = 5  # the cleanup presets keep at least this many generations (clean.presets)
+    ui_colors: dict | None = None  # [ui.colors] tone = "#rrggbb": nixctl's suggested colours (style.py)
 
 
 def _read_toml(path: Path) -> dict:
@@ -109,7 +110,14 @@ def load_config() -> Config:
         gc_older_than_days=int(data.get("gc_older_than_days", 14)),
         authority=_authority(repo),
         gc_keep=int(data.get("gc_keep", 5)),
+        ui_colors=_ui_colors(data),
     )
+
+
+def _ui_colors(data: dict) -> dict | None:
+    ui = data.get("ui")
+    colors = ui.get("colors") if isinstance(ui, dict) else None
+    return dict(colors) if isinstance(colors, dict) else None
 
 
 def _migrate_legacy_host() -> str | None:

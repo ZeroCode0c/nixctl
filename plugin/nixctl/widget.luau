@@ -27,7 +27,7 @@ local function tooltipRows(summary)
   end
   if running() and type(run) == "table" then
     local step = run.current and run.current or "…"
-    table.insert(rows, { fmt.goalLabel(run.goal), tostring(step) })
+    table.insert(rows, { fmt.goalLabel(run.goal, doc), tostring(step) })
   elseif type(status) == "table" and status.error and status.error.detail then
     table.insert(rows, { "", status.error.detail })
   end
@@ -37,7 +37,9 @@ end
 local function render()
   local summary = fmt.summary(status)
   local busy = running()
-  local color = busy and "primary" or fmt.levelColor(summary.level)
+  local doc = type(status) == "table" and status.doc or nil
+  -- nixctl's suggested colours (texts.levels / texts.step_states), unless fmt.TONE_OVERRIDE says otherwise.
+  local color = busy and fmt.stepColor("running", doc) or fmt.levelColor(summary.level, doc)
   local children = {
     ui.glyph({
       name = busy and "loader-2" or "snowflake",

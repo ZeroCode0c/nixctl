@@ -166,5 +166,594 @@
         }
       }
     ]
+  },
+  "actions": [
+    {
+      "id": "apply",
+      "label": "Apply system",
+      "description": "Builds and activates what this machine's repository has now",
+      "group": "system",
+      "danger": "low",
+      "needs_password": true,
+      "confirm": "simple",
+      "available": false,
+      "reason": {
+        "code": "dots_conflict",
+        "message": "A dotfile changed both here and in the repo: review it first."
+      },
+      "badge": null,
+      "variant": null,
+      "style": {
+        "tone": "warning",
+        "color": "#ffb224"
+      }
+    },
+    {
+      "id": "apply-home",
+      "label": "Apply Home Manager only",
+      "description": "Only your user configuration; the system does not change",
+      "group": "system",
+      "danger": "low",
+      "needs_password": false,
+      "confirm": "simple",
+      "available": false,
+      "reason": {
+        "code": "dots_conflict",
+        "message": "A dotfile changed both here and in the repo: review it first."
+      },
+      "badge": null,
+      "variant": null,
+      "style": {
+        "tone": "warning",
+        "color": "#ffb224"
+      }
+    },
+    {
+      "id": "update",
+      "label": "Receive from GitHub and apply",
+      "description": "Receives the new commits from GitHub, then builds and activates the system",
+      "group": "system",
+      "danger": "low",
+      "needs_password": true,
+      "confirm": "simple",
+      "available": false,
+      "reason": {
+        "code": "dots_conflict",
+        "message": "A dotfile changed both here and in the repo: review it first."
+      },
+      "badge": {
+        "count": 2,
+        "text": "2 new"
+      },
+      "variant": null,
+      "style": {
+        "tone": "warning",
+        "color": "#ffb224"
+      }
+    },
+    {
+      "id": "rollback",
+      "label": "Go back to the previous generation",
+      "description": "Activates the previous system generation right away",
+      "group": "system",
+      "danger": "high",
+      "needs_password": true,
+      "confirm": "double",
+      "available": true,
+      "reason": null,
+      "badge": null,
+      "variant": null,
+      "style": {
+        "tone": "danger",
+        "color": "#e5484d"
+      }
+    },
+    {
+      "id": "receive",
+      "label": "Receive changes from GitHub",
+      "description": "Brings the repository up to date with GitHub (your commits go on top); applies nothing",
+      "group": "repo",
+      "danger": "low",
+      "needs_password": false,
+      "confirm": "simple",
+      "available": true,
+      "reason": null,
+      "badge": {
+        "count": 2,
+        "text": "2 new"
+      },
+      "variant": null,
+      "style": {
+        "tone": "warning",
+        "color": "#ffb224"
+      }
+    },
+    {
+      "id": "commit",
+      "label": "Save in a commit",
+      "description": "Commits what is pending on this machine; sends nothing and applies nothing",
+      "group": "repo",
+      "danger": "none",
+      "needs_password": false,
+      "confirm": "simple",
+      "available": false,
+      "reason": {
+        "code": "nothing_to_commit",
+        "message": "There are no uncommitted changes."
+      },
+      "badge": null,
+      "variant": null,
+      "style": {
+        "tone": "ok",
+        "color": "#30a46c"
+      }
+    },
+    {
+      "id": "sync",
+      "label": "Save and send to GitHub",
+      "description": "Commits what is pending, puts it on top of GitHub and sends it: it reaches the other machines",
+      "group": "repo",
+      "danger": "high",
+      "needs_password": false,
+      "confirm": "double",
+      "available": true,
+      "reason": null,
+      "badge": null,
+      "variant": null,
+      "style": {
+        "tone": "danger",
+        "color": "#e5484d"
+      }
+    },
+    {
+      "id": "publish",
+      "label": "Send commits to GitHub",
+      "description": "Sends the local commits to GitHub: they reach the other machines",
+      "group": "repo",
+      "danger": "high",
+      "needs_password": false,
+      "confirm": "double",
+      "available": false,
+      "reason": {
+        "code": "behind",
+        "message": "2 commits to receive first."
+      },
+      "badge": null,
+      "variant": null,
+      "style": {
+        "tone": "danger",
+        "color": "#e5484d"
+      }
+    },
+    {
+      "id": "flake-update",
+      "label": "Update versions (the repo's flake.lock)",
+      "description": "Renews nixpkgs and the other inputs in the repo's flake.lock (the factory lock every machine gets); applies nothing",
+      "group": "lock",
+      "danger": "low",
+      "needs_password": false,
+      "confirm": "simple",
+      "available": true,
+      "reason": null,
+      "badge": null,
+      "variant": "repo",
+      "style": {
+        "tone": "warning",
+        "color": "#ffb224"
+      }
+    },
+    {
+      "id": "lock-hold",
+      "label": "Hold an input",
+      "description": "Keeps an input at the version this machine uses now, whatever comes (an exception)",
+      "group": "lock",
+      "danger": "none",
+      "needs_password": false,
+      "confirm": "simple",
+      "available": false,
+      "reason": {
+        "code": "hold_authority",
+        "message": "The authority holds nothing: its versions are the factory lock itself (change that instead)."
+      },
+      "badge": null,
+      "variant": null,
+      "style": {
+        "tone": "ok",
+        "color": "#30a46c"
+      }
+    },
+    {
+      "id": "lock-release",
+      "label": "Release held inputs",
+      "description": "Lets the held inputs move again",
+      "group": "lock",
+      "danger": "low",
+      "needs_password": false,
+      "confirm": "simple",
+      "available": false,
+      "reason": {
+        "code": "no_holds",
+        "message": "This machine holds no input."
+      },
+      "badge": null,
+      "variant": null,
+      "style": {
+        "tone": "warning",
+        "color": "#ffb224"
+      }
+    },
+    {
+      "id": "lock-reset",
+      "label": "Return to the factory lock",
+      "description": "Uses the repo's lock again (the factory versions); held inputs stay as they are",
+      "group": "lock",
+      "danger": "low",
+      "needs_password": false,
+      "confirm": "simple",
+      "available": false,
+      "reason": {
+        "code": "no_local_lock",
+        "message": "This machine has no lock of its own: it already uses the factory lock."
+      },
+      "badge": null,
+      "variant": null,
+      "style": {
+        "tone": "warning",
+        "color": "#ffb224"
+      }
+    },
+    {
+      "id": "optimise",
+      "label": "Optimise the store",
+      "description": "Deduplicates the Nix store",
+      "group": "store",
+      "danger": "none",
+      "needs_password": true,
+      "confirm": "simple",
+      "available": true,
+      "reason": null,
+      "badge": null,
+      "variant": null,
+      "style": {
+        "tone": "ok",
+        "color": "#30a46c"
+      }
+    },
+    {
+      "id": "gc",
+      "label": "Delete old generations",
+      "description": "Deletes system generations older than the configured age, then collects the garbage",
+      "group": "store",
+      "danger": "high",
+      "needs_password": true,
+      "confirm": "simple",
+      "available": true,
+      "reason": null,
+      "badge": null,
+      "variant": null,
+      "style": {
+        "tone": "danger",
+        "color": "#e5484d"
+      }
+    },
+    {
+      "id": "clean",
+      "label": "Clean old generations",
+      "description": "Deletes the generations a preset or you choose, step by step; shows what goes before asking",
+      "group": "store",
+      "danger": "high",
+      "needs_password": true,
+      "confirm": "simple",
+      "available": true,
+      "reason": null,
+      "badge": null,
+      "variant": null,
+      "style": {
+        "tone": "danger",
+        "color": "#e5484d"
+      }
+    }
+  ],
+  "texts": {
+    "levels": {
+      "ok": {
+        "label": "Up to date",
+        "style": {
+          "tone": "ok",
+          "color": "#30a46c"
+        }
+      },
+      "info": {
+        "label": "Information",
+        "style": {
+          "tone": "info",
+          "color": "#0090ff"
+        }
+      },
+      "warn": {
+        "label": "Needs attention",
+        "style": {
+          "tone": "warning",
+          "color": "#ffb224"
+        }
+      },
+      "error": {
+        "label": "Problem",
+        "style": {
+          "tone": "danger",
+          "color": "#e5484d"
+        }
+      },
+      "unknown": {
+        "label": "Unknown",
+        "style": {
+          "tone": "neutral",
+          "color": "#8b8d98"
+        }
+      }
+    },
+    "steps": {
+      "none": {
+        "label": "starting",
+        "running": "starting",
+        "style": {
+          "tone": "progress",
+          "color": "#12a594"
+        }
+      },
+      "fetch": {
+        "label": "checking GitHub",
+        "running": "checking GitHub",
+        "style": {
+          "tone": "progress",
+          "color": "#12a594"
+        }
+      },
+      "send_check": {
+        "label": "evaluating what is sent",
+        "running": "evaluating every machine with what is sent",
+        "style": {
+          "tone": "progress",
+          "color": "#12a594"
+        }
+      },
+      "commit": {
+        "label": "committing",
+        "running": "committing",
+        "style": {
+          "tone": "progress",
+          "color": "#12a594"
+        }
+      },
+      "rebase": {
+        "label": "putting the commits on top of GitHub",
+        "running": "putting the commits on top of GitHub",
+        "style": {
+          "tone": "progress",
+          "color": "#12a594"
+        }
+      },
+      "push": {
+        "label": "sending to GitHub",
+        "running": "sending to GitHub",
+        "style": {
+          "tone": "progress",
+          "color": "#12a594"
+        }
+      },
+      "receive": {
+        "label": "receiving commits",
+        "running": "receiving commits",
+        "style": {
+          "tone": "progress",
+          "color": "#12a594"
+        }
+      },
+      "reload": {
+        "label": "reloading",
+        "running": "reloading",
+        "style": {
+          "tone": "progress",
+          "color": "#12a594"
+        }
+      },
+      "dots": {
+        "label": "syncing dotfiles",
+        "running": "syncing dotfiles",
+        "style": {
+          "tone": "progress",
+          "color": "#12a594"
+        }
+      },
+      "build": {
+        "label": "building",
+        "running": "building the system",
+        "style": {
+          "tone": "progress",
+          "color": "#12a594"
+        }
+      },
+      "switch": {
+        "label": "activating",
+        "running": "activating the new generation",
+        "style": {
+          "tone": "progress",
+          "color": "#12a594"
+        }
+      },
+      "activate": {
+        "label": "activating Home Manager",
+        "running": "activating Home Manager",
+        "style": {
+          "tone": "progress",
+          "color": "#12a594"
+        }
+      },
+      "verify": {
+        "label": "checking services",
+        "running": "checking services",
+        "style": {
+          "tone": "progress",
+          "color": "#12a594"
+        }
+      },
+      "rollback": {
+        "label": "going back to the previous generation",
+        "running": "restoring the previous generation",
+        "style": {
+          "tone": "progress",
+          "color": "#12a594"
+        }
+      },
+      "gc": {
+        "label": "deleting old generations",
+        "running": "deleting generations and paths",
+        "style": {
+          "tone": "progress",
+          "color": "#12a594"
+        }
+      },
+      "generations": {
+        "label": "deleting generations",
+        "running": "deleting generations",
+        "style": {
+          "tone": "progress",
+          "color": "#12a594"
+        }
+      },
+      "bootloader": {
+        "label": "updating the boot menu",
+        "running": "updating the boot menu",
+        "style": {
+          "tone": "progress",
+          "color": "#12a594"
+        }
+      },
+      "collect": {
+        "label": "collecting the garbage",
+        "running": "removing unreferenced paths",
+        "style": {
+          "tone": "progress",
+          "color": "#12a594"
+        }
+      },
+      "optimise": {
+        "label": "optimising the store",
+        "running": "optimising the store",
+        "style": {
+          "tone": "progress",
+          "color": "#12a594"
+        }
+      },
+      "flake_update": {
+        "label": "updating the inputs",
+        "running": "updating the flake inputs",
+        "style": {
+          "tone": "progress",
+          "color": "#12a594"
+        }
+      },
+      "lock_reset": {
+        "label": "returning to the factory lock",
+        "running": "returning to the factory lock",
+        "style": {
+          "tone": "progress",
+          "color": "#12a594"
+        }
+      },
+      "lock_hold": {
+        "label": "holding the input",
+        "running": "holding the input",
+        "style": {
+          "tone": "progress",
+          "color": "#12a594"
+        }
+      },
+      "lock_release": {
+        "label": "releasing the inputs",
+        "running": "releasing the inputs",
+        "style": {
+          "tone": "progress",
+          "color": "#12a594"
+        }
+      }
+    },
+    "step_states": {
+      "pending": {
+        "label": "pending",
+        "style": {
+          "tone": "neutral",
+          "color": "#8b8d98"
+        }
+      },
+      "running": {
+        "label": "running",
+        "style": {
+          "tone": "progress",
+          "color": "#12a594"
+        }
+      },
+      "ok": {
+        "label": "done",
+        "style": {
+          "tone": "ok",
+          "color": "#30a46c"
+        }
+      },
+      "failed": {
+        "label": "failed",
+        "style": {
+          "tone": "danger",
+          "color": "#e5484d"
+        }
+      },
+      "skipped": {
+        "label": "skipped",
+        "style": {
+          "tone": "neutral",
+          "color": "#8b8d98"
+        }
+      }
+    },
+    "resolutions": {
+      "watch": "follow the run in progress",
+      "receive": "receive the changes from GitHub first",
+      "commit": "commit your changes",
+      "sync": "sync first",
+      "review_dots": "review the dotfiles",
+      "open_terminal": "open a terminal",
+      "choose_host": "choose a host profile"
+    },
+    "dangers": {
+      "none": {
+        "label": "No risk",
+        "style": {
+          "tone": "ok",
+          "color": "#30a46c"
+        }
+      },
+      "low": {
+        "label": "Low risk",
+        "style": {
+          "tone": "warning",
+          "color": "#ffb224"
+        }
+      },
+      "high": {
+        "label": "High risk",
+        "style": {
+          "tone": "danger",
+          "color": "#e5484d"
+        }
+      }
+    },
+    "tones": {
+      "neutral": "#8b8d98",
+      "info": "#0090ff",
+      "ok": "#30a46c",
+      "warning": "#ffb224",
+      "danger": "#e5484d",
+      "progress": "#12a594"
+    }
   }
 }

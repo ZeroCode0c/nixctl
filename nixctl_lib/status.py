@@ -5,6 +5,7 @@ section's keys as null plus an "error", never the whole document."""
 from __future__ import annotations
 
 from . import __version__
+from . import catalog
 from .clean import presets as clean_presets
 from .flakelock import state as lock_state
 from .common import emit, load_config, now, run, t
@@ -146,6 +147,9 @@ def status_document(do_fetch: bool = False) -> dict:
         "cleanup": _section("cleanup", clean_presets, config),
     }
     doc["summary"] = summarize(doc)
+    # What this machine offers now and the names of the engine's codes (SPEC §5.1).
+    doc["actions"] = catalog.actions(doc, config)
+    doc["texts"] = catalog.texts(config)
     return doc
 
 

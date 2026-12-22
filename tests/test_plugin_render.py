@@ -113,12 +113,14 @@ def flatten(d, prefix=""):
     return out
 
 
-def inline_requires(path: Path) -> str:
+def inline_requires(path: Path, patch=None) -> str:
     text = path.read_text(encoding="utf-8")
+    if patch and patch[0] in text:  # (old, new): a one-off edit of the sources, for overrides
+        text = text.replace(patch[0], patch[1])
 
     def repl(m):
         target = (path.parent / m.group(1)).resolve()
-        return "(function()\n" + inline_requires(target) + "\nend)()"
+        return "(function()\n" + inline_requires(target, patch) + "\nend)()"
 
     return re.sub(r'require\("(\.\.?/[^"]+\.luau)"\)', repl, text)
 
@@ -142,6 +144,7 @@ CANNED = [
     ["run", "update", "--json", "--yes", "--host", "desktop", "--decide", "dots_local=keep"],
     ["run", "clean", "--json", "--yes", "--preset", "deep", "--host", "desktop"],
     ["run", "gc", "--json", "--yes", "--older-than", "3", "--host", "desktop"],
+    ["run", "sync", "--json", "--yes", "--host", "desktop"],
 ]
 
 
@@ -150,7 +153,7 @@ BASE_CONFIG = {'command': 'nixctl', 'poll_seconds': 60, 'fetch_minutes': 15, 'no
 
 
 def run_entry(tmp_path, entry: str, script: str, scenario="behind", lang="es", stream_fixture=None,
-              error=False, missing=False, config=None, prelude=""):
+              error=False, missing=False, config=None, prelude="", patch=None):
     env = dict(os.environ, NIXCTL_FAKE_STATUS=scenario, NIXCTL_FAKE_DELAY="0",
                NIXCTL_FAKE_STATE=tempfile.mkdtemp(dir=tmp_path))
     if error:
@@ -180,7 +183,7 @@ def run_entry(tmp_path, entry: str, script: str, scenario="behind", lang="es", s
         prelude,
         f"setTranslations({lua_value(translations)})",
         "do",
-        inline_requires(PLUGIN / entry),
+        inline_requires(PLUGIN / entry, patch),
         "end",
         "drain()",
         script,
@@ -477,9 +480,10 @@ def test_failed_run_notification_offers_copy(tmp_path):
     """, stream_fixture="run-failed.ndjson")
 
 
-def test_actions_start_with_apply_and_go_from_least_to_most_risky(tmp_path):
+def test_actions_are_nixctls_list_in_its_order(tmp_path):
     run_entry(tmp_path, "panel.luau", """
-      noctalia.state.set("status", { doc = decodeJson(RESPONSES["--lang es status --json --no-fetch"].stdout) })
+      local d = decodeJson(RESPONSES["--lang es status --json --no-fetch"].stdout)
+      noctalia.state.set("status", { doc = d })
       onOpen(nil); drain()
       local order, primary = {}, nil
       local function walk(node)
@@ -496,27 +500,107 @@ def test_actions_start_with_apply_and_go_from_least_to_most_risky(tmp_path):
       end
       walk(OBS.tree)
       expect(primary == "primary", "Apply system is the highlighted action")
-      expect(table.concat(order, ",") == "apply,apply-home,receive,commit,update,flake-update,sync,rollback",
+      -- nixctl's order, without the store goals (Storage tab) and the per-input lock goals.
+      local want = {}
+      for _, a in ipairs(d.actions) do
+        if a.group ~= "store" and a.id ~= "lock-hold" and a.id ~= "lock-release" then table.insert(want, a.id) end
+      end
+      expect(table.concat(order, ",") == table.concat(want, ","), "order: " .. table.concat(order, ","))
+      expect(table.concat(order, ",") == "apply,apply-home,update,rollback,receive,commit,sync,publish,flake-update,lock-reset",
         "order: " .. table.concat(order, ","))
-      expect(hasText("Guardar y subir a GitHub"), "sync says it commits and pushes")
-      expect(hasText("Riesgo alto"), "risk shown")
+      expect(hasText("Guardar y subir a GitHub"), "nixctl's label")
+      expect(hasText("Riesgo alto"), "nixctl's danger name")
+      expect(hasText("2 nuevos"), "nixctl's badge")
     """)
 
 
-def test_commit_is_off_when_only_the_repo_lock_changed_off_the_authority(tmp_path):
-    # nixctl blocks that commit (lock_not_committed): the panel must not offer it.
-    script = FIND + """
+def test_an_unavailable_action_is_disabled_and_says_why(tmp_path):
+    run_entry(tmp_path, "panel.luau", FIND + """
       local d = decodeJson(RESPONSES["--lang es status --json --no-fetch"].stdout)
-      d.repo.dirty = true
-      d.repo.changes = { { path = "flake.lock", status = "M" } }
-      d.lock.updates = UPDATES
+      for _, a in ipairs(d.actions) do
+        if a.id == "commit" then
+          a.available = false
+          a.reason = { code = "lock_not_committed", message = "Solo laptop actualiza el lock de fábrica." }
+        end
+        if a.id == "receive" then a.available = true; a.reason = nil end
+      end
       noctalia.state.set("status", { doc = d })
       onOpen(nil); drain()
-      local row = find("act-commit")
-      expect((row.onClick ~= nil) == WANT, "commit offered: " .. tostring(row.onClick ~= nil))
+      local commit = find("act-commit")
+      expect(commit.onClick == nil and commit.opacity < 1, "commit is disabled")
+      expect(commit.tooltip == "Solo laptop actualiza el lock de fábrica.", "the tooltip is the reason")
+      expect(hasText("→ Solo laptop actualiza el lock de fábrica."), "the reason is shown in the row")
+      expect(find("act-receive").onClick ~= nil, "an available one opens its plan")
+      -- And with the engine's own answer: nothing to commit on this machine.
+      d = decodeJson(RESPONSES["--lang es status --json --no-fetch"].stdout)
+      noctalia.state.set("status", { doc = d }); drain()
+      expect(find("act-commit").onClick == nil and hasText("→ No hay cambios sin commit."), "engine reason shown")
+    """)
+
+
+def test_variant_labels_come_from_nixctl(tmp_path):
+    # Off the authority, "update versions" writes this machine's lock; on it, the repo's.
+    run_entry(tmp_path, "panel.luau", FIND + """
+      noctalia.state.set("status", { doc = decodeJson(RESPONSES["--lang es status --json --no-fetch"].stdout) })
+      onOpen(nil); drain()
+      expect(hasText("Actualizar versiones (este equipo)"), "local variant")
+      expect(not hasText("Actualizar versiones (flake.lock del repo)"), "not the repo one")
+    """, scenario="behind")
+    run_entry(tmp_path, "panel.luau", FIND + """
+      noctalia.state.set("status", { doc = decodeJson(RESPONSES["--lang en status --json --no-fetch"].stdout) })
+      onOpen(nil); drain()
+      expect(hasText("Update versions (the repo's flake.lock)"), "repo variant, in English")
+    """, scenario="up_to_date", lang="en")
+
+
+def test_colours_are_nixctls_unless_the_panel_overrides_a_tone(tmp_path):
+    script = FIND + """
+      local d = decodeJson(RESPONSES["--lang es status --json --no-fetch"].stdout)
+      noctalia.state.set("status", { doc = d })
+      onOpen(nil); drain()
+      local function glyphColor(key)
+        local row
+        local function walk(node)
+          if node.props.key == key then row = node end
+          for _, c in ipairs(node.children) do walk(c) end
+        end
+        walk(OBS.tree)
+        return row.children[1].props.color
+      end
+      expect(glyphColor("act-rollback") == WANT, "rollback glyph: " .. tostring(glyphColor("act-rollback")))
     """
-    run_entry(tmp_path, "panel.luau", 'UPDATES = "local"; WANT = false\n' + script)
-    run_entry(tmp_path, "panel.luau", 'UPDATES = "repo"; WANT = true\n' + script)
+    run_entry(tmp_path, "panel.luau", 'WANT = "#e5484d"\n' + script)
+    run_entry(tmp_path, "panel.luau", 'WANT = "error"\n' + script,
+              prelude="", patch=("M.TONE_OVERRIDE = {}", 'M.TONE_OVERRIDE = { danger = "error" }'))
+
+
+def test_a_dangerous_plan_is_confirmed_twice(tmp_path):
+    run_entry(tmp_path, "panel.luau", FIND + """
+      noctalia.state.set("status", { doc = decodeJson(RESPONSES["--lang es status --json --no-fetch"].stdout) })
+      onOpen(nil); drain()
+      onIpc("plan", "sync"); drain()
+      onIpc("confirm", nil); drain()
+      expect(hasText("Pulsa otra vez para confirmar"), "armed, not started")
+      for _, c in ipairs(CALLS) do expect(c[4] ~= "run", "no run after one press") end
+      onIpc("confirm", nil); drain()
+      local started = false
+      for _, c in ipairs(CALLS) do if c[4] == "run" then started = true end end
+      expect(started, "the second press starts it")
+    """)
+
+
+def test_an_older_nixctl_without_actions_says_update(tmp_path, monkeypatch):
+    monkeypatch.setenv("NIXCTL_FAKE_OLD", "1")
+    run_entry(tmp_path, "panel.luau", FIND + """
+      local d = decodeJson(RESPONSES["--lang es status --json --no-fetch"].stdout)
+      expect(d.actions == nil, "fake serves an old document")
+      noctalia.state.set("status", { doc = d })
+      onOpen(nil); drain()
+      expect(hasText("Este nixctl no describe sus acciones"), "asks to update nixctl")
+      expect(find("goal-apply") == nil and find("act-sync") == nil, "no guessed actions")
+      onIpc("tab", "run"); drain(); onIpc("tab", "storage"); drain(); onIpc("tab", "history"); drain()
+      expect(OBS.renders > 0, "the other tabs still render")
+    """)
 
 
 def test_changing_a_decision_asks_nixctl_for_the_plan_again(tmp_path):

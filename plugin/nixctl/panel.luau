@@ -11,6 +11,8 @@ local fmt = require("./lib/format.luau")
 local report = require("./lib/report.luau")
 
 local TABS = { "status", "run", "storage", "history" }
+-- Goals that need an input name: offered per input in the Versions card.
+local PER_INPUT = { ["lock-hold"] = true, ["lock-release"] = true }
 local LOG_SHOWN = 160
 
 local isOpen = false
@@ -125,6 +127,20 @@ local function runActive()
   end
   local d = doc()
   return d ~= nil and type(d.run) == "table" and d.run.state == "running"
+end
+
+-- What nixctl says about a goal (status.actions, SPEC §5.1): its name, what it does,
+-- whether it can start now and why not. The panel only decides layout, glyphs and
+-- (through fmt.TONE_OVERRIDE) colours; it never works out availability by itself.
+local function actionOf(goal)
+  return fmt.action(doc(), goal)
+end
+
+local function whyNot(a)
+  if type(a) == "table" and a.available == false and type(a.reason) == "table" then
+    return tostring(a.reason.message or a.reason.code or "")
+  end
+  return nil
 end
 
 -- ── data loading ─────────────────────────────────────────────────────────────
@@ -251,7 +267,7 @@ local function choose(id, option)
     return
   end
   plan.choices[id] = option
-  plan.refreshing = true
+  plan.refreshing, plan.armed = true, false
   render()
   requestPlan()
 end
@@ -271,8 +287,28 @@ local function planReady()
   return not runActive()
 end
 
+-- A second, explicit confirmation: the goal asks for it (action.confirm = "double") or
+-- the plan warns of high danger (a cleanup that leaves nothing to roll back to).
+local function needsSecondConfirm()
+  local a = actionOf(plan.goal)
+  if a and a.confirm == "double" then
+    return true
+  end
+  for _, w in ipairs((plan.doc and plan.doc.warnings) or {}) do
+    if type(w) == "table" and w.danger == "high" then
+      return true
+    end
+  end
+  return false
+end
+
 local function startRun()
   if not planReady() then
+    return
+  end
+  if needsSecondConfirm() and not plan.armed then
+    plan.armed = true
+    render()
     return
   end
   local p = plan.doc
@@ -325,7 +361,7 @@ local function hostPicker(rows, picker, pending)
     table.insert(rows, muted(noctalia.tr("plan.loading")))
   elseif not picker.names then
     table.insert(rows, ui.button({
-      key = "load-hosts", text = noctalia.tr("plan.resolution.choose_host"),
+      key = "load-hosts", text = fmt.resolutionLabel("choose_host", doc()),
       onClick = function() loadHosts(picker); render() end,
     }))
   else
@@ -364,30 +400,36 @@ local function hostPicker(rows, picker, pending)
   end
 end
 
-local function goalButton(goal, variant, enabled)
+local function goalButton(goal, variant)
+  local a = actionOf(goal)
   return ui.button({
     key = "goal-" .. goal,
-    text = fmt.goalLabel(goal),
-    tooltip = noctalia.tr("goal_hint." .. goal),
+    text = fmt.goalLabel(goal, doc()),
+    tooltip = whyNot(a) or (a and a.description) or nil,
     variant = variant or "default",
     controlSize = "sm",
-    enabled = enabled ~= false and not runActive(),
+    -- Without a catalog (an older nixctl) the plan alone decides.
+    enabled = (a == nil or a.available ~= false) and not runActive(),
     onClick = function()
       openPlan(goal)
     end,
   })
 end
 
--- One action of the list: risk glyph, name and what it does, a badge, the risk level.
-local function actionRow(action)
-  local goal = action.goal
-  local risk = fmt.GOAL_RISK[goal] or "medium"
-  local color = fmt.RISK_COLOR[risk]
-  local enabled = action.enabled ~= false and not runActive()
-  local hint = action.hint or noctalia.tr("goal_hint." .. goal)
-  local title = { ui.label({ text = action.label or fmt.goalLabel(goal), fontWeight = "bold", color = "on_surface" }) }
-  if action.badge then
-    table.insert(title, ui.label({ text = action.badge, fontSize = 11, color = "primary" }))
+-- One action of the list: danger glyph, name and what it does, its badge, why it cannot
+-- start (when it cannot), the danger level. Everything but the glyph is nixctl's.
+local function actionRow(a)
+  local goal = tostring(a.id)
+  local d = doc()
+  local color = fmt.styleColor(a.style)
+  local why = whyNot(a)
+  local enabled = a.available ~= false and not runActive()
+  local title = { ui.label({ text = tostring(a.label or goal), fontWeight = "bold", color = "on_surface" }) }
+  if type(a.badge) == "table" and a.badge.text then
+    table.insert(title, ui.label({ text = tostring(a.badge.text), fontSize = 11, color = color }))
+  end
+  if a.needs_password then
+    table.insert(title, ui.glyph({ name = "lock", color = "on_surface_variant", size = 12 }))
   end
   return ui.row({
     key = "act-" .. goal,
@@ -397,17 +439,18 @@ local function actionRow(action)
     radius = 10,
     fill = "surface_container_high/0.55",
     opacity = enabled and 1 or 0.45,
-    tooltip = hint,
+    tooltip = why or a.description,
     onClick = enabled and function()
       openPlan(goal)
     end or nil,
   }, {
-    ui.glyph({ name = fmt.RISK_GLYPH[risk], color = color, size = 18 }),
+    ui.glyph({ name = fmt.DANGER_GLYPH[a.danger] or fmt.DANGER_GLYPH.low, color = color, size = 18 }),
     ui.column({ gap = 2, flexGrow = 1 }, {
       ui.row({ gap = 8, align = "center" }, title),
-      muted(hint, { maxLines = 3 }),
+      muted(tostring(a.description or ""), { maxLines = 3 }),
+      why and muted("→ " .. why, { maxLines = 3 }) or nil,
     }),
-    ui.label({ text = noctalia.tr("risk." .. risk), fontSize = 11, color = color }),
+    ui.label({ text = fmt.dangerLabel(a.danger, d), fontSize = 11, color = color }),
   })
 end
 
@@ -448,7 +491,7 @@ local function statusTab()
 
   local s = fmt.summary(status)
   table.insert(out, card({
-    glyphLine(fmt.levelGlyph(s.level), fmt.levelColor(s.level), s.message or "", "on_surface"),
+    glyphLine(fmt.levelGlyph(s.level), fmt.levelColor(s.level, d), s.message or "", "on_surface"),
   }))
 
   -- Machine and repository
@@ -599,9 +642,6 @@ local function statusTab()
     if #(lock.follow_repo or {}) > 0 then
       table.insert(lockRows, muted(noctalia.tr("status.lock_follow", { inputs = table.concat(lock.follow_repo, ", ") })))
     end
-    if lock.mode == "local" or lock.error then
-      table.insert(lockRows, ui.row({ justify = "end" }, { goalButton("lock-reset") }))
-    end
     table.insert(out, card(lockRows))
   end
 
@@ -633,52 +673,46 @@ local function statusTab()
   end
   table.insert(out, card(healthRows))
 
-  -- Actions. The main one is always "Apply system"; the rest are ordered from the least
-  -- to the most risky (fmt.GOAL_RISK), each saying what it does, so the dangerous ones
-  -- (push to the other machines, roll back at once) are never the first thing you see.
-  local behind = remote.behind or 0
-  -- What a commit would take. Off the authority (it updates its own lock) the repo's
-  -- flake.lock is never committed (SPEC §7 rule 10: nixctl blocks `lock_not_committed`).
-  local committable = 0
-  for _, c in ipairs(repo.changes or {}) do
-    if not (lock.updates == "local" and c.path == "flake.lock") then
-      committable += 1
-    end
-  end
-  local pendingCount = committable + (remote.ahead or 0)
+  -- Actions: nixctl's list (status.actions), in its order. "Apply system" is the main
+  -- button; the store goals live in the Storage tab and the per-input lock goals in the
+  -- Versions card, so they are not repeated here.
   table.insert(out, heading(noctalia.tr("status.actions")))
-  table.insert(out, ui.row({ gap = 10, align = "center" }, {
-    ui.button({
-      key = "goal-apply",
-      text = fmt.goalLabel("apply"),
-      glyph = "player-play",
-      tooltip = noctalia.tr("goal_hint.apply"),
-      variant = "primary",
-      enabled = not runActive(),
-      onClick = function()
-        openPlan("apply")
-      end,
-    }),
-    muted(noctalia.tr("goal_hint.apply"), { flexGrow = 1, maxLines = 2 }),
-  }))
+  local actions = fmt.actions(d)
+  if actions == nil then
+    -- An older nixctl does not describe its actions. Its plan would still guard every
+    -- goal, but guessing labels and availability is exactly what the panel stopped doing.
+    table.insert(out, card({
+      glyphLine("alert-triangle", fmt.levelColor("warn", d), noctalia.tr("status.actions_outdated")),
+      ui.row({ justify = "end" }, {
+        ui.button({ text = noctalia.tr("panel.terminal"), glyph = "terminal-2", controlSize = "sm", onClick = "onTerminal" }),
+      }),
+    }))
+    return out
+  end
+  local apply = actionOf("apply")
+  if apply then
+    table.insert(out, ui.row({ gap = 10, align = "center" }, {
+      ui.button({
+        key = "goal-apply",
+        text = tostring(apply.label or "apply"),
+        glyph = "player-play",
+        tooltip = whyNot(apply) or apply.description,
+        variant = "primary",
+        enabled = apply.available ~= false and not runActive(),
+        onClick = function()
+          openPlan("apply")
+        end,
+      }),
+      muted(whyNot(apply) or tostring(apply.description or ""), { flexGrow = 1, maxLines = 2 }),
+    }))
+  end
 
-  table.insert(out, muted(noctalia.tr("risk.heading")))
+  table.insert(out, muted(noctalia.tr("status.more_actions")))
   local rows = {}
-  for _, action in ipairs({
-    { goal = "apply-home" },
-    { goal = "receive", enabled = behind > 0 or (repo.dirty and remote.state == "ok" and (remote.ahead or 0) == 0), badge = behind > 0 and noctalia.trp("risk.new", behind) or nil },
-    { goal = "commit", enabled = committable > 0,
-      badge = committable > 0 and noctalia.trp("risk.pending", committable) or nil },
-    { goal = "update", badge = behind > 0 and noctalia.trp("risk.new", behind) or nil },
-    -- Off the authority, "update versions" writes this machine's own lock, never the repo's.
-    lock.updates == "local" and {
-      goal = "flake-update", label = noctalia.tr("goal.flake-update-local"),
-      hint = noctalia.tr("goal_hint.flake-update-local", { authority = tostring(lock.authority or "?") }),
-    } or { goal = "flake-update" },
-    { goal = "sync", badge = pendingCount > 0 and noctalia.trp("risk.pending", pendingCount) or nil },
-    { goal = "rollback" },
-  }) do
-    table.insert(rows, actionRow(action))
+  for _, a in ipairs(actions) do
+    if type(a) == "table" and a.id ~= "apply" and a.group ~= "store" and not PER_INPUT[a.id] then
+      table.insert(rows, actionRow(a))
+    end
   end
   table.insert(out, card(rows))
   return out
@@ -690,9 +724,9 @@ local function planView()
   local p = plan.doc
   local host = (p and p.host) or (doc() and doc().machine and doc().machine.host) or "—"
   -- A cleanup preset is "clean old generations" with nixctl's name for the preset.
-  local goalText = fmt.goalLabel(plan.goal)
+  local goalText = fmt.goalLabel(plan.goal, doc())
   for _, pr in ipairs((p and p.preset and p.presets) or {}) do
-    if pr.id == p.preset and pr.label then goalText = fmt.goalLabel("gc") .. " · " .. tostring(pr.label) end
+    if pr.id == p.preset and pr.label then goalText = goalText .. " · " .. tostring(pr.label) end
   end
   local out = {
     ui.label({
@@ -726,7 +760,7 @@ local function planView()
         local res = {}
         for _, r in ipairs(b.resolutions or {}) do
           if r ~= "choose_host" then
-            table.insert(res, noctalia.tr("plan.resolution." .. tostring(r)))
+            table.insert(res, fmt.resolutionLabel(tostring(r), doc()))
           end
         end
         if #res > 0 then
@@ -735,7 +769,7 @@ local function planView()
       end
       table.insert(rows, ui.row({ justify = "end" }, {
         copyButton("blockers-" .. tostring(plan.goal), function()
-          local lines = { noctalia.tr("plan.title", { goal = fmt.goalLabel(plan.goal), host = host }) }
+          local lines = { noctalia.tr("plan.title", { goal = goalText, host = host }) }
           for _, b in ipairs(p.blockers) do
             table.insert(lines, `- {b.message or b.code} ({b.code or "?"})`)
             for _, path in ipairs(b.paths or {}) do
@@ -751,8 +785,13 @@ local function planView()
       local rows = { heading(noctalia.tr("plan.decisions")) }
       for _, dec in ipairs(p.decisions) do
         local labels, selected = {}, -1
+        -- nixctl names each option (decisions[].choices); the id if it does not.
+        local names = {}
+        for _, c in ipairs(dec.choices or {}) do
+          if type(c) == "table" and c.id ~= nil then names[c.id] = c.label end
+        end
         for i, opt in ipairs(dec.options or {}) do
-          table.insert(labels, noctalia.tr("plan.option." .. tostring(opt)))
+          table.insert(labels, tostring(names[opt] or opt))
           if plan.choices[dec.id] == opt then
             selected = i - 1
           end
@@ -784,7 +823,8 @@ local function planView()
     if #(p.warnings or {}) > 0 then
       local rows = { heading(noctalia.tr("plan.warnings")) }
       for _, w in ipairs(p.warnings) do
-        table.insert(rows, glyphLine("alert-triangle", "tertiary", tostring(w.message or w.code)))
+        table.insert(rows, glyphLine(w.danger == "high" and "alert-octagon" or "alert-triangle",
+          fmt.styleColor(w.style), tostring(w.message or w.code)))
       end
       table.insert(out, card(rows))
     end
@@ -813,9 +853,9 @@ local function planView()
       render()
     end }),
     ui.button({
-      text = noctalia.tr("plan.confirm"),
+      text = noctalia.tr(plan.armed and "plan.confirm_again" or "plan.confirm"),
       glyph = plan.starting and "loader-2" or "player-play",
-      variant = "primary",
+      variant = plan.armed and "destructive" or "primary",
       enabled = planReady(),
       onClick = startRun,
     }),
@@ -838,18 +878,18 @@ local function runTab()
   end
   local stateText, stateColor, stateGlyph
   if not run.ended then
-    stateText, stateColor, stateGlyph = noctalia.tr("run.running"), "primary", "loader-2"
+    stateText, stateColor, stateGlyph = noctalia.tr("run.running"), fmt.stepColor("running", doc()), "loader-2"
   elseif run.ok then
-    stateText, stateColor, stateGlyph = noctalia.tr("run.ok"), "primary", "circle-check"
+    stateText, stateColor, stateGlyph = noctalia.tr("run.ok"), fmt.stepColor("ok", doc()), "circle-check"
   elseif run.code == "cancelled" then
-    stateText, stateColor, stateGlyph = noctalia.tr("run.cancelled"), "on_surface_variant", "player-stop"
+    stateText, stateColor, stateGlyph = noctalia.tr("run.cancelled"), fmt.stepColor("skipped", doc()), "player-stop"
   else
-    stateText, stateColor, stateGlyph = noctalia.tr("run.failed"), "error", "circle-x"
+    stateText, stateColor, stateGlyph = noctalia.tr("run.failed"), fmt.stepColor("failed", doc()), "circle-x"
   end
   local header = {
     ui.row({ gap = 8, align = "center" }, {
       ui.glyph({ name = stateGlyph, color = stateColor, size = 18 }),
-      ui.label({ text = `{fmt.goalLabel(run.goal)} · {run.host or ""}`, fontWeight = "bold", flexGrow = 1 }),
+      ui.label({ text = `{fmt.goalLabel(run.goal, doc())} · {run.host or ""}`, fontWeight = "bold", flexGrow = 1 }),
       ui.label({ text = stateText, color = stateColor }),
     }),
     muted(tostring(run.id)),
@@ -876,7 +916,7 @@ local function runTab()
   for _, s in ipairs(run.steps or {}) do
     local st = s.state or "pending"
     local children = {
-      ui.glyph({ name = fmt.STEP_GLYPH[st] or "circle", color = fmt.STEP_COLOR[st] or "on_surface_variant", size = 16 }),
+      ui.glyph({ name = fmt.STEP_GLYPH[st] or "circle", color = fmt.stepColor(st, doc()), size = 16 }),
       ui.column({ gap = 2, flexGrow = 1 }, {
         ui.label({ text = tostring(s.label or s.id), color = st == "pending" and "on_surface_variant" or "on_surface" }),
         s.message and muted(tostring(s.message), { maxLines = 12 }) or nil,
@@ -1109,7 +1149,9 @@ local function storageTab()
     }),
     ui.button({
       key = "goal-gc", text = noctalia.tr("storage.gc_review"), variant = "primary",
-      controlSize = "sm", enabled = (not custom or valid) and not runActive(),
+      tooltip = whyNot(actionOf(custom and "gc" or "clean")),
+      controlSize = "sm", enabled = (not custom or valid) and not whyNot(actionOf(custom and "gc" or "clean"))
+        and not runActive(),
       onClick = function()
         if not custom then
           openPlan("clean", { "--preset", chosen.id })
@@ -1119,7 +1161,7 @@ local function storageTab()
       end,
     }),
   }
-  local cleanup = { heading(fmt.goalLabel("gc")), ui.row({ gap = 8, align = "center" }, controls) }
+  local cleanup = { heading(fmt.goalLabel("clean", doc())), ui.row({ gap = 8, align = "center" }, controls) }
   if custom then
     table.insert(cleanup, ui.row({ gap = 8, align = "center" }, {
       ui.input({
@@ -1182,7 +1224,7 @@ local function historyTab()
     local children = {
       ui.row({ gap = 8, align = "center" }, {
         ui.glyph({ name = glyph, color = color, size = 16 }),
-        ui.label({ text = fmt.goalLabel(r.goal), fontWeight = "bold", width = 140 }),
+        ui.label({ text = fmt.goalLabel(r.goal, doc()), fontWeight = "bold", width = 140 }),
         ui.label({ text = tostring(r.host or ""), fontSize = 12, color = "on_surface_variant", width = 50 }),
         ui.label({ text = fmt.when(r.started_at), fontSize = 12, flexGrow = 1 }),
         ui.label({ text = fmt.duration(r.duration_s), fontSize = 12 }),
@@ -1240,7 +1282,7 @@ render = function()
   local d = doc()
   local s = fmt.summary(status)
   local headerChildren = {
-    ui.glyph({ name = "snowflake", color = fmt.levelColor(s.level), size = 20 }),
+    ui.glyph({ name = "snowflake", color = fmt.levelColor(s.level, doc()), size = 20 }),
     ui.column({ gap = 0, flexGrow = 1 }, {
       ui.label({ text = noctalia.tr("panel.title"), fontSize = 16, fontWeight = "bold" }),
       muted(d and d.machine and `{d.machine.hostname or ""} · {d.machine.host or noctalia.tr("status.no_profile")}` or ""),
