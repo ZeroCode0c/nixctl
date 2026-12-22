@@ -34,7 +34,8 @@ STARTUP_GRACE_S = 10
 # Environment the unit needs to behave like the caller (the user manager has its own).
 PASS_ENV = ("PATH", "HOME", "LANG", "LC_ALL", "LC_MESSAGES", "NIXCTL_REPO", "NIX_MENU_REPO",
             "NIXCTL_HOST", "NIXCTL_LANG", "NIXCTL_HELPER", "XDG_CONFIG_HOME", "XDG_STATE_HOME",
-            "XDG_CACHE_HOME", "XDG_RUNTIME_DIR", "SSH_AUTH_SOCK", "NIX_PATH")
+            "XDG_CACHE_HOME", "XDG_RUNTIME_DIR", "SSH_AUTH_SOCK", "NIX_PATH",
+            "NIXCTL_ARIADNE")  # the package's Ariadne: without it a run would look for one on PATH
 
 
 # ── files ────────────────────────────────────────────────────────────────────

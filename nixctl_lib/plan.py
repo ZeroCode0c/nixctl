@@ -323,6 +323,9 @@ def make_plan(goal: str, status: dict, config, decisions: dict | None = None, *,
         if missing:
             blockers.append(_issue("not_changed", paths=missing))
 
+    if goal in ("update", "receive", "sync") and repo.get("replay_pending"):
+        warnings.append(_issue("replay_pending", n=len(repo["replay_pending"])))
+
     # Authority (SPEC §7 rule 9): one machine decides what every machine shares.
     auth = getattr(config, "authority", None)
     me = host or hostname

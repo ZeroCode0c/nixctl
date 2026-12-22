@@ -173,4 +173,11 @@ def repo_state(config=None, do_fetch: bool = False) -> dict:
         "dirty": bool(items),
         "changes": items,
         "remote": remote_state(repo, branch, do_fetch, config.remote_timeout),
+        "replay_pending": _replay_pending(repo),
     }
+
+
+def _replay_pending(repo: Path) -> list[dict]:
+    """Ops a replay left for this machine to decide (SPEC §7 rule 11)."""
+    from .replay import load_pending  # late: replay imports graph, which imports common
+    return load_pending(repo)

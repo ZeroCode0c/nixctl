@@ -347,5 +347,11 @@
   "actions.danger.none": "No risk",
   "actions.danger.low": "Low risk",
   "actions.danger.high": "High risk",
-  "actions.issue.nothing_to_hold": "There is no input this machine could hold."
+  "actions.issue.nothing_to_hold": "There is no input this machine could hold.",
+  "actions.msg.replayed": "Replayed as edits: {applied} applied, {pending} left to decide; the old commits are in {branch}",
+  "actions.issue.replay_pending": "{n} edits of this machine clash with GitHub's and were not applied: see `nixctl status` (replay-pending.json) and decide with `nixctl spec`.",
+  "actions.msg.replay_no_ops": "Could not read the commits' edits: {error}",
+  "actions.msg.replay_refused": "Replaying as edits would not evaluate: {error}",
+  "actions.msg.replay_failed": "Replaying as edits failed: nothing was lost, your commits are back (also in {branch}).",
+  "actions.msg.replay_unavailable": "No Ariadne with `ops` here: the clash stays a text conflict."
 }

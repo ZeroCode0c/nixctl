@@ -481,6 +481,21 @@ rules for `update` (from the config repo's `docs/NIX.es.md`):
    blocks the commit with `send_changed`. Edits left uncommitted are stashed around
    the rebase and put back. A check that cannot run (no `nix`, a git failure) is
    warning `send_unchecked`, and sending goes on as before.
+12. Replay as edits. When the rebase of rule 4 clashes and every local commit is only
+   Ariadne ops (`ariadne ops BASE..HEAD`, Ariadne SPEC §1.6: listed, `manual: false`,
+   not a merge, and touching nothing but the four spec-file patterns), the receive
+   step replays the ops onto the remote instead of stopping (`ariadne spec replay
+   --onto <remote>`, §1.9): a dry run first (if the result would not evaluate, the
+   text conflict stands); then the local commits are kept on
+   `nixctl/backup/<stamp>-commits`, the branch is `git reset --keep` to the remote,
+   `spec replay --yes` writes the files and nixctl commits them under Ariadne's lock
+   as `replay(<host>): N ops`, one `Ariadne-Op` trailer per applied op. Ops that clash
+   or that the remote no longer allows are not applied: they are kept in
+   `state_dir/replay-pending.json` (status `repo.replay_pending`, plan warning
+   `replay_pending` on update/receive/sync) for the machine to decide with `spec`. If
+   writing fails, the branch goes back to the local commits (`replay_failed`).
+   Without an Ariadne that has `ops` (`ariadne commands`), the text conflict stands.
+   The run unit gets `NIXCTL_ARIADNE`, so it uses the package's Ariadne.
 
 ## 8. Privileged helper (owner B)
 

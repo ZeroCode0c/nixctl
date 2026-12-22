@@ -347,5 +347,11 @@
   "actions.danger.none": "Sin riesgo",
   "actions.danger.low": "Riesgo bajo",
   "actions.danger.high": "Riesgo alto",
-  "actions.issue.nothing_to_hold": "No hay ningún input que este equipo pueda mantener."
+  "actions.issue.nothing_to_hold": "No hay ningún input que este equipo pueda mantener.",
+  "actions.msg.replayed": "Repetido como ediciones: {applied} aplicadas y {pending} por decidir; los commits anteriores están en {branch}",
+  "actions.issue.replay_pending": "{n} ediciones de este equipo chocan con las de GitHub y no se aplicaron: míralas en `nixctl status` (replay-pending.json) y decide con `nixctl spec`.",
+  "actions.msg.replay_no_ops": "No se pudieron leer las ediciones de los commits: {error}",
+  "actions.msg.replay_refused": "Repetir como ediciones no evaluaría: {error}",
+  "actions.msg.replay_failed": "Falló repetir como ediciones: no se perdió nada, tus commits han vuelto (también en {branch}).",
+  "actions.msg.replay_unavailable": "Aquí no hay un Ariadne con `ops`: el choque se queda como conflicto de texto."
 }

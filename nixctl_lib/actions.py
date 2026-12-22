@@ -17,6 +17,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import authority
+from . import replay
 from . import flakelock
 from . import helper
 from . import plan as planner
@@ -266,7 +267,29 @@ def _reconcile(ctx: Context) -> None:
     if code:
         clash = ctx.git("diff", "--name-only", "--diff-filter=U").stdout.split()
         ctx.git("rebase", "--abort")
-        raise StepBlocked("rebase_conflict", t("actions.issue.rebase_conflict", paths=", ".join(clash) or "?"))
+        # Spec edits clash as text but maybe not as edits: replay them as ops (rule 11).
+        try:
+            done = replay.reconcile(ctx, BACKUP_PREFIX, lambda files, trailers: _commit_replay(ctx, files, trailers))
+        except NixctlError as e:
+            raise StepFailed(e.code, e.message)
+        if done is None:
+            raise StepBlocked("rebase_conflict", t("actions.issue.rebase_conflict", paths=", ".join(clash) or "?"))
+        ctx.log(t("actions.msg.replayed", applied=done["applied"], pending=done["pending"], branch=done["backup"]))
+        if done["pending"]:
+            ctx.log(t("actions.issue.replay_pending", n=done["pending"]), "stderr")
+
+
+def _commit_replay(ctx: Context, files: list[str], trailers: list[str]) -> None:
+    """The commit of a replay: the files Ariadne wrote, one Ariadne-Op trailer per op."""
+    with _AriadneLock(ctx):
+        args = ["commit", "--quiet", "-m", f"replay({os.uname().nodename}): {len(trailers)} ops",
+                "--trailer", f"Nixctl-Host: {os.uname().nodename}"]
+        for tr in trailers:
+            args += ["--trailer", tr]
+        for argv in (("add", "--all", "--", *files), (*args, "--", *files)):
+            code, err = _git_index(ctx, *argv)
+            if code:
+                raise _commit_error(ctx, err)
 
 
 def step_fast_forward(ctx: Context, step: dict) -> str:
