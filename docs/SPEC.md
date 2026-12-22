@@ -632,20 +632,25 @@ Entries:
   `danger: "high"` needs a second press of Start. A status without `actions` (an older
   nixctl; the plugin ships with nixctl, so this only happens with a hand-set `command`)
   shows "update nixctl" and the terminal button instead of guessing.
+  The header (title, refresh, terminal, close) also holds the optional
+  **Configuration** button (§15.1).
 - **control-center shortcut**: shows summary, click opens the panel.
 - Setting `command` (default `"nixctl"`) so development can use
   `tools/fake-nixctl`, which serves `tests/fixtures/*.json`.
 - Setting `storage_advanced_view` (`string_list`, default `[]`): command of
   the external storage viewer (§14.7).
+- Setting `config_view` (`string_list`, default `[]`): command of the external
+  configuration viewer (§15.1).
 
 `nix/home.nix` (`homeModules.default`, option `programs.nixctl.enable`) puts
 the package in `home.packages`, adds the plugin as a `path` source and enables
 it **while keeping the official and community sources** (an explicit source
 list replaces the defaults), and adds `nixctl` to
 `programs.noctalia.extraPackages`. It also installs a user timer running
-`nixctl stats --refresh` daily. Option `programs.nixctl.storage.advancedView`
-(list of strings, default `[]`) is written to the plugin setting
-`storage_advanced_view` when non-empty.
+`nixctl stats --refresh` daily. Options `programs.nixctl.storage.advancedView`
+and `programs.nixctl.config.view` (lists of strings, default `[]`) are written to
+the plugin settings `storage_advanced_view` and `config_view` when non-empty;
+the same keys in `programs.nixctl.noctalia.settings` win over them.
 
 ## 12. Fixtures (owner core)
 
@@ -1080,6 +1085,19 @@ wrappers, so the Noctalia plugin and the viewers do not change:
   path still sees every evaluation. Transitional: viewers should move to Ariadne's.
 - Ariadne's text messages say `ariadne:` where they said `nixctl:`, and the hint
   after an edit no longer names `nixctl run apply`.
+
+### 15.1 Viewers
+
+The panel's header (§11) gains a **Configuration** button («Configuración»), after
+the title and before refresh, when the plugin setting `config_view` (Home Manager:
+`programs.nixctl.config.view`) is a non-empty list of strings. The rules are those
+of §14.7: program first, run detached and without a shell (a leading `~` in the
+program is expanded); clicking it closes the panel (a launch failure notifies and
+keeps it open); default empty: no button; any other value: no button and one
+warning in Noctalia's log. It sits in the header so it is there on every tab, in a
+plan preview and when `status` fails. The panel passes the viewer nothing: a
+configuration viewer reads the documents of the commands above (`graph --json`,
+`cache_dir/graph.json`) and edits only through them (`spec`, `spec batch`).
 
 ## 16. Configuration compiler
 

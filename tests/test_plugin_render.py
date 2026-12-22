@@ -149,7 +149,8 @@ CANNED = [
 
 
 BASE_CONFIG = {'command': 'nixctl', 'poll_seconds': 60, 'fetch_minutes': 15, 'notify_remote': True,
-               'notify_runs': True, 'terminal_command': 'NIX', 'storage_advanced_view': []}
+               'notify_runs': True, 'terminal_command': 'NIX', 'storage_advanced_view': [],
+               'config_view': []}
 
 
 def run_entry(tmp_path, entry: str, script: str, scenario="behind", lang="es", stream_fixture=None,
@@ -828,3 +829,143 @@ def test_storage_advanced_view_launch_failure_keeps_panel_open(tmp_path):
       expect(#NOTIFICATIONS == 1 and NOTIFICATIONS[1].error, "error notified")
       expect(NOTIFICATIONS[1].title == "No se pudo abrir la vista avanzada", NOTIFICATIONS[1].title)
     """, config={"storage_advanced_view": ["~/bin/viewer", "--flag with spaces"]})
+
+
+# ── Header: optional "Configuration" button (setting config_view) ────────────
+
+CONFIG_VIEWER = ["qs", "ipc", "-c", "modals", "call", "atlas-config", "open"]
+
+# The header row is the first child of the panel's root column.
+HEADER_FIND = ADVANCED_FIND + """
+  local function header()
+    return OBS.tree.children[1]
+  end
+  local function headerIndex(key)
+    for i, child in ipairs(header().children) do
+      if child.props.key == key then return i end
+    end
+  end
+"""
+
+
+@pytest.mark.parametrize("lang,label,hint", [
+    ("es", "Configuración", "Mapa de la configuración del sistema"),
+    ("en", "Configuration", "Map of this system's configuration"),
+])
+def test_config_view_button_in_the_header_runs_the_viewer_and_closes(tmp_path, lang, label, hint):
+    run_entry(tmp_path, "panel.luau", HEADER_FIND + f"""
+      noctalia.state.set("status", {{ doc = decodeJson(RESPONSES["--lang {lang} status --json --no-fetch"].stdout) }})
+      onOpen(nil); drain()
+      local i = headerIndex("config-view")
+      expect(i == 3, "right after the title, before refresh: " .. tostring(i))
+      expect(header().children[4].props.glyph == "refresh", "refresh follows it")
+      local b = find("config-view")
+      expect(b.text == {lua_str(label)}, "label: " .. tostring(b.text))
+      expect(b.tooltip == {lua_str(hint)}, "tooltip: " .. tostring(b.tooltip))
+      expect(b.glyph == "settings" and b.variant == "outline", "visible, like the other viewer button")
+      local before = #CALLS
+      b.onClick(); drain()
+      expect(#CALLS == before + 2, "one spawn and one close, got " .. (#CALLS - before))
+      local spawned = CALLS[before + 1]
+      expect(encodeJson(spawned) == encodeJson({lua_value(CONFIG_VIEWER)}), "exact argv: " .. encodeJson(spawned))
+      expect(CALLS[before + 2][1] == "CLOSE", "panel closed")
+      expect(#NOTIFICATIONS == 0, "no error")
+    """, lang=lang, config={"config_view": CONFIG_VIEWER})
+
+
+def test_config_view_on_every_tab_in_a_plan_and_when_status_fails(tmp_path):
+    run_entry(tmp_path, "panel.luau", HEADER_FIND + """
+      noctalia.state.set("status", { doc = decodeJson(RESPONSES["--lang es status --json --no-fetch"].stdout) })
+      onOpen(nil); drain()
+      for _, t in ipairs({ "run", "storage", "history", "status" }) do
+        onIpc("tab", t); drain()
+        expect(headerIndex("config-view") == 3, "in the header on " .. t)
+      end
+      onIpc("plan", "update"); drain()
+      expect(headerIndex("config-view") == 3, "in the header of a plan preview")
+      noctalia.state.set("status", { error = { code = "missing", message = "nixctl was not found" } }); drain()
+      onIpc("tab", "status"); drain()
+      expect(hasText("nixctl was not found"), "status error shown")
+      expect(headerIndex("config-view") == 3, "still there: the viewer reads the engine on its own")
+    """, config={"config_view": ["viewer"]})
+
+
+def test_config_view_absent_by_default(tmp_path):
+    run_entry(tmp_path, "panel.luau", HEADER_FIND + """
+      noctalia.state.set("status", { doc = decodeJson(RESPONSES["--lang es status --json --no-fetch"].stdout) })
+      onOpen(nil); drain()
+      expect(find("config-view") == nil, "no button")
+      expect(not hasText("Configuración"), "no label")
+      expect(#header().children == 5, "header as before: glyph, title, refresh, terminal, close")
+      expect(logs("config_view") == 0, "no warning for the default")
+    """, prelude=LOG_PRELUDE)
+
+
+@pytest.mark.parametrize("value", [
+    "qs ipc call atlas-config open",    # a string: would need a shell to split
+    ["qs", 3],
+    [""],
+    {"program": "qs"},
+    False,
+])
+def test_config_view_invalid_value_hides_and_warns_once(tmp_path, value):
+    run_entry(tmp_path, "panel.luau", HEADER_FIND + """
+      onOpen(nil); drain()
+      expect(find("config-view") == nil, "no button")
+      for _, t in ipairs({ "storage", "history", "status" }) do onIpc("tab", t); drain() end
+      expect(logs("ignoring config_view") == 1, "warned once, got " .. logs("ignoring config_view"))
+      expect(logs("storage_advanced_view") == 0, "the other viewer's setting is not blamed")
+      for _, c in ipairs(CALLS) do
+        expect(c[1] == "nixctl", "nothing else spawned: " .. tostring(c[1]))
+      end
+    """, prelude=LOG_PRELUDE, config={"config_view": value})
+
+
+def test_config_and_storage_viewers_are_independent(tmp_path):
+    run_entry(tmp_path, "panel.luau", HEADER_FIND + """
+      onOpen(nil); onIpc("tab", "storage"); drain()
+      expect(find("config-view") ~= nil and find("storage-advanced") ~= nil, "both buttons")
+      local before = #CALLS
+      find("storage-advanced").onClick(); drain()
+      expect(CALLS[before + 1][1] == "storage-viewer", "storage runs its own command")
+      before = #CALLS
+      find("config-view").onClick(); drain()
+      expect(CALLS[before + 1][1] == "config-viewer" and CALLS[before + 1][2] == "--x", "config runs its own")
+      expect(#NOTIFICATIONS == 0, "no error")
+    """, config={"config_view": ["config-viewer", "--x"], "storage_advanced_view": ["storage-viewer"]})
+
+
+def test_config_view_with_a_bad_storage_setting_still_works(tmp_path):
+    run_entry(tmp_path, "panel.luau", HEADER_FIND + """
+      onOpen(nil); onIpc("tab", "storage"); drain()
+      expect(find("storage-advanced") == nil, "bad storage setting: no storage button")
+      expect(logs("ignoring storage_advanced_view") == 1, "storage warned once")
+      expect(find("config-view") ~= nil, "config button unaffected")
+      expect(logs("config_view") == 0, "config not warned")
+    """, prelude=LOG_PRELUDE, config={"config_view": ["viewer"], "storage_advanced_view": "a b"})
+
+
+def test_config_view_launch_failure_keeps_panel_open(tmp_path):
+    run_entry(tmp_path, "panel.luau", HEADER_FIND + """
+      onOpen(nil); drain()
+      noctalia.runAsync = function(argv) table.insert(CALLS, argv); return false end
+      find("config-view").onClick(); drain()
+      expect(CALLS[#CALLS][1] == "/home/test/bin/atlas", "~ expanded in the program")
+      expect(CALLS[#CALLS][2] == "--flag with spaces", "arguments kept whole")
+      for _, c in ipairs(CALLS) do expect(c[1] ~= "CLOSE", "panel stays open") end
+      expect(#NOTIFICATIONS == 1 and NOTIFICATIONS[1].error, "error notified")
+      expect(NOTIFICATIONS[1].title == "No se pudo abrir la vista de configuración", NOTIFICATIONS[1].title)
+      expect(NOTIFICATIONS[1].body == "/home/test/bin/atlas", "names the program")
+    """, config={"config_view": ["~/bin/atlas", "--flag with spaces"]})
+
+
+def test_config_view_setting_cleared_before_the_click(tmp_path):
+    run_entry(tmp_path, "panel.luau", HEADER_FIND + """
+      onOpen(nil); drain()
+      local b = find("config-view")
+      CONFIG["config_view"] = {}
+      local before = #CALLS
+      b.onClick(); drain()
+      expect(#CALLS == before, "nothing spawned or closed")
+      expect(find("config-view") == nil, "re-rendered without the button")
+    """, config={"config_view": ["viewer"]})

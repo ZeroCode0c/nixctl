@@ -40,15 +40,15 @@ function M.argv(args)
   return argv
 end
 
--- The Storage tab's external viewer (setting `storage_advanced_view`): a fresh argv copy
--- to pass to runAsync as is, or nil when unset or empty. Anything but a list of strings
--- whose first one names a program is ignored and logged once (until it changes).
-local warnedView = nil
+-- External viewers: the command a setting names (`storage_advanced_view` for the Storage
+-- tab, `config_view` for the header's Configuration button), as a fresh argv copy to pass
+-- to runAsync as is, or nil when unset or empty. Anything but a list of strings whose
+-- first one names a program is ignored and logged once per setting (until it changes).
+local warnedView = {}
 
-function M.advancedView()
-  local v = noctalia.getConfig("storage_advanced_view")
+local function viewerArgv(key, v)
   if v == nil or (type(v) == "table" and next(v) == nil) then
-    warnedView = nil
+    warnedView[key] = nil
     return nil
   end
   local argv = nil
@@ -78,17 +78,25 @@ function M.advancedView()
       local ok, text = pcall(noctalia.json.encode, v)
       shown = ok and tostring(text) or "table"
     end
-    if warnedView ~= shown then
-      warnedView = shown
-      noctalia.log(`nixctl: ignoring storage_advanced_view, expected a list of strings (program first), got {type(v)}: {shown}`)
+    if warnedView[key] ~= shown then
+      warnedView[key] = shown
+      noctalia.log(`nixctl: ignoring {key}, expected a list of strings (program first), got {type(v)}: {shown}`)
     end
     return nil
   end
-  warnedView = nil
+  warnedView[key] = nil
   if string.sub(argv[1], 1, 1) == "~" then
     argv[1] = noctalia.expandPath(argv[1])
   end
   return argv
+end
+
+function M.advancedView()
+  return viewerArgv("storage_advanced_view", noctalia.getConfig("storage_advanced_view"))
+end
+
+function M.configView()
+  return viewerArgv("config_view", noctalia.getConfig("config_view"))
 end
 
 -- POSIX single-quote quoting, for runStream's command string only.

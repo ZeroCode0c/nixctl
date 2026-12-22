@@ -95,6 +95,18 @@ in
       '';
     };
 
+    config.view = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [ "qs" "ipc" "-c" "modals" "call" "atlas-config" "open" ];
+      description = ''
+        Command of an external configuration viewer, as a program and its arguments (run
+        directly, without a shell). When non-empty, the plugin's panel header shows a
+        "Configuration" button that starts it detached and closes the panel. Empty: no
+        button. Sets the plugin setting `config_view`.
+      '';
+    };
+
     statsTimer = {
       enable = lib.mkOption {
         type = lib.types.bool;
@@ -175,6 +187,9 @@ in
           { command = lib.getExe finalPackage; }
           // lib.optionalAttrs (cfg.storage.advancedView != [ ]) {
             storage_advanced_view = cfg.storage.advancedView;
+          }
+          // lib.optionalAttrs (cfg.config.view != [ ]) {
+            config_view = cfg.config.view;
           }
           // cfg.noctalia.settings;
       };

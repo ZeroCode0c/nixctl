@@ -1008,11 +1008,13 @@ local function generationRows(items)
   return rows
 end
 
--- The optional external viewer (setting `storage_advanced_view`). The viewer runs
--- detached, without a shell, and reads the engine on its own: the panel only gets out
--- of its way. The setting is read again on click, in case it changed meanwhile.
-local function openAdvancedView()
-  local viewer = cli.advancedView()
+-- The optional external viewers: Storage's advanced view (setting
+-- `storage_advanced_view`) and the header's configuration view (`config_view`). A viewer
+-- runs detached, without a shell, and reads the engine on its own: the panel only gets
+-- out of its way. `read` is cli.advancedView or cli.configView: the setting is read again
+-- on click, in case it changed meanwhile.
+local function openViewer(read, failedText)
+  local viewer = read()
   if viewer == nil then
     render()
     return
@@ -1020,8 +1022,32 @@ local function openAdvancedView()
   if noctalia.runAsync(viewer) then
     panel.close()
   else
-    noctalia.notifyError(noctalia.tr("storage.advanced_failed"), viewer[1])
+    noctalia.notifyError(failedText, viewer[1])
   end
+end
+
+local function openAdvancedView()
+  openViewer(cli.advancedView, noctalia.tr("storage.advanced_failed"))
+end
+
+local function openConfigView()
+  openViewer(cli.configView, noctalia.tr("panel.config_failed"))
+end
+
+-- In the header, so it is there on every tab, in a plan preview and when status fails.
+local function configViewButton()
+  if cli.configView() == nil then
+    return nil
+  end
+  return ui.button({
+    key = "config-view",
+    text = noctalia.tr("panel.config"),
+    glyph = "settings",
+    tooltip = noctalia.tr("panel.config_hint"),
+    variant = "outline",
+    controlSize = "sm",
+    onClick = openConfigView,
+  })
 end
 
 local function advancedViewRow()
@@ -1297,6 +1323,10 @@ render = function()
     end }),
     ui.button({ glyph = "terminal-2", variant = "ghost", tooltip = noctalia.tr("panel.terminal"), onClick = "onTerminal" }),
   }
+  local configView = configViewButton()
+  if configView then
+    table.insert(headerChildren, 3, configView)  -- after the title, before refresh
+  end
   if closeButton then
     table.insert(headerChildren, ui.button({ glyph = "x", variant = "ghost", tooltip = noctalia.tr("panel.close"), onClick = function()
       panel.close()

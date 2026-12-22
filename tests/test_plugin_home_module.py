@@ -1,5 +1,5 @@
 """Evaluates nix/home.nix with stub Home Manager / Noctalia options: how the module
-feeds the plugin's settings (docs/SPEC.md §11, §14.7).
+feeds the plugin's settings (docs/SPEC.md §11, §14.7, §15.1).
 
 Needs `nix` and the nixpkgs pinned in flake.lock (fetched by hash); skipped without
 `nix` (for instance inside the package's own check phase).
@@ -51,11 +51,13 @@ let
         modules = [ stub (import (root + "/nix/home.nix") self) { programs.nixctl.enable = true; } extra ];
       };
       opt = eval.options.programs.nixctl.storage.advancedView;
+      configOpt = eval.options.programs.nixctl.config.view;
       settings = eval.config.programs.noctalia.settings;
       out = {
         default = opt.default;
         example = opt.example;
         type = opt.type.description;
+        config = { default = configOpt.default; example = configOpt.example; type = configOpt.type.description; };
         plugin = settings.plugin_settings."zerocode0c/nixctl";
         sources = map (s: s.name) settings.plugins.source;
       };
@@ -71,7 +73,13 @@ CASES = {
     "override": '{ programs.nixctl.storage.advancedView = [ "a" ];'
                 ' programs.nixctl.noctalia.settings.storage_advanced_view = [ "b" "c" ]; }',
     "string": '{ programs.nixctl.storage.advancedView = "qs ipc call atlas-storage open"; }',
+    "config_set": '{ programs.nixctl.config.view = [ "qs" "ipc" "-c" "modals" "call" "atlas-config" "open" ]; }',
+    "config_override": '{ programs.nixctl.config.view = [ "a" ];'
+                       ' programs.nixctl.noctalia.settings.config_view = [ "b" "c" ]; }',
+    "config_string": '{ programs.nixctl.config.view = "qs ipc call atlas-config open"; }',
+    "both": '{ programs.nixctl.config.view = [ "c" ]; programs.nixctl.storage.advancedView = [ "s" ]; }',
 }
+CONFIG_VIEWER = ["qs", "ipc", "-c", "modals", "call", "atlas-config", "open"]
 
 
 def nixpkgs_tree() -> str:
@@ -121,3 +129,30 @@ def test_explicit_plugin_settings_still_win(results):
 
 def test_advanced_view_option_rejects_a_shell_string(results):
     assert results["string"]["ok"] is False
+
+
+def test_config_view_option_defaults_to_no_button(results):
+    out = value(results, "default")
+    assert out["config"] == {"default": [], "example": CONFIG_VIEWER, "type": "list of string"}
+    assert "config_view" not in out["plugin"], "default leaves the plugin settings as before"
+
+
+def test_config_view_option_reaches_the_plugin_setting(results):
+    out = value(results, "config_set")
+    assert out["plugin"]["config_view"] == CONFIG_VIEWER
+    assert "storage_advanced_view" not in out["plugin"], "one option does not set the other"
+    assert out["plugin"]["command"].endswith("/bin/nixctl")
+    assert out["sources"] == ["official", "community", "nixctl"]
+
+
+def test_explicit_config_view_setting_still_wins(results):
+    assert value(results, "config_override")["plugin"]["config_view"] == ["b", "c"]
+
+
+def test_config_view_option_rejects_a_shell_string(results):
+    assert results["config_string"]["ok"] is False
+
+
+def test_config_and_storage_viewers_together(results):
+    plugin = value(results, "both")["plugin"]
+    assert plugin["config_view"] == ["c"] and plugin["storage_advanced_view"] == ["s"]

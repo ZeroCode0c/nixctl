@@ -160,33 +160,57 @@ def test_engine_texts_are_not_translated_here():
 
 # ── safety of subprocess use ────────────────────────────────────────────────
 
+# The getters of a validated external-viewer argv (lib/cli.luau viewerArgv).
+VIEWER_GETTERS = ("advancedView", "configView")
+
+
 def test_run_async_always_uses_argv():
+    getters = "|".join(VIEWER_GETTERS)
     for path, text in source_text().items():
-        # A local is fine only when it holds the validated viewer argv (cli.advancedView()).
-        viewers = set(re.findall(r"local\s+(\w+)\s*=\s*cli\.advancedView\(\)", text))
+        # A local is fine only when it holds a validated viewer argv: cli.<getter>(), or
+        # openViewer's `read()`, whose every caller passes one of those getters.
+        viewers = set(re.findall(rf"local\s+(\w+)\s*=\s*cli\.(?:{getters})\(\)", text))
+        if re.search(r"local function openViewer\(read,", text):
+            viewers |= set(re.findall(r"local\s+(\w+)\s*=\s*read\(\)", text))
+            for arg in re.findall(r"openViewer\(([^,]+),", text):
+                assert arg == "read" or re.fullmatch(rf"cli\.(?:{getters})", arg), \
+                    f"{path.name}: openViewer with an unvalidated getter: {arg}"
         for m in re.finditer(r"noctalia\.runAsync\(\s*([^\s,)]+)", text):
             arg = m.group(1)
             assert arg.startswith("{") or arg.startswith(("M.argv(", "cli.argv(")) or arg in viewers, \
                 f"{path.name}: runAsync with a non-argv command: {arg}"
 
 
-def test_advanced_view_setting_is_an_argv_list_and_never_a_shell():
-    setting = next(s for s in manifest()["setting"] if s["key"] == "storage_advanced_view")
-    assert setting["type"] == "string_list" and setting["default"] == []
+@pytest.mark.parametrize("key,texts", [
+    ("storage_advanced_view", ("storage.advanced", "storage.advanced_hint", "storage.advanced_failed")),
+    ("config_view", ("panel.config", "panel.config_hint", "panel.config_failed")),
+])
+def test_viewer_settings_are_argv_lists_and_never_a_shell(key, texts):
+    setting = next(s for s in manifest()["setting"] if s["key"] == key)
+    assert setting["type"] == "string_list" and setting["default"] == [] and setting.get("advanced") is True
     cats = catalogs()
     for lang in ("en", "es"):
-        for key in ("storage.advanced", "storage.advanced_hint", "storage.advanced_failed",
-                    "settings.storage_advanced_view.label", "settings.storage_advanced_view.description"):
-            assert cats[lang].get(key), (lang, key)
-    assert cats["es"]["storage.advanced"] == "Vista avanzada"
-    assert cats["es"]["storage.advanced_hint"] == "Mapa de qué ocupa el almacén y por qué"
+        for k in (*texts, f"settings.{key}.label", f"settings.{key}.description"):
+            assert cats[lang].get(k), (lang, k)
     cli = (PLUGIN / "lib" / "cli.luau").read_text(encoding="utf-8")
-    body = re.search(r"function M\.advancedView\(\)([\s\S]*?)\nend\n", cli).group(1)
+    getter = re.search(r"function M\.(\w+)\(\)\n\s*return viewerArgv\(\"" + key + r"\", noctalia\.getConfig\(\"" + key
+                       + r"\"\)\)\nend\n", cli)
+    assert getter and getter.group(1) in VIEWER_GETTERS, f"{key}: read through viewerArgv"
+    body = re.search(r"local function viewerArgv\(key, v\)([\s\S]*?)\nend\n", cli).group(1)
     # The viewer argv is handed over as is: never joined, quoted or passed to a shell.
     assert not re.search(r"concat|M\.shell|M\.quote|runStream|/bin/sh|runInTerminal", body)
     panel = (PLUGIN / "panel.luau").read_text(encoding="utf-8")
-    assert re.search(r"local viewer = cli\.advancedView\(\)[\s\S]*?noctalia\.runAsync\(viewer\)\s*then", panel), \
+    assert re.search(r"local viewer = read\(\)[\s\S]*?noctalia\.runAsync\(viewer\)\s*then", panel), \
         "viewer is spawned detached (no callback) from the validated argv"
+    assert re.search(rf"openViewer\(cli\.{getter.group(1)}, noctalia\.tr\(\"{texts[2]}\"\)\)", panel), \
+        f"{key}: opened by openViewer, failure notified with {texts[2]}"
+
+
+def test_viewer_labels():
+    es, en = catalogs()["es"], catalogs()["en"]
+    assert es["storage.advanced"] == "Vista avanzada"
+    assert es["storage.advanced_hint"] == "Mapa de qué ocupa el almacén y por qué"
+    assert (es["panel.config"], en["panel.config"]) == ("Configuración", "Configuration")
 
 
 def test_run_stream_is_quoted():

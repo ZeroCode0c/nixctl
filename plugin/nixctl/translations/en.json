@@ -25,6 +25,10 @@
     "storage_advanced_view": {
       "label": "Advanced storage view",
       "description": "Command (program and arguments, no shell) of the advanced storage view. Empty hides the button."
+    },
+    "config_view": {
+      "label": "Configuration view",
+      "description": "Command (program and arguments, no shell) of the configuration viewer behind the header's “Configuration” button. Empty hides the button."
     }
   },
   "level": {
@@ -48,7 +52,10 @@
     "loading": "Loading…",
     "refresh": "Check GitHub",
     "terminal": "Open terminal",
-    "close": "Close"
+    "close": "Close",
+    "config": "Configuration",
+    "config_hint": "Map of this system's configuration",
+    "config_failed": "Could not open the configuration view"
   },
   "status": {
     "machine": "Machine",

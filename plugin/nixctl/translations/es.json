@@ -25,6 +25,10 @@
     "storage_advanced_view": {
       "label": "Vista avanzada del almacén",
       "description": "Comando (programa y argumentos, sin shell) de la vista avanzada del almacén. Vacío oculta el botón."
+    },
+    "config_view": {
+      "label": "Vista de configuración",
+      "description": "Comando (programa y argumentos, sin shell) del visor de configuración del botón «Configuración» de la cabecera. Vacío oculta el botón."
     }
   },
   "level": {
@@ -48,7 +52,10 @@
     "loading": "Cargando…",
     "refresh": "Consultar GitHub",
     "terminal": "Abrir terminal",
-    "close": "Cerrar"
+    "close": "Cerrar",
+    "config": "Configuración",
+    "config_hint": "Mapa de la configuración del sistema",
+    "config_failed": "No se pudo abrir la vista de configuración"
   },
   "status": {
     "machine": "Equipo",

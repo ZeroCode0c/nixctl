@@ -5,7 +5,8 @@
 #             publishes everything through noctalia.state ("status", "run", "stats").
 #             It also notifies on a new remote head and when a run ends.
 #   widget    bar icon coloured by the summary level, badge, tooltip; click = panel.
-#   panel     Status / Run / Storage / History, with plan preview and confirmation.
+#   panel     Status / Run / Storage / History, with plan preview and confirmation, and
+#             buttons that open optional external viewers (configuration, storage).
 #   shortcut  control-center tile mirroring the summary; click = panel.
 #
 # plugin_api 56: notification buttons ("Update now" / "Show") and ui.ring (55) need it.
@@ -75,6 +76,16 @@ key = "storage_advanced_view"
 type = "string_list"
 label_key = "settings.storage_advanced_view.label"
 description_key = "settings.storage_advanced_view.description"
+default = []
+advanced = true
+
+# Header "Configuration" button: the command (argv, no shell) of an external configuration
+# viewer. Empty = no button. Home Manager: programs.nixctl.config.view.
+[[setting]]
+key = "config_view"
+type = "string_list"
+label_key = "settings.config_view.label"
+description_key = "settings.config_view.description"
 default = []
 advanced = true
 
