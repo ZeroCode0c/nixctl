@@ -6,6 +6,9 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- The configuration compiler and the graph CLI moved to their own repository, Ariadne (history kept). `nixctl graph|check|explain|spec` call Ariadne's CLI with the same arguments and JSON; `~/.cache/nixctl/graph.json` is kept as a copy of Ariadne's cache. `nixctl.lib.compiler` re-exports Ariadne's with the `nixctl` namespace and a deprecation warning.
+
 ### Added
 - Graph: `spec batch [--yes]` reads several edits as JSON from stdin and applies them with one lock and one evaluation, undoing every file byte for byte if the configuration stops compiling; without `--yes` it shows one diff per file. Every evaluation keeps `~/.cache/nixctl/graph.json` (the document `graph --json` prints) up to date for viewers to watch.
 - Graph: each cut says which file declares it (`cuts[].by`), and a user's `off` and `use` come split per file (`off_by_file`, `use_by_file`), with the sets they bring themselves (`own_sets`).

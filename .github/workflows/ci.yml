@@ -29,5 +29,5 @@ jobs:
       - uses: actions/checkout@v7
       - uses: cachix/install-nix-action@v32
       - run: nix build -L
-      - name: Compiler tests (nix/compiler/tests)
-        run: nix build --no-link -L .#checks.x86_64-linux.compiler
+      - name: nixctl.lib.compiler re-export (the compiler itself is tested in Ariadne)
+        run: nix build --no-link -L .#checks.x86_64-linux.compiler-compat

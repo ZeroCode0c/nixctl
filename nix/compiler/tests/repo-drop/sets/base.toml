@@ -1,2 +1,0 @@
-use = ["tui"]
-off = ["tui/aliases"]

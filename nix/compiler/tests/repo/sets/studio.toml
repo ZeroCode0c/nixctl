@@ -1,5 +1,0 @@
-description = "Tools for the studio."
-use = ["engine", "base"]
-
-[engine]
-extra = ["gimp"]

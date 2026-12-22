@@ -1,5 +1,25 @@
 {
   "nodes": {
+    "ariadne": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797962287,
+        "narHash": "sha256-OPEh34mpXGRlrTT6Sccn2aaq+usDPCAcDUI9CK3Ru9I=",
+        "owner": "ZeroCode0c",
+        "repo": "ariadne",
+        "rev": "49bba3145c4fd8764f0468a45d5df5a67e6a8241",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ZeroCode0c",
+        "repo": "ariadne",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1797189117,
@@ -18,6 +38,7 @@
     },
     "root": {
       "inputs": {
+        "ariadne": "ariadne",
         "nixpkgs": "nixpkgs"
       }
     }

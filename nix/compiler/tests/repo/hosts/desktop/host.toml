@@ -1,3 +1,0 @@
-users = ["alice"]
-use = ["studio"]
-off = ["tui/aliases"]

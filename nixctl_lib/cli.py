@@ -79,6 +79,20 @@ def main(argv: list[str] | None = None) -> int:
             and sys.stdin.isatty() and sys.stderr.isatty()):
         i18n.first_run_prompt()
     argv = [a for a in argv if a != "--no-lang-prompt"]  # accepted in any position
+    # graph, check, explain and spec are Ariadne's: handed over whole (graph.py).
+    from . import graph
+    wrapped = graph.split(argv)
+    if wrapped:
+        try:
+            return graph.delegate(wrapped)
+        except NixctlError as e:
+            if "--json" in wrapped:
+                emit({"schema": 1, "error": {"code": e.code, "message": e.message}})
+            else:
+                print(f"nixctl: {e.message}", file=sys.stderr)
+            return 2
+        except KeyboardInterrupt:
+            return 130
     parser = build_parser()
     args = parser.parse_args(argv)
     if not getattr(args, "func", None):

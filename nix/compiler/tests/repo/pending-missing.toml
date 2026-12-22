@@ -1,2 +1,0 @@
-[pending]
-"legacy/shell.nix" = { kind = "program", debt = 2 }

@@ -1,3 +1,0 @@
-[pending]
-"legacy/shell.nix" = { kind = "program", debt = 5 }
-"legacy/glue.nix" = { kind = "glue", debt = 0 }
