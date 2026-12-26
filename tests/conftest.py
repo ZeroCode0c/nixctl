@@ -20,6 +20,11 @@ def isolated_home(tmp_path, monkeypatch):
     for name in ("NIXCTL_REPO", "NIX_MENU_REPO", "NIXCTL_HOST", "NIXCTL_LANG"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("LANG", "C")
+    # Repo discovery walks up from the current directory (common.repo_from_cwd). Where pytest
+    # happens to be launched from must not decide what a test sees, so it is off here; a test
+    # that wants it calls the function itself.
+    from nixctl_lib import common
+    monkeypatch.setattr(common, "repo_from_cwd", lambda start=None: None)
     from nixctl_lib import i18n
     i18n.set_lang(None)
     yield tmp_path

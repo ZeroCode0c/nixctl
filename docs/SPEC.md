@@ -60,7 +60,14 @@ Use these instead of re-implementing them:
 - `load_config()` → `Config(repo: Path, host: str|None, remote_timeout: int,
   dots_command: list[str]|None, home_attr: str, gc_older_than_days: int, gc_keep: int)`.
   Sources, first wins:
-  `NIXCTL_REPO` / `NIX_MENU_REPO` env → `config.toml` → defaults. Host:
+  `NIXCTL_REPO` / `NIX_MENU_REPO` env → `config.toml` → **the instance that contains the
+  current directory** → defaults (`/etc/nixos`). `repo_source` says which one it was
+  (`env|config|cwd|default`). An instance is a directory with both `flake.nix` and
+  `.nixctl.toml` (`INSTANCE_MARKERS`), looked for from the current directory upwards: the
+  marker is what tells it apart from any other flake, so a neighbouring project is never
+  picked. Without this step, a verb run from inside the very repo being edited reported
+  that there is no flake in `/etc/nixos`, which is where the applied system lives, not the
+  repo. Host:
   `NIXCTL_HOST` → `config.toml` `host`. `config.toml` is the only place the profile
   lives: an older menu's `~/.config/nix-menu/host` is read once, written to
   `config.toml` and renamed `host.migrated` (`host_source: "legacy"` that one time).

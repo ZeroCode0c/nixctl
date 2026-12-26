@@ -182,6 +182,28 @@ def _strip_ansi(text: str) -> str:
     return re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", text)
 
 
+def failure_detail(errors: list[str]) -> str:
+    """Why the build failed: the FIRST `error:` nix printed, plus nix's own suggestion.
+
+    Not the last message. nix relays the daemon's store-optimiser progress
+    ("linking '…' to '/nix/store/.links/…'") at error level, so when
+    `auto-optimise-store` is on, the last entry is routinely not the failure at all.
+    Reporting it once sent a diagnosis to the disk and to nix-daemon (318 GB free, zero
+    daemon errors) while the real cause — a substituter whose 123.6 MB NAR kept dying over
+    a VPN tunnel — sat a hundred lines above. A progress line is never a cause.
+
+    nix's own hint is worth repeating: `(try '--fallback')` was exactly what to do, and it
+    was being swallowed.
+    """
+    import re
+    lines = [l.strip() for e in errors for l in e.splitlines() if l.strip()]
+    if not lines:
+        return ""
+    first = next((l for l in lines if l.startswith("error:")), lines[0])
+    hint = next((m.group(0) for l in lines for m in [re.search(r"\(try '[^']+'\)", l)] if m), "")
+    return f"{first} {hint}" if hint and hint not in first else first
+
+
 # ── steps ────────────────────────────────────────────────────────────────────
 
 def _upstream(ctx: Context) -> tuple[str, str, str] | None:
@@ -405,7 +427,7 @@ def step_build(ctx: Context, step: dict) -> str:
     log.emit_progress(force=True)
     paths = [l.strip() for l in out if l.strip().startswith("/nix/store/")]
     if code or not paths:
-        detail = log.errors[-1].splitlines()[0] if log.errors else ""
+        detail = failure_detail(log.errors)
         raise StepFailed("build_failed", t("actions.msg.build_failed", detail=detail))
     ctx.out_path = paths[-1]
     return t("actions.msg.built", path=ctx.out_path)

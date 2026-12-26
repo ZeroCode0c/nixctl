@@ -21,6 +21,9 @@ __all__ = [
 
 SCHEMA = 1
 DEFAULT_REPO = "/etc/nixos"
+# What tells an instance of the compiler apart from any other flake. Walking up looking for
+# both files never picks a neighbouring project that merely happens to be a flake.
+INSTANCE_MARKERS = ("flake.nix", ".nixctl.toml")
 
 
 class NixctlError(Exception):
@@ -69,6 +72,7 @@ class Config:
     gc_older_than_days: int
     authority: dict | None = None  # authority.load(repo)
     gc_keep: int = 5  # the cleanup presets keep at least this many generations (clean.presets)
+    repo_source: str = "default"  # "env" | "config" | "cwd" | "default"
     ui_colors: dict | None = None  # [ui.colors] tone = "#rrggbb": nixctl's suggested colours (style.py)
 
 
@@ -83,11 +87,35 @@ def _read_toml(path: Path) -> dict:
         raise NixctlError("config_invalid", t("core.config_invalid", path=str(path), error=str(e)))
 
 
+def repo_from_cwd(start: Path | None = None) -> Path | None:
+    """The instance that contains `start` (the current directory by default), or None.
+
+    Without this, `nixctl explain` run from inside the very repo being edited answers that
+    there is no flake in /etc/nixos — which is where the *applied system* lives, not the repo.
+    The marker is `.nixctl.toml` next to `flake.nix` (INSTANCE_MARKERS), so a plain flake in a
+    parent directory is not mistaken for one.
+    """
+    try:
+        here = (start or Path.cwd()).resolve()
+    except OSError:
+        return None
+    for d in (here, *here.parents):
+        if all((d / m).is_file() for m in INSTANCE_MARKERS):
+            return d
+    return None
+
+
 def load_config() -> Config:
     p = paths(create=False)
     data = _read_toml(p.config_dir / "config.toml")
 
-    repo = os.environ.get("NIXCTL_REPO") or os.environ.get("NIX_MENU_REPO") or data.get("repo") or DEFAULT_REPO
+    repo = os.environ.get("NIXCTL_REPO") or os.environ.get("NIX_MENU_REPO")
+    repo_source = "env"
+    if not repo:
+        repo, repo_source = data.get("repo"), "config"
+    if not repo:
+        found = repo_from_cwd()
+        repo, repo_source = (str(found), "cwd") if found else (DEFAULT_REPO, "default")
     host, source = os.environ.get("NIXCTL_HOST"), "env"
     if not host:
         host, source = data.get("host"), "config"
@@ -111,6 +139,7 @@ def load_config() -> Config:
         authority=_authority(repo),
         gc_keep=int(data.get("gc_keep", 5)),
         ui_colors=_ui_colors(data),
+        repo_source=repo_source,
     )
 
 

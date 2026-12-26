@@ -6,7 +6,26 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- A failed build reported **the first `error:` nix printed**, not the last message it
+  happened to emit (`actions.failure_detail`). With `auto-optimise-store` on, nix relays the
+  daemon's store-optimiser progress (`linking '…' to '/nix/store/.links/…'`) at error level,
+  so the last entry was routinely not the failure: one real case blamed the store while the
+  cause — a substituter whose 123.6 MB NAR kept dying over a VPN tunnel — sat a hundred lines
+  above, and sent the diagnosis to the disk and the daemon instead. A progress line is never
+  a cause. nix's own suggestion (`(try '--fallback')`) is now repeated instead of swallowed.
+
 ### Added
+- Ariadne bumped to c32b6ac: two verbs that nixctl relays as its own (`nixctl disconnected`,
+  what is in the catalog and in use on no machine with the date it stopped and why; and
+  `nixctl uses NAME`, which halves name something), `[pending]` entries with their age, and
+  a half asking for an input the instance does not pass now being a named error.
+- The repo is also looked for **upwards from the current directory**: a directory with both
+  `flake.nix` and `.nixctl.toml` is an instance of the compiler, and `load_config()` uses the
+  nearest one when neither the environment nor `config.toml` names a repo (SPEC §3).
+  `Config.repo_source` says where the repo came from (`env|config|cwd|default`). Before this,
+  `nixctl explain` run from inside the repo being edited answered that there is no flake in
+  `/etc/nixos`, while `make` worked only because it passes `NIXCTL_REPO` itself.
 - Plugin: an optional *Configuration* button («Configuración») in the panel's header opens an external configuration viewer, like Storage's *Advanced view*: setting `config_view` (a program and its arguments, run detached without a shell; empty = no button), Home Manager option `programs.nixctl.config.view` (SPEC §15.1).
 - Commits carry `Ariadne-Op` trailers: spec edits that are exactly ops (`ariadne ops infer`) go in a commit of their own, the rest in a second one, so receive can replay them. Ariadne bumped to 584fc14.
 - Receive replays this machine's spec edits as Ariadne ops when the text rebase clashes and every local commit is only ops (two machines adding different packages to one list no longer conflict); clashing ops are kept in `replay-pending.json` for the machine to decide (SPEC §7 rule 12). Ariadne bumped to a8b06b2.
