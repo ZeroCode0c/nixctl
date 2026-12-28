@@ -7,6 +7,16 @@ All notable changes are documented here. The format follows
 ## [Unreleased]
 
 ### Fixed
+- `nixctl_lib/storage/graph.py` nested one f-string inside another using the same quote and
+  carrying a backslash, which needs PEP 701 (**Python 3.12**) while the project supports
+  3.11 (`requires-python = ">=3.11"`). It was a syntax error there, so the six
+  `test_storage_*` files that import the module failed at collection and the `test (3.11)`
+  CI job had been red since it was introduced, on every commit. The digest now goes in a
+  local, and the whole tree parses and the suite runs under 3.11 (799 passed, 57 skipped;
+  the skips are luau and `NOCTALIA_SRC`, not the version). No behaviour change: the id is
+  the same string. Note for the future: this class of error cannot be caught from a newer
+  interpreter — `ast.parse(..., feature_version=(3, 11))` accepts it — so the 3.11 job is
+  the only guard, and a red one must not be left unread.
 - A failed build reported **the first `error:` nix printed**, not the last message it
   happened to emit (`actions.failure_detail`). With `auto-optimise-store` on, nix relays the
   daemon's store-optimiser progress (`linking '…' to '/nix/store/.links/…'`) at error level,

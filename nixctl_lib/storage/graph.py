@@ -332,7 +332,10 @@ def _unique(roots: list[Root]) -> list[Root]:
     used, out = set(), []
     for r in roots:
         if r.id in used:
-            r = replace(r, id=f"{r.id}-{hashlib.sha1(f"{r.link}\0{r.path}".encode()).hexdigest()[:8]}")
+            # Nested in one f-string this needs PEP 701 (Python 3.12); the project supports
+            # 3.11, where an f-string cannot reuse its own quote or carry a backslash.
+            tag = hashlib.sha1(f"{r.link}\0{r.path}".encode()).hexdigest()[:8]
+            r = replace(r, id=f"{r.id}-{tag}")
         used.add(r.id)
         out.append(r)
     return out
