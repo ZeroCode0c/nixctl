@@ -642,6 +642,15 @@ local function statusTab()
     if #(lock.follow_repo or {}) > 0 then
       table.insert(lockRows, muted(noctalia.tr("status.lock_follow", { inputs = table.concat(lock.follow_repo, ", ") })))
     end
+    if #(lock.rolling_missing or {}) > 0 then
+      table.insert(lockRows, glyphLine("alert-triangle", "tertiary",
+        noctalia.tr("status.lock_rolling_missing", { inputs = table.concat(lock.rolling_missing, ", ") }), "tertiary"))
+    end
+    -- Rolling (SPEC §7 rule 13): the one place this system is not reproducible, on purpose.
+    if #(lock.rolling_targets or {}) > 0 then
+      table.insert(lockRows, muted(noctalia.tr("status.lock_rolling",
+        { inputs = table.concat(lock.rolling_targets, ", ") })))
+    end
     table.insert(out, card(lockRows))
   end
 

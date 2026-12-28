@@ -16,6 +16,8 @@ GOALS = ("update", "sync", "receive", "apply", "apply-home", "publish", "rollbac
          "lock-hold", "lock-release")
 NEEDS_HOST = {"update", "apply", "apply-home"}
 WITH_DOTS = {"update", "apply", "apply-home"}
+# Goals that build, so rolling inputs are refreshed first (SPEC §7 rule 13).
+BUILD_GOALS = {"update", "apply", "apply-home"}
 PRIVILEGED_KINDS = {"switch", "rollback", "gc", "optimise", "generations", "collect", "bootloader"}
 # Goals that only touch the store and the profiles: no repo needed.
 STORE_GOALS = ("rollback", "gc", "optimise", "clean")
@@ -34,6 +36,8 @@ WARNING_DANGER = {
     "gc_no_return": "low",
     "clean_no_return": "low",
     "reconcile_dirty": "low",
+    "rolling_unreproducible": "low",   # on purpose, and on every build: never "high",
+                                       # or every apply would be confirmed twice
 }
 # The same for each option of a decision (default none).
 CHOICE_DANGER = {
@@ -342,6 +346,17 @@ def make_plan(goal: str, status: dict, config, decisions: dict | None = None, *,
                 blockers.append(_issue("lock_not_committed", authority=auth["host"], paths=["flake.lock"]))
             elif not only or "flake.lock" in only:
                 warnings.append(_issue("lock_stays_local", authority=auth["host"], paths=["flake.lock"]))
+    # Rule 13: what the next build here refreshes from upstream, and what the policy
+    # names that the flake does not have. Read here so both the warnings and the step
+    # below see the same list.
+    roll_now = list(lock.get("rolling_targets") or [])
+    roll_gone = list(lock.get("rolling_missing") or [])
+    if goal in BUILD_GOALS and roll_now:
+        # Said on every build, because it is true on every build: the same checkout can
+        # build two different systems, and a bad upstream commit breaks this one.
+        warnings.append(_issue("rolling_unreproducible", inputs=", ".join(roll_now), paths=roll_now))
+    if roll_gone and (goal in BUILD_GOALS or goal == "flake-update"):
+        warnings.append(_issue("rolling_missing", inputs=", ".join(roll_gone), paths=roll_gone))
     if goal == "flake-update":
         if is_auth and "flake.lock" in changes:
             blockers.append(_issue("lock_dirty", paths=["flake.lock"], resolutions=["commit", "open_terminal"]))
@@ -430,6 +445,12 @@ def make_plan(goal: str, status: dict, config, decisions: dict | None = None, *,
         steps.append(_step("reload", "reload", t("actions.step.reload")))
     if use_dots:
         steps.append(_step("dots", "dots_sync", t("actions.step.dots")))
+    # Rolling inputs (§7 rule 13): refreshed from upstream before the build, so the build
+    # is what sees the new versions. After dots, so a failed refresh leaves the checkout
+    # as a plain apply would.
+    if goal in BUILD_GOALS and roll_now:
+        steps.append(_step("roll", "roll", t("actions.step.roll", inputs=", ".join(roll_now)),
+                           inputs=roll_now))
     if goal in ("update", "apply"):
         steps.append(_step("build", "build", t("actions.step.build", host=host or "?"), target="system"))
         steps.append(_step("switch", "switch", t("actions.step.switch")))

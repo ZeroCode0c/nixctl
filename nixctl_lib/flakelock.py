@@ -23,6 +23,16 @@ Exceptions exist, but only explicit ones, like `apt-mark hold`: a **hold** keeps
 input at a pinned version on this machine even when the repo or a local update brings
 a newer one (`holds.json` next to this machine's lock, never committed or sent). A
 follow_repo input cannot be held: the system would break when it receives the repo.
+
+The opposite exception is **rolling** (SPEC §7 rule 13): `[lock] rolling` names inputs
+refreshed from upstream before every build, not only on `flake-update`. A machine with
+rolling inputs keeps a lock of its own even when it is the authority, so the factory
+lock stays whatever was published; a refreshed input is then just one where this
+machine is ahead, which this file already knows how to merge. A hold wins over rolling.
+
+The two lists are not rivals: an input in **both** rolls and **cannot be held**, which is
+the strongest setting there is (`effective_follow`). Rolling is the one place where this
+whole scheme stops being reproducible, and it is deliberate: see SPEC §7 rule 13.
 """
 
 from __future__ import annotations
@@ -90,23 +100,54 @@ def _write_holds(repo, inputs: dict) -> None:
     (local_path(repo).parent / STAMP).unlink(missing_ok=True)
 
 
-def follow_repo(repo) -> list[str]:
-    """`[lock] follow_repo` of the repo's .nixctl.toml: inputs the whole system depends
-    on, which always take the factory version on every machine."""
+def _lock_policy(repo) -> dict:
+    """The `[lock]` table of the repo's .nixctl.toml, validated: both lists of input
+    names, and no name in both (follow_repo always takes the factory version, rolling
+    always takes upstream's: a name in both is a contradiction, not a preference)."""
     path = Path(repo) / authority.FILE
     try:
         with path.open("rb") as f:
             data = tomllib.load(f)
     except FileNotFoundError:
-        return []
+        return {"follow_repo": [], "rolling": []}
     except (OSError, tomllib.TOMLDecodeError) as e:
         raise NixctlError("config_invalid", t("core.config_invalid", path=str(path), error=str(e)))
     table = data.get("lock") or {}
-    names = table.get("follow_repo", []) if isinstance(table, dict) else None
-    if not isinstance(names, list) or not all(isinstance(n, str) and n for n in names):
-        raise NixctlError("config_invalid", t("core.config_invalid", path=str(path),
-                                               error="[lock] follow_repo must be a list of input names"))
-    return list(names)
+    if not isinstance(table, dict):
+        table = {}
+    out = {}
+    for key in ("follow_repo", "rolling"):
+        names = table.get(key, [])
+        if not isinstance(names, list) or not all(isinstance(n, str) and n for n in names):
+            raise NixctlError("config_invalid", t("core.config_invalid", path=str(path),
+                                                   error=f"[lock] {key} must be a list of input names"))
+        out[key] = list(names)
+    return out
+
+
+def follow_repo(repo) -> list[str]:
+    """`[lock] follow_repo` of the repo's .nixctl.toml: inputs the whole system depends
+    on, which always take the factory version on every machine."""
+    return _lock_policy(repo)["follow_repo"]
+
+
+def rolling(repo) -> list[str]:
+    """`[lock] rolling` of the repo's .nixctl.toml (SPEC §7 rule 13): inputs refreshed
+    from upstream before every build, on every machine."""
+    return _lock_policy(repo)["rolling"]
+
+
+def effective_follow(repo) -> list[str]:
+    """follow_repo minus rolling: whose version the **factory lock** decides.
+
+    An input in both lists rolls (rule 13): rolling wins, because it already gives what
+    follow_repo is for. follow_repo exists so a machine never builds the new repo with an
+    old tool; a roll brings upstream's newest, which is never older than the factory pin,
+    so it over-satisfies that. What naming both adds is that the input **cannot be held**
+    (`hold` still refuses every follow_repo name): the system's own tools roll and nobody
+    can pin them back. That is the strongest setting there is, not a contradiction."""
+    roll = set(_lock_policy(repo)["rolling"])
+    return [n for n in _lock_policy(repo)["follow_repo"] if n not in roll]
 
 
 def read_lock(path: Path) -> tuple[dict | None, str | None]:
@@ -135,13 +176,23 @@ def _locked(lock: dict, key: str) -> dict:
     return dict((lock["nodes"].get(key) or {}).get("locked") or {})
 
 
-def follow_missing(repo) -> list[str]:
-    """follow_repo names the flake does not have (a typo, or an input that went)."""
+def _missing(repo, names: list[str]) -> list[str]:
+    """Of `names`, the ones the flake does not have (a typo, or an input that went)."""
     lock, _ = read_lock(Path(repo) / LOCK)
     if lock is None:
         return []
     have = root_inputs(lock, all_=True)
-    return [n for n in follow_repo(repo) if n not in have]
+    return [n for n in names if n not in have]
+
+
+def follow_missing(repo) -> list[str]:
+    """follow_repo names the flake does not have (a typo, or an input that went)."""
+    return _missing(repo, follow_repo(repo))
+
+
+def rolling_missing(repo) -> list[str]:
+    """rolling names the flake does not have; they are pointed out and skipped."""
+    return _missing(repo, rolling(repo))
 
 
 def locked_url(locked: dict) -> str | None:
@@ -188,8 +239,18 @@ def updates_repo(config) -> bool:
     return authority.is_authority(getattr(config, "authority", None), me)
 
 
+def _rolling(repo) -> list[str]:
+    """`rolling`, or [] when the policy file cannot be read: callers that only decide
+    where the lock lives must not raise; `state` is where a bad policy is reported."""
+    try:
+        return rolling(repo)
+    except NixctlError:
+        return []
+
+
 def _own(repo, config=None) -> bool:
-    """Whether this machine uses a lock of its own (it is not the authority)."""
+    """Whether this machine uses a lock of its own: it is not the authority, or the repo
+    declares rolling inputs (rule 13 writes them only there, never in the factory lock)."""
     if config is None:
         from .common import load_config
         try:
@@ -198,7 +259,9 @@ def _own(repo, config=None) -> bool:
             return True
         if Path(config.repo) != Path(repo).resolve():
             config = None
-    return True if config is None else not updates_repo(config)
+    if config is None or not updates_repo(config):
+        return True
+    return bool(_rolling(repo))
 
 
 # ── merging ──────────────────────────────────────────────────────────────────
@@ -249,11 +312,12 @@ def merge(repo, *, flake_dir=None, base: Path | None = None, local: Path | None 
     theirs, _ = read_lock(base)
     if theirs is None:
         return None
-    follow = set(follow_repo(repo))
+    follow = set(effective_follow(repo))          # rolling wins over follow_repo
+    declared = set(follow_repo(repo))              # but a hold is refused for all of them
     pins = newer_here(mine, theirs, follow, exclude) if mine is not None else {}
     present = root_inputs(theirs)
     for name, h in holds(repo).items():  # the exceptions: this version, whatever is newer
-        if name in follow or name not in present:
+        if name in declared or name not in present:
             continue
         if (h.get("locked") or {}).get("narHash") == _locked(theirs, present[name]).get("narHash"):
             pins.pop(name, None)
@@ -280,6 +344,7 @@ def merge(repo, *, flake_dir=None, base: Path | None = None, local: Path | None 
 
 def _stamp_key(repo) -> dict:
     return {"factory": _sha(Path(repo) / LOCK), "follow": follow_repo(repo),
+            "rolling": rolling(repo),
             "local": _sha(local_path(repo)), "holds": _sha(holds_path(repo))}
 
 
@@ -349,9 +414,39 @@ def digest(repo) -> str:
 # ── updating and returning ───────────────────────────────────────────────────
 
 def update_targets(repo, lock: dict | None) -> list[str]:
-    """What a local update moves: every top-level input but follow_repo and holds."""
-    skip = set(follow_repo(repo)) | set(holds(repo))
+    """What a local update moves: every top-level input but the ones the factory lock
+    decides (follow_repo and not rolling) and the holds."""
+    skip = set(effective_follow(repo)) | set(holds(repo))
     return [n for n in root_inputs(lock) if n not in skip]
+
+
+def roll_targets(repo, lock: dict | None = None) -> list[str]:
+    """What the next build here refreshes from upstream (rule 13): the `rolling` policy,
+    in file order, minus the names the flake does not have and the ones this machine
+    holds (a hold is the explicit exception and wins over the repo-wide policy)."""
+    if lock is None:
+        lock, _ = read_lock(Path(repo) / LOCK)
+    present = set(root_inputs(lock))
+    held = set(holds(repo))
+    return [n for n in rolling(repo) if n in present and n not in held]
+
+
+def roll_argv(config, targets: list[str]) -> list[str]:
+    """`nix flake update NAME…` for the rolling inputs, into this machine's lock,
+    starting from the lock in use. The repo's flake.lock is only read, on every machine:
+    the factory lock stays whatever the authority published."""
+    repo = Path(config.repo)
+    start = prepare(repo, config) or repo / LOCK
+    local = local_path(repo)
+    local.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    return ["nix", "flake", "update", "--reference-lock-file", str(start),
+            "--output-lock-file", str(local), *targets]
+
+
+def after_roll(config) -> Path | None:
+    """Merge again after a roll, so the build sees the refreshed pins (and follow_repo
+    inputs stay at the factory version)."""
+    return after_update(config)
 
 
 def current(repo, config=None) -> dict | None:
@@ -423,7 +518,7 @@ def reset(repo, inputs: list[str] | None = None) -> list[str]:
             return ["*"]
         return []
     theirs, _ = read_lock(Path(repo) / LOCK)
-    ahead = list(newer_here(mine, theirs or {"nodes": {"r": {}}, "root": "r"}, set(follow_repo(repo))))
+    ahead = list(newer_here(mine, theirs or {"nodes": {"r": {}}, "root": "r"}, set(effective_follow(repo))))
     if not inputs:
         local.unlink(missing_ok=True)
         (local.parent / STAMP).unlink(missing_ok=True)
@@ -448,18 +543,26 @@ def _info(locked: dict) -> dict:
 def state(config) -> dict:
     """The `lock` section of the status document (SPEC §5). Reads only; never merges."""
     repo = Path(config.repo)
-    own = not updates_repo(config)
+    # A lock of its own: every machine but the authority, and the authority too when the
+    # repo declares rolling inputs (rule 13). Holding is a different question: the
+    # authority holds nothing, rolling or not.
+    own = _own(repo, config)
+    can_hold = not updates_repo(config)
     path = local_path(repo)
     mine, error = read_lock(path) if own else (None, None)
     theirs, _ = read_lock(repo / LOCK)
     try:
         follow = follow_repo(repo)
+        decides = set(effective_follow(repo))   # rolling wins: see effective_follow
         missing = follow_missing(repo)
+        roll, roll_gone, roll_now = rolling(repo), rolling_missing(repo), roll_targets(repo, theirs)
     except NixctlError as e:
-        follow, missing, error = [], [], error or e.message
+        follow, missing, decides = [], [], set()
+        roll, roll_gone, roll_now = [], [], []
+        error = error or e.message
     held = []
     present = root_inputs(theirs)
-    for name, h in sorted(holds(repo).items()) if own else []:
+    for name, h in sorted(holds(repo).items()) if can_hold else []:
         locked = h.get("locked") or {}
         repo_pin = _locked(theirs, present[name]) if theirs and name in present else {}
         skipped = _info(repo_pin) if repo_pin and is_newer(repo_pin, locked) else None
@@ -475,12 +578,12 @@ def state(config) -> dict:
                 continue
             if name in held_names:
                 newer = "held"
-            elif name in follow or not is_newer(a, b):
+            elif name in decides or not is_newer(a, b):
                 newer = "repo"   # the factory version is used (follow_repo, or it is newer)
             else:
                 newer = "local"
             inputs.append({"name": name, "local": _info(a), "repo": _info(b), "newer": newer,
-                           "follows_repo": name in follow})
+                           "follows_repo": name in decides, "rolls": name in roll})
     return {
         "mode": "local" if mine is not None else "repo",
         "path": str(path),
@@ -488,10 +591,13 @@ def state(config) -> dict:
         "authority": (getattr(config, "authority", None) or {}).get("host"),
         "follow_repo": follow,
         "follow_missing": missing,
+        "rolling": roll,
+        "rolling_missing": roll_gone,
+        "rolling_targets": roll_now,
         "error": error,
         "inputs": inputs,
         "ahead": [i["name"] for i in inputs if i["newer"] == "local"],
         "repo_newer": [i["name"] for i in inputs if i["newer"] == "repo"],
         "holds": held,
-        "holdable": [n for n in present if n not in follow] if own else [],
+        "holdable": [n for n in present if n not in follow] if can_hold else [],
     }

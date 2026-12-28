@@ -974,6 +974,46 @@ def step_flake_update(ctx: Context, step: dict) -> str:
              follow=", ".join(st["follow_repo"]) or "-")
 
 
+def step_roll(ctx: Context, step: dict) -> str:
+    """Rolling inputs (SPEC §7 rule 13): refresh them from upstream into this machine's
+    lock, then merge again so the build that follows sees the new pins. Never touches the
+    repo's flake.lock, on any machine, the authority included."""
+    config = _host_config(ctx)
+    try:
+        targets = flakelock.roll_targets(ctx.repo)
+    except NixctlError as e:
+        raise StepFailed(e.code, e.message)
+    # The plan is a document, not a promise: the policy or a hold may have moved since.
+    wanted = [n for n in (step.get("inputs") or targets) if n in targets]
+    if not wanted:
+        return "skipped"
+    before = flakelock.state(config)
+    try:
+        argv = flakelock.roll_argv(config, wanted)
+    except NixctlError as e:
+        raise StepFailed(e.code, e.message)
+    code, _ = ctx.stream(argv, cwd=str(ctx.repo), env=GIT_ENV)
+    if code:
+        raise StepFailed("roll_failed", t("actions.msg.roll_failed", inputs=", ".join(wanted)))
+    try:
+        flakelock.after_roll(config)
+    except NixctlError as e:
+        raise StepFailed(e.code, e.message)
+    after = flakelock.state(config)
+    moved = _moved(before, after, wanted)
+    if not moved:
+        return t("actions.msg.rolled_same", inputs=", ".join(wanted))
+    return t("actions.msg.rolled", n=len(moved), inputs=", ".join(moved))
+
+
+def _moved(before: dict, after: dict, wanted) -> list[str]:
+    """Of `wanted`, the inputs whose pin on this machine changed with the refresh."""
+    def pins(st):
+        return {i["name"]: (i.get("local") or {}).get("rev") for i in (st.get("inputs") or [])}
+    old, new = pins(before), pins(after)
+    return [n for n in wanted if old.get(n) != new.get(n)]
+
+
 def step_lock_reset(ctx: Context, step: dict) -> str:
     inputs = list((getattr(ctx, "options", None) or {}).get("inputs") or [])
     try:
@@ -1029,7 +1069,7 @@ HANDLERS = {
     "build": step_build, "switch": step_switch, "activate": step_activate, "verify": step_verify,
     "push": step_push, "commit": step_commit, "rebase": step_rebase, "rollback": step_rollback, "gc": step_gc, "optimise": step_optimise,
     "generations": step_generations, "collect": step_collect, "bootloader": step_bootloader,
-    "flake_update": step_flake_update, "lock_reset": step_lock_reset,
+    "flake_update": step_flake_update, "roll": step_roll, "lock_reset": step_lock_reset,
     "lock_hold": step_lock_hold, "lock_release": step_lock_release, "send_check": step_send_check,
 }
 

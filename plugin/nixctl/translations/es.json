@@ -111,6 +111,8 @@
     "lock_skipped": "se salta {repo}",
     "lock_release": "Soltar",
     "lock_follow_missing": "follow_repo nombra inputs que el flake no tiene: {inputs}",
+    "lock_rolling": "Ruedan (de arriba en cada build; el único punto sin reproducibilidad, a propósito): {inputs}",
+    "lock_rolling_missing": "rolling nombra inputs que el flake no tiene: {inputs}",
     "more_actions": "Más acciones",
     "actions_outdated": "Este nixctl no describe sus acciones (es anterior al catálogo de acciones): actualiza nixctl. Mientras tanto, usa la terminal."
   },

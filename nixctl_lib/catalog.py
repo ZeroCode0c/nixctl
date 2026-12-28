@@ -61,7 +61,7 @@ LEVELS = ("ok", "info", "warn", "error", "unknown")
 DANGERS = ("none", "low", "high")
 STEPS = ("none", "fetch", "send_check", "commit", "rebase", "push", "receive", "reload", "dots",
          "build", "switch", "activate", "verify", "rollback", "gc", "generations", "bootloader",
-         "collect", "optimise", "flake_update", "lock_reset", "lock_hold", "lock_release")
+         "collect", "optimise", "flake_update", "roll", "lock_reset", "lock_hold", "lock_release")
 RESOLUTIONS = ("watch", "receive", "commit", "sync", "review_dots", "open_terminal", "choose_host")
 
 

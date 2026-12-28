@@ -132,5 +132,7 @@
   "state.step_state.running": "running",
   "state.step_state.ok": "done",
   "state.step_state.failed": "failed",
-  "state.step_state.skipped": "skipped"
+  "state.step_state.skipped": "skipped",
+  "state.step.roll": "bringing the upstream versions",
+  "state.step_running.roll": "bringing the newer upstream versions"
 }

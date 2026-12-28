@@ -354,5 +354,14 @@
   "actions.msg.replay_refused": "Replaying as edits would not evaluate: {error}",
   "actions.msg.replay_failed": "Replaying as edits failed: nothing was lost, your commits are back (also in {branch}).",
   "actions.msg.replay_unavailable": "No Ariadne with `ops` here: the clash stays a text conflict.",
-  "actions.msg.infer_failed": "Could not read the edits as ops ({error}): committed without Ariadne-Op trailers."
+  "actions.msg.infer_failed": "Could not read the edits as ops ({error}): committed without Ariadne-Op trailers.",
+  "actions.step.roll": "Bring the newer version from upstream of: {inputs} (rolling: on every build)",
+  "actions.msg.rolled": {
+    "one": "A newer version from upstream for 1 input: {inputs}.",
+    "other": "A newer version from upstream for {n} inputs: {inputs}."
+  },
+  "actions.msg.rolled_same": "Upstream has not moved: {inputs} stay as they were.",
+  "actions.msg.roll_failed": "Could not bring the newer version of: {inputs}. No network, or upstream is not answering.",
+  "actions.issue.rolling_unreproducible": "These inputs roll: they are brought from upstream on every build ({inputs}). It is the one place where this system stops being reproducible, and it is on purpose: the same checkout can build two different systems, and a bad upstream commit breaks this build. The alternative was updating everything (nixpkgs included) whenever one of them moves, which costs more than it gives. `nixctl run lock-hold --input <name>` keeps one still on this machine.",
+  "actions.issue.rolling_missing": "rolling in .nixctl.toml names inputs the flake does not have: {inputs}. They are skipped."
 }

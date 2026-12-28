@@ -111,6 +111,8 @@
     "lock_skipped": "skipping {repo}",
     "lock_release": "Release",
     "lock_follow_missing": "follow_repo names inputs the flake does not have: {inputs}",
+    "lock_rolling": "Rolling (from upstream on every build; the one spot without reproducibility, on purpose): {inputs}",
+    "lock_rolling_missing": "rolling names inputs the flake does not have: {inputs}",
     "more_actions": "More actions",
     "actions_outdated": "This nixctl does not describe its actions (it predates the action catalog): update nixctl. Meanwhile, use the terminal."
   },

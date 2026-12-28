@@ -16,6 +16,35 @@ All notable changes are documented here. The format follows
   a cause. nix's own suggestion (`(try '--fallback')`) is now repeated instead of swallowed.
 
 ### Added
+- **Rolling inputs** (SPEC §7 rule 13): `[lock] rolling = [NAMES]` in `.nixctl.toml` names
+  top-level inputs that are brought from upstream **before every build**, not only when
+  someone asks for `flake-update` — a rolling release inside a pinned system. Goals that
+  build (`update`, `apply`, `apply-home`) get a `roll` step before `build`, which runs
+  `nix flake update <names>` into this machine's lock and merges again (rule 10), so a
+  rolled input is simply one where this machine is ahead of the factory lock. **It never
+  touches the repo's `flake.lock`, on any machine:** a machine with rolling inputs keeps a
+  lock of its own even when it is the authority, so the published factory lock stays put
+  and `flake-update` on the authority behaves exactly as before.
+
+  Rolling is **the one place where nixctl stops being reproducible, and it is
+  deliberate.** Everywhere else the same checkout builds the same system; a rolling input
+  gives that up for itself alone. It exists because the only other way to keep a handful
+  of daily-moving packages current is `flake-update`, which moves *every* input, nixpkgs
+  included — so keeping one tool fresh drags in a whole-system rebuild, the update gets
+  postponed, and the tool goes stale anyway. A purist would keep the list empty and accept
+  the staleness; this is the best trade found, and it is confined to exactly the names in
+  that list. Every build plan says so (`rolling_unreproducible`, danger `low`, never
+  `high`, or every apply would be confirmed twice and the warning would stop being read).
+
+  Naming an input in **both** `rolling` and `follow_repo` is the strongest setting, not a
+  contradiction: it rolls *and* cannot be held, which is what the system's own tools (its
+  compiler, its manager) want — a roll is never older than the factory pin, so it already
+  gives what follow_repo is for. Rolling wins for merging and for the status
+  (`effective_follow`); the hold refusal still covers every declared follow_repo name. A
+  **hold otherwise wins over rolling** (`lock-hold` is the machine-local exception,
+  `lock-release` lets it roll again); a name the flake does not have is pointed out and
+  skipped (`rolling_missing`). Status carries `rolling`, `rolling_missing`,
+  `rolling_targets` and a per-input `rolls`, and the panel's Versions card shows them.
 - Ariadne bumped to c32b6ac: two verbs that nixctl relays as its own (`nixctl disconnected`,
   what is in the catalog and in use on no machine with the date it stopped and why; and
   `nixctl uses NAME`, which halves name something), `[pending]` entries with their age, and

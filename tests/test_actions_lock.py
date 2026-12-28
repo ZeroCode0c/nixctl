@@ -46,9 +46,11 @@ def cfg(repo, host="pc", auth=AUTH):
     return SimpleNamespace(repo=Path(repo), host=host, authority=auth, gc_older_than_days=14)
 
 
-def policy(repo, follow):
+def policy(repo, follow, rolling=None):
     (repo / ".nixctl.toml").write_text('[authority]\nhost = "boss"\n\n[lock]\nfollow_repo = '
-                                       + json.dumps(follow) + "\n")
+                                       + json.dumps(follow)
+                                       + ("\nrolling = " + json.dumps(rolling) if rolling is not None else "")
+                                       + "\n")
 
 
 # A stand-in for `nix flake lock|update` that does what Nix does with the lock files:
@@ -403,6 +405,150 @@ def test_follow_repo_naming_a_missing_input_is_pointed_out(tmp_path):
     status["lock"] = flakelock.state(cfg(repo))
     p = make_plan("flake-update", status, cfg(repo))
     assert "follow_missing" in [w["code"] for w in p["warnings"]]
+
+
+# ── rolling inputs (SPEC §7 rule 13) ─────────────────────────────────────────
+
+def _roll_ctx(repo, host):
+    ctx = _update_ctx(repo, host)
+    ctx.goal = "apply"
+    return ctx
+
+
+def test_in_both_lists_it_rolls_and_cannot_be_held(tmp_path, fake_nix):
+    """The strongest setting, not a contradiction: the system's own tools roll and nobody
+    can pin them back. Rolling wins for merging; follow_repo still refuses the hold."""
+    repo = tmp_path / "repo"
+    write(repo / "flake.lock", lock_doc(ariadne=("a1", 100), hm=("h1", 100)))
+    policy(repo, ["ariadne"], ["ariadne"])
+    fake_nix.sources(repo)
+    assert flakelock.effective_follow(repo) == []          # the factory lock decides nothing here
+    assert flakelock.roll_targets(repo) == ["ariadne"]
+    # A rolled pin is kept by the merge instead of being pulled back to the factory one.
+    write(flakelock.local_path(repo), lock_doc(ariadne=("a9", 900), hm=("h1", 100)))
+    flakelock.nix_args(repo, config=cfg(repo))
+    assert revs(flakelock.local_path(repo))["ariadne"] == "a9"
+    st = flakelock.state(cfg(repo))
+    by = {i["name"]: i for i in st["inputs"]}
+    assert by["ariadne"]["newer"] == "local" and by["ariadne"]["rolls"]
+    assert not by["ariadne"]["follows_repo"]                # rolling wins
+    assert "ariadne" not in st["holdable"]
+    with pytest.raises(Exception) as e:
+        flakelock.hold(cfg(repo), "ariadne")
+    assert e.value.code == "hold_follow_repo"
+    assert flakelock.roll_targets(repo) == ["ariadne"]      # so it always rolls
+
+
+def test_follow_repo_alone_still_takes_the_factory_version(tmp_path, fake_nix):
+    repo = tmp_path / "repo"
+    write(repo / "flake.lock", lock_doc(nixctl=("c1", 100)))
+    policy(repo, ["nixctl"], ["engram"])
+    write(flakelock.local_path(repo), lock_doc(nixctl=("c9", 900)))
+    fake_nix.sources(repo)
+    assert flakelock.effective_follow(repo) == ["nixctl"]
+    flakelock.nix_args(repo, config=cfg(repo))
+    assert not flakelock.local_path(repo).exists()          # nothing of its own survives
+
+
+def test_a_roll_refreshes_only_the_rolling_inputs_and_never_the_factory_lock(tmp_path, fake_nix):
+    _, a, _ = machines(tmp_path)
+    write(a / "flake.lock", lock_doc(nixpkgs=("r1", 100), engram=("e1", 100), rpl=("p1", 100)))
+    policy(a, [], ["engram", "rpl"])
+    git(a, "add", "-A")
+    git(a, "commit", "-qm", "lock")
+    fake_nix.sources(a)
+    before = (a / "flake.lock").read_text()
+    msg = actions.step_roll(_roll_ctx(a, "pc"), {"inputs": ["engram", "rpl"]})
+    update = fake_nix()[0]
+    assert update[:2] == ["flake", "update"] and "--commit-lock-file" not in update
+    assert {"engram", "rpl"} <= set(update) and "nixpkgs" not in update
+    assert revs(flakelock.local_path(a)) == {"nixpkgs": "r1", "engram": "new", "rpl": "new"}
+    assert "engram" in msg and "rpl" in msg
+    assert (a / "flake.lock").read_text() == before and git(a, "status", "--porcelain") == ""
+
+
+def test_the_authority_rolls_into_a_lock_of_its_own_too(tmp_path, fake_nix):
+    _, a, _ = machines(tmp_path)
+    write(a / "flake.lock", lock_doc(nixpkgs=("r1", 100), engram=("e1", 100)))
+    policy(a, [], ["engram"])
+    git(a, "add", "-A")
+    git(a, "commit", "-qm", "lock")
+    fake_nix.sources(a)
+    before = (a / "flake.lock").read_text()
+    actions.step_roll(_roll_ctx(a, "boss"), {"inputs": ["engram"]})
+    # The factory lock is what the authority published; the rolled pin lives outside it.
+    assert (a / "flake.lock").read_text() == before
+    assert revs(flakelock.local_path(a))["engram"] == "new"
+    assert flakelock.nix_args(a, config=cfg(a, host="boss"))[0] == "--reference-lock-file"
+    # And `flake-update` on the authority still moves the factory lock, as before.
+    assert flakelock.update_argv(cfg(a, host="boss")) == ["nix", "flake", "update", "--commit-lock-file"]
+
+
+def test_a_hold_wins_over_rolling_and_releasing_lets_it_roll_again(tmp_path, fake_nix):
+    repo = tmp_path / "repo"
+    write(repo / "flake.lock", lock_doc(engram=("e1", 100), rpl=("p1", 100)))
+    policy(repo, [], ["engram", "rpl"])
+    fake_nix.sources(repo)
+    assert flakelock.roll_targets(repo) == ["engram", "rpl"]
+    flakelock.hold(cfg(repo), "engram", reason="it broke")
+    assert flakelock.roll_targets(repo) == ["rpl"]
+    flakelock.release(repo, ["engram"])
+    assert flakelock.roll_targets(repo) == ["engram", "rpl"]
+
+
+def test_rolling_names_the_flake_does_not_have_are_skipped_and_pointed_out(tmp_path):
+    repo = tmp_path / "repo"
+    write(repo / "flake.lock", lock_doc(engram=("e1", 100)))
+    policy(repo, [], ["engram", "typo"])
+    st = flakelock.state(cfg(repo))
+    assert st["rolling"] == ["engram", "typo"] and st["rolling_missing"] == ["typo"]
+    assert st["rolling_targets"] == ["engram"]
+    status = load_fixture("status-up_to_date.json")
+    status["lock"] = st
+    codes = [w["code"] for w in make_plan("apply", status, cfg(repo), host="pc")["warnings"]]
+    assert "rolling_missing" in codes
+
+
+def test_a_build_plan_says_rolling_is_not_reproducible_and_has_the_step(tmp_path):
+    repo = tmp_path / "repo"
+    write(repo / "flake.lock", lock_doc(engram=("e1", 100)))
+    policy(repo, [], ["engram"])
+    status = load_fixture("status-up_to_date.json")
+    status["lock"] = flakelock.state(cfg(repo))
+    p = make_plan("apply", status, cfg(repo), host="pc")
+    warn = next(w for w in p["warnings"] if w["code"] == "rolling_unreproducible")
+    assert warn["danger"] == "low" and "engram" in warn["message"]   # never "high": it is every build
+    ids = [s["id"] for s in p["steps"]]
+    assert "roll" in ids and ids.index("roll") < ids.index("build")
+    assert next(s for s in p["steps"] if s["id"] == "roll")["inputs"] == ["engram"]
+    # Nothing rolling: no step, no warning.
+    policy(repo, [], [])
+    status["lock"] = flakelock.state(cfg(repo))
+    q = make_plan("apply", status, cfg(repo), host="pc")
+    assert "roll" not in [s["id"] for s in q["steps"]]
+    assert "rolling_unreproducible" not in [w["code"] for w in q["warnings"]]
+
+
+def test_a_roll_that_cannot_reach_upstream_fails_the_run(tmp_path, fake_nix):
+    _, a, _ = machines(tmp_path)
+    write(a / "flake.lock", lock_doc(engram=("e1", 100)))
+    policy(a, [], ["engram"])
+    fake_nix.sources(a)
+    ctx = _roll_ctx(a, "pc")
+    ctx.stream = lambda argv, cwd=None, env=None, **_: (1, [])      # no network
+    with pytest.raises(actions.StepFailed) as e:
+        actions.step_roll(ctx, {"inputs": ["engram"]})
+    assert e.value.code == "roll_failed"
+
+
+def test_a_roll_whose_input_stopped_rolling_is_skipped(tmp_path, fake_nix):
+    """The plan is a document: the policy may have changed before the run reaches the step."""
+    _, a, _ = machines(tmp_path)
+    write(a / "flake.lock", lock_doc(engram=("e1", 100)))
+    policy(a, [], [])
+    fake_nix.sources(a)
+    assert actions.step_roll(_roll_ctx(a, "pc"), {"inputs": ["engram"]}) == "skipped"
+    assert fake_nix() == []
 
 
 # ── with the real Nix (skipped in the build sandbox) ─────────────────────────

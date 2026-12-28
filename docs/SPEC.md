@@ -163,10 +163,11 @@ Goals: `update` (receive + apply system; the self-correcting path),
                            "options": {"keep": 5, "older_than": 14, "boot_entries": true, "collect": true}}]},
   "lock": {"mode": "repo|local", "path": "/home/u/.local/state/nixctl/locks/<repo-id>/flake.lock",
            "updates": "repo|local", "authority": "laptop|null", "follow_repo": ["<input>"],
-           "follow_missing": [], "error": null,
+           "follow_missing": [], "rolling": ["<input>"], "rolling_missing": [],
+           "rolling_targets": ["<input>"], "error": null,
            "inputs": [{"name": "nixpkgs", "local": {"rev": "6f5e4d3c2b1a", "date": "2026-12-18"},
                        "repo": {"rev": "1a2b3c4d5e6f", "date": "2026-12-10"},
-                       "newer": "local|repo|held", "follows_repo": false}],
+                       "newer": "local|repo|held", "follows_repo": false, "rolls": false}],
            "ahead": ["nixpkgs"], "repo_newer": [],
            "holds": [{"name": "home-manager", "held": {"rev": "…", "date": "…"}, "since": "…",
                       "reason": "…|null", "skipped": {"rev": "…", "date": "…"}, "applies": true}],
@@ -186,8 +187,15 @@ Goals: `update` (receive + apply system; the self-correcting path),
   the factory version is used (it is newer, or the input follows the repo). `holds`: the
   exceptions, each with the held version, since when, why, and the newer factory
   version it skips (`skipped`, or null). `holdable`: inputs a hold may name.
-  `follow_missing`: follow_repo names the flake does not have. `error`: an unusable lock
-  of its own (the factory lock is used). `updates` is what `flake-update` writes here.
+  `follow_missing`: follow_repo names the flake does not have. `rolling`/
+  `rolling_missing`/`rolling_targets` (§7 rule 13, the one place the scheme is not
+  reproducible, on purpose): the inputs refreshed from upstream before every build, the
+  names the flake does not have, and what the next build here would actually refresh
+  (the policy minus holds and missing names). An input's `rolls` says it is one of them;
+  rolling wins over follow_repo, so such an input has `follows_repo: false` even when
+  both lists name it (it then cannot be held). `error`: an
+  unusable lock of its own (the factory lock is used). `updates` is what
+  `flake-update` writes here.
 - `cleanup`: the cleanup presets (§8.1), the one list every interface offers for
   "clean old generations".
 - `run`/`last_run` are RunSummary objects (§9) read from the runs directory;
@@ -337,6 +345,7 @@ engine says what can be done now and, when not, why.
     {"id": "receive", "kind": "fast_forward", "label": "…", "from": "a1", "to": "b2"},
     {"id": "reload", "kind": "reload", "label": "…"},
     {"id": "dots", "kind": "dots_sync", "label": "…"},
+    {"id": "roll", "kind": "roll", "label": "…", "inputs": ["engram"]},
     {"id": "build", "kind": "build", "label": "…", "target": "system"},
     {"id": "switch", "kind": "switch", "label": "…", "privileged": true},
     {"id": "verify", "kind": "verify", "label": "…"}
@@ -509,6 +518,73 @@ rules for `update` (from the config repo's `docs/NIX.es.md`):
    trailer per op, and the rest (inexact spec files, modules, dotfiles) in a second
    commit without them. If Ariadne cannot say, it is one commit without trailers, as
    before (`infer_failed` in the log).
+
+13. Rolling inputs. `.nixctl.toml` `[lock] rolling = [NAMES]` lists top-level inputs
+   that are refreshed from upstream **before every build**, not only when someone asks
+   for `flake-update`: a rolling release inside a pinned system. It is repo-wide policy,
+   like `follow_repo` and the authority, so only the authority changes that file and
+   every machine has the same list.
+
+   **This is the one place where nixctl stops being reproducible, and it is deliberate.**
+   Everywhere else the scheme is strict: the factory lock pins every input, a machine's
+   own lock is a full lock too, and the same checkout builds the same system. A rolling
+   input gives that up for itself alone: the same checkout can build two different
+   systems, and a bad upstream commit breaks the build until the next one. Nothing else
+   in nixctl does that, and nothing else should.
+
+   **Why it exists.** Without it the only way to keep a handful of packages current is
+   `flake-update`, which moves **every** input — nixpkgs included — so keeping one
+   daily-moving tool fresh drags in a whole-system rebuild. That cost is larger than the
+   thing it buys, so in practice the update gets postponed and the tool goes stale
+   anyway. Rolling separates the two questions: the system moves when the authority
+   decides, and the few pieces that are developed daily move on their own. A purist
+   would keep the list empty and accept the staleness; this is the best trade found, not
+   an oversight, and it is confined to exactly the names in that list.
+
+   **Where it is written.** A rolling input never touches the repo's `flake.lock`, not
+   even on the authority: a machine with rolling inputs keeps a lock of its own (rule
+   10) even when it is the authority, and the refresh writes only that file. So the
+   factory lock stays whatever the authority last published, and `flake-update` on the
+   authority still updates and commits it exactly as before.
+
+   **When it runs.** Goals that build (`update`, `apply`, `apply-home`) get a `roll`
+   step, of kind `roll`, before `build` and after `receive`/`dots`, whenever
+   `roll_targets` is non-empty. It runs
+   `nix flake update --reference-lock-file <the lock in use> --output-lock-file <this
+   machine's lock> NAME…` and then merges again (rule 10), so the step is what makes
+   the build see the new versions. A refreshed input is simply one where this machine
+   is ahead of the factory lock, which is rule 10's normal case; nothing else changes.
+   Without network the step fails like any other (`roll_failed`): the build does not
+   fall back to the pinned version.
+
+   **Rolling and follow_repo together.** Naming an input in both lists is the strongest
+   setting, not a contradiction: it **rolls** and it **cannot be held**. follow_repo
+   exists so a machine never builds the new repo with an old tool; a roll brings
+   upstream's newest, which is never older than the factory pin, so it already gives
+   that and more. What `follow_repo` still contributes is the hold refusal
+   (`hold_follow_repo` names every declared follow_repo input), so the system's own
+   tools — its compiler, its manager — roll and nobody can pin them back. For merging
+   and for the status, rolling wins: the factory lock decides only for
+   `follow_repo` minus `rolling` (`effective_follow`), and such an input is reported
+   with `follows_repo: false`, `rolls: true` and `newer: "local"` once it is ahead. The
+   price is that two machines that build at different times can be on different
+   revisions of that tool, which for a forward-compatible tool of one's own is the
+   accepted cost.
+
+   **What it will not do.** A **hold wins over rolling** on the machine that holds it
+   (`lock-hold` is the explicit, machine-local exception, `lock-release` lets it roll
+   again), so a held input is not in `roll_targets` — but a follow_repo input cannot be
+   held in the first place. A name the flake does not have is pointed out and skipped
+   (`rolling_missing` in the status and as a plan warning), like `follow_missing`.
+
+   **Saying so.** Every plan that builds carries the warning
+   `rolling_unreproducible`, listing the inputs, with danger `low` — never `high`, or
+   every apply would be confirmed twice and the warning would stop being read.
+
+   **Status.** The `lock` section carries `rolling` (the policy, in file order),
+   `rolling_missing` (names the flake does not have) and `rolling_targets` (what the
+   next build would refresh here: the policy minus holds and missing names); each entry
+   of `inputs` carries `rolls`.
 
 ## 8. Privileged helper (owner B)
 

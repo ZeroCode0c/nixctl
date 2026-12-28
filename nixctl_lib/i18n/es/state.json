@@ -132,5 +132,7 @@
   "state.step_state.running": "en curso",
   "state.step_state.ok": "hecho",
   "state.step_state.failed": "falló",
-  "state.step_state.skipped": "omitido"
+  "state.step_state.skipped": "omitido",
+  "state.step.roll": "traer las versiones de arriba",
+  "state.step_running.roll": "trayendo las versiones nuevas de arriba"
 }

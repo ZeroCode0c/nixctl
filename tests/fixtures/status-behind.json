@@ -671,6 +671,14 @@
           "color": "#12a594"
         }
       },
+      "roll": {
+        "label": "bringing the upstream versions",
+        "running": "bringing the newer upstream versions",
+        "style": {
+          "tone": "progress",
+          "color": "#12a594"
+        }
+      },
       "lock_reset": {
         "label": "returning to the factory lock",
         "running": "returning to the factory lock",

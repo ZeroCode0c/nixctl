@@ -354,5 +354,14 @@
   "actions.msg.replay_refused": "Repetir como ediciones no evaluaría: {error}",
   "actions.msg.replay_failed": "Falló repetir como ediciones: no se perdió nada, tus commits han vuelto (también en {branch}).",
   "actions.msg.replay_unavailable": "Aquí no hay un Ariadne con `ops`: el choque se queda como conflicto de texto.",
-  "actions.msg.infer_failed": "No se pudieron leer los cambios como ediciones ({error}): se guardan sin trailers Ariadne-Op."
+  "actions.msg.infer_failed": "No se pudieron leer los cambios como ediciones ({error}): se guardan sin trailers Ariadne-Op.",
+  "actions.step.roll": "Traer la versión nueva de arriba de: {inputs} (rodado: en cada build)",
+  "actions.msg.rolled": {
+    "one": "Versión nueva de arriba en 1 input: {inputs}.",
+    "other": "Versión nueva de arriba en {n} inputs: {inputs}."
+  },
+  "actions.msg.rolled_same": "Arriba no se ha movido nada: {inputs} siguen igual.",
+  "actions.msg.roll_failed": "No se pudo traer la versión nueva de: {inputs}. Sin red, o arriba no responde.",
+  "actions.issue.rolling_unreproducible": "Estos inputs ruedan: se traen de arriba en cada build ({inputs}). Es el único sitio donde este sistema deja de ser reproducible, y es a propósito: el mismo clon puede construir dos sistemas distintos y un commit malo de arriba rompe este build. La alternativa era actualizarlo todo (nixpkgs incluido) cada vez que uno de ellos se mueve, y eso cuesta más que lo que da. `nixctl run lock-hold --input <nombre>` lo deja quieto en este equipo.",
+  "actions.issue.rolling_missing": "rolling de .nixctl.toml nombra inputs que el flake no tiene: {inputs}. Se saltan."
 }
