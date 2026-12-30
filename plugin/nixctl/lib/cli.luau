@@ -99,6 +99,10 @@ function M.configView()
   return viewerArgv("config_view", noctalia.getConfig("config_view"))
 end
 
+function M.networkView()
+  return viewerArgv("network_view", noctalia.getConfig("network_view"))
+end
+
 -- POSIX single-quote quoting, for runStream's command string only.
 function M.quote(word)
   return "'" .. string.gsub(tostring(word), "'", "'\\''") .. "'"

@@ -107,6 +107,7 @@ problem (e.g. plan has blockers), 2 error.
 | `runs [--json] [--limit N]` | B | `{"schema":1,"items":[RunSummary…]}` newest first |
 | `cancel <ID>` | B | stops the run's unit; the run ends with `code:"cancelled"` |
 | `dots [--json]` | D | §10 dots document (same as `status.dots`) |
+| `converge [--host H]` | B | §17: takes this machine to what the repo declares. Interactive; sudo, not polkit |
 | `lang [CODE\|--reset]` | core | shipshape language command |
 | `storage [--json] [--refresh] [--progress]` | E | §14.2 storage document (cached; `--refresh` recomputes) |
 | `storage why\|simulate\|diff …` | E | §14.4 / §14.5 |
@@ -1187,3 +1188,78 @@ configuration viewer reads the documents of the commands above (`graph --json`,
 Moved to Ariadne (its SPEC §2). `nixctl.lib.compiler` re-exports
 `ariadne.lib.compiler` for one version, with `namespace` defaulting to `"nixctl"`
 (Ariadne's default is `"ariadne"`) and an evaluation warning.
+
+## 17. Converge (`nixctl converge`)
+
+Takes this machine to what the repo declares, from wherever it is: freshly installed,
+outdated or up to date. One operation, because installing and rescuing only differ in the
+starting point. A flake offers it as its default app (`nix run .`). It needs Nix, git, the
+network, a terminal and `sudo`; nothing the system being built would install, polkit
+included. It never commits or pushes.
+
+Order: which machine this is (config.toml, the hostname, or asked) → fetch, and receive if
+there is something (accepted with the whole `update` plan) → roll (§7 rule 13) → hardware
+(§17.3) → nothing to do if the evaluated system is the running one and no file changed →
+the `apply` plan, accepted unless it is what was accepted before receiving → build and switch.
+`--host NAME` skips the first question. Exit codes: 0 done or up to date, 1 not confirmed or
+the run failed, 2 error, 130 cancelled.
+
+It refuses (`other_user`, `other_uid`, `other_clone`) a machine whose normal users do not
+include the person running it, whose uid for them is another, or whose
+`programs.nixctl.repo` is not this clone.
+
+### 17.1 The repo decides which nixctl builds
+
+The installed nixctl is replaced only when a build it makes succeeds, so an outdated one
+would decide how the new system is built. If the flake exposes `packages.<system>.nixctl`,
+every run with a system or home `build` step obtains it first, with the lock of the build
+(`nixctl_lib/tool.py`). If it is another package and its `nixctl _handover` prints the same
+protocol (`1`), the process becomes it: `_exec ID --resume STEP` makes its own plan and goes on
+from STEP, and hands over to nobody. A flake without that attribute, or a nixctl run from a
+checkout, goes on as it is. One that does not build stops the run (`tool_build_failed`) before
+anything else is built.
+
+### 17.2 Policy and template machine
+
+`.nixctl.toml`:
+
+```toml
+[converge]
+template = "TEMPLATE"        # the machine new ones are copied from
+person = "person"            # the user new people are copied from
+detect = "path/to/program.py"
+notes = ["shown when a machine converges for the first time"]
+```
+
+The template is a real machine of the flake, so it is evaluated with the others, but
+`hosts` does not list it and `update`, `apply` and `apply-home` refuse it (`template_host`).
+Creating a machine copies the tracked files of `hosts/`, `users/` and `sets/` whose path names
+the template, with the name replaced in paths and text, the quoted person's name replaced by
+the user's, and `system.stateVersion` set to the installed release. If `users/<user>/user.toml`
+does not exist, the person's files are copied too, asking for the `@git-name@` and
+`@git-email@` marks. The flake must take its machines from the directories of `hosts/`.
+
+### 17.3 Hardware
+
+A machine is usually declared before it exists, with made-up hardware. The declared
+`fileSystems` on `/dev/…` are compared with what is mounted (`hardware.mismatches`; one with
+`nofail` or `noauto` may be absent). If they differ, `hosts/<H>/hardware.nix` is replaced by
+`nixos-generate-config`'s output, without FUSE mounts; if not, it is left as it is.
+
+`detect` knows the repo's own primitives. It runs with nixctl's Python as `program --host H
+--person P --uid N [--new-person]` in the repo, writes nothing, and prints `{"edits": [EDIT…],
+"ask": [{"question", "default", "options": [{"label", "edits"}]}]}`, where EDIT is one of
+Ariadne's `spec batch`, which applies them.
+
+Files are written, evaluated and shown before asking; a no, an error or Ctrl-C puts every one
+back byte for byte. Once accepted they stay, even if the build fails. A build of `converge`
+checks the disks again and stops with `hardware_mismatch` before building.
+
+### 17.4 sudo instead of polkit
+
+The run is a child of the terminal, not a user unit (sudo remembers the password per
+terminal); its summary has `pid`. The user evaluates; root only realises the derivation, with
+the `nix.settings.substituters` of the configuration being built (Nix ignores the ones an
+ordinary user asks for, and a new machine does not know them yet), and runs this package's own
+`nixctl-helper`, with the validation of §8. The password is asked once and kept fresh until
+the end. Ctrl-C cancels, except while switching.

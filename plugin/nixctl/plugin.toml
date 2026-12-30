@@ -89,6 +89,17 @@ description_key = "settings.config_view.description"
 default = []
 advanced = true
 
+# Header "Network" button: the command (argv, no shell) of an external network view, such
+# as another plugin's panel. Empty = no button. Home Manager:
+# programs.nixctl.noctalia.settings.network_view.
+[[setting]]
+key = "network_view"
+type = "string_list"
+label_key = "settings.network_view.label"
+description_key = "settings.network_view.description"
+default = []
+advanced = true
+
 [[service]]
 id = "service"
 entry = "service.luau"

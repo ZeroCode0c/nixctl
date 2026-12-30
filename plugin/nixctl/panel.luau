@@ -145,18 +145,23 @@ end
 
 -- ── data loading ─────────────────────────────────────────────────────────────
 
-local function loadStats()
+local measureFailed = false
+local function loadStats(measure)
   if statsLoading then
     return
   end
   statsLoading = true
-  cli.json({ "stats", "--json" }, function(d, err)
+  measureFailed = false
+  if isOpen then render() end
+  local args = measure and { "stats", "--refresh", "--json" } or { "stats", "--json" }
+  cli.json(args, function(d, err, code)
     statsLoading = false
-    stats, statsError = d, err
+    measureFailed = measure and (err ~= nil or code ~= 0)
+    stats, statsError = d or stats, err
     if isOpen then
       render()
     end
-  end)
+  end, measure and 1650000 or 30000)
 end
 
 local function loadRuns()
@@ -302,6 +307,22 @@ local function needsSecondConfirm()
   return false
 end
 
+-- Only Atlas understands the cleanup IPC. Leave other configured viewers alone.
+local function usesAtlas()
+  local viewer = cli.advancedView()
+  local expected = { "qs", "ipc", "-c", "modals", "call", "atlas-storage", "open" }
+  if not viewer or #viewer ~= #expected then return false end
+  for i, arg in ipairs(expected) do
+    if viewer[i] ~= arg then return false end
+  end
+  return true
+end
+
+local visualGoals = {
+  apply = true, ["apply-home"] = true, update = true, rollback = true, ["flake-update"] = true,
+  gc = true, optimise = true, clean = true,
+}
+
 local function startRun()
   if not planReady() then
     return
@@ -332,6 +353,14 @@ local function startRun()
       noctalia.state.set("command", { action = "watch", id = res.id, goal = goal, nonce = noctalia.nowMs() })
       plan = nil
       tab = "run"
+      -- The service keeps watching even when Atlas is closed or unavailable.
+      if visualGoals[goal] then
+        if usesAtlas() then
+          noctalia.runAsync({ "qs", "ipc", "-c", "modals", "call", "atlas-storage", "follow", res.id }, function(reply)
+            if reply and reply.exitCode == 0 and isOpen and tab == "run" then panel.close() end
+          end)
+        end
+      end
     elseif plan then
       plan.starting = false
       plan.startError = err or { message = noctalia.tr("error.invalid") }
@@ -991,7 +1020,43 @@ end
 
 -- ── Storage tab ──────────────────────────────────────────────────────────────
 
-local function generationRows(items)
+-- Decimal units match Atlas. NAR bytes describe content, not disk allocation.
+local function amount(n)
+  if type(n) ~= "number" or n < 0 then return "—" end
+  local units = { "B", "kB", "MB", "GB", "TB" }
+  local i = 1
+  while n >= 1000 and i < #units do
+    n /= 1000
+    i += 1
+  end
+  local value = string.format(i == 1 and "%.0f" or "%.1f", n)
+  if string.sub(cli.lang() or "", 1, 2) == "es" then
+    value = string.gsub(value, "%.", ",")
+  end
+  return value .. " " .. units[i]
+end
+
+local function diskRows(disks)
+  local rows = { heading(noctalia.tr("storage.disks")) }
+  for _, d in ipairs(disks or {}) do
+    local valid = type(d.size) == "number" and d.size > 0 and type(d.used) == "number"
+    local ratio = valid and math.clamp(d.used / d.size, 0, 1) or 0
+    local color = ratio >= 0.9 and "error" or (ratio >= 0.75 and "tertiary" or "primary")
+    local title = tostring(d.mount or "—") .. (d.source and "   " .. d.source or "")
+    table.insert(rows, ui.column({ key = "disk-" .. tostring(d.mount), gap = 5 }, {
+      ui.row({ align = "center", gap = 8 }, {
+        ui.label({ text = title, flexGrow = 1, fontWeight = "bold", maxLines = 1 }),
+        ui.label({ text = valid and string.format("%.0f%%", ratio * 100) or "—", color = color, fontWeight = "bold" }),
+      }),
+      ui.progress({ progress = ratio, height = 9, fill = color, radius = 5 }),
+      muted(noctalia.tr("storage.disk_line", { used = amount(d.used), size = amount(d.size), free = amount(d.free) })),
+    }))
+  end
+  if #rows == 1 then table.insert(rows, muted(noctalia.tr("storage.unavailable"))) end
+  return card(rows)
+end
+
+local function generationRows(items, profile)
   local rows = {}
   for i, g in ipairs(items or {}) do
     if i > 12 then
@@ -1004,9 +1069,9 @@ local function generationRows(items)
     if g.booted then
       table.insert(tags, noctalia.tr("storage.booted"))
     end
-    local size = g.closure_bytes and fmt.bytes(g.closure_bytes) or noctalia.tr("storage.size_unknown")
+    local size = g.closure_bytes and amount(g.closure_bytes) or noctalia.tr("storage.size_unknown")
     local rev = g.revision and string.sub(tostring(g.revision), 1, 7) or "—"
-    table.insert(rows, ui.row({ key = "gen-" .. tostring(g.number), gap = 8, align = "center" }, {
+    table.insert(rows, ui.row({ key = "gen-" .. profile .. "-" .. tostring(g.number or i), gap = 8, align = "center" }, {
       ui.label({ text = g.number and `#{g.number}` or "—", color = g.current and "primary" or "on_surface", fontWeight = g.current and "bold" or "normal", width = 48 }),
       ui.label({ text = fmt.when(g.date), fontSize = 12, width = 100 }),
       ui.label({ text = rev, fontSize = 12, color = "on_surface_variant", width = 60 }),
@@ -1043,6 +1108,26 @@ local function openConfigView()
   openViewer(cli.configView, noctalia.tr("panel.config_failed"))
 end
 
+local function openNetworkView()
+  openViewer(cli.networkView, noctalia.tr("panel.network_failed"))
+end
+
+-- Next to Configuration: a network view (`network_view`), when the machine has one.
+local function networkViewButton()
+  if cli.networkView() == nil then
+    return nil
+  end
+  return ui.button({
+    key = "network-view",
+    text = noctalia.tr("panel.network"),
+    glyph = "wifi",
+    tooltip = noctalia.tr("panel.network_hint"),
+    variant = "outline",
+    controlSize = "sm",
+    onClick = openNetworkView,
+  })
+end
+
 -- In the header, so it is there on every tab, in a plan preview and when status fails.
 local function configViewButton()
   if cli.configView() == nil then
@@ -1063,8 +1148,18 @@ local function advancedViewRow()
   if cli.advancedView() == nil then
     return nil
   end
-  return ui.row({ justify = "end" }, {
-    ui.button({
+  local buttons = {}
+  if usesAtlas() then
+    table.insert(buttons, ui.button({
+      key = "storage-clean", text = noctalia.tr("storage.custom_clean"),
+      variant = "outline", controlSize = "sm",
+      onClick = function()
+        if noctalia.runAsync({ "qs", "ipc", "-c", "modals", "call", "atlas-storage", "clean" }) then panel.close()
+        else noctalia.notifyError(noctalia.tr("storage.advanced_failed"), "qs") end
+      end,
+    }))
+  end
+  table.insert(buttons, ui.button({
       key = "storage-advanced",
       text = noctalia.tr("storage.advanced"),
       glyph = "chart-treemap",
@@ -1072,8 +1167,8 @@ local function advancedViewRow()
       variant = "outline",
       controlSize = "sm",
       onClick = openAdvancedView,
-    }),
-  })
+  }))
+  return ui.row({ justify = "end", gap = 8 }, buttons)
 end
 
 local function storageTab()
@@ -1085,38 +1180,42 @@ local function storageTab()
   end
   if statsError then
     table.insert(out, errorCard(statsError, "stats"))
-    return out
+    if not stats then return out end
   end
   if stats == nil then
     table.insert(out, muted(noctalia.tr("panel.loading")))
     return out
   end
-  -- Disks: a ring per filesystem
-  local rings = {}
-  for _, d in ipairs(stats.disks or {}) do
-    local frac = (d.size and d.size > 0) and (d.used or 0) / d.size or 0
-    local color = frac > 0.9 and "error" or (frac > 0.75 and "tertiary" or "primary")
-    table.insert(rings, ui.column({ key = "disk-" .. tostring(d.mount), gap = 4, align = "center", flexGrow = 1,
-      tooltip = noctalia.tr("storage.disk_line", { used = fmt.bytes(d.used), size = fmt.bytes(d.size), free = fmt.bytes(d.free) }) }, {
-      ui.ring({ progress = math.clamp(frac, 0, 1), fill = color, thickness = 6, width = 64, height = 64 }),
-      ui.label({ text = tostring(d.mount), fontWeight = "bold" }),
-      muted(string.format("%d%% · %s", math.floor(frac * 100 + 0.5), fmt.bytes(d.free))),
-    }))
-  end
-  table.insert(out, card({ heading(noctalia.tr("storage.disks")), ui.row({ gap = 12, justify = "space_between" }, rings) }))
-
-  -- Store size and its history
+  table.insert(out, diskRows(stats.disks))
   local store = stats.store or {}
-  local storeRows = { heading(noctalia.tr("storage.store")) }
-  if store.bytes then
-    table.insert(storeRows, ui.label({ text = noctalia.tr("storage.store_size", { size = fmt.bytes(store.bytes), paths = store.paths or "—" }) }))
+  local storeRows = {
+    ui.row({ align = "center", gap = 8 }, {
+      ui.label({ text = noctalia.tr("storage.store"), fontWeight = "bold", flexGrow = 1 }),
+      ui.button({ key = "measure-store", glyph = "refresh", variant = "outline", controlSize = "sm",
+        enabled = not statsLoading, text = noctalia.tr(statsLoading and "panel.loading" or "storage.measure"),
+        onClick = function() loadStats(true) end }),
+    }),
+  }
+  if measureFailed then
+    table.insert(storeRows, muted(noctalia.tr("storage.measure_failed"), { color = "error" }))
+  end
+  if type(store.bytes) == "number" then
+    table.insert(storeRows, ui.label({ color = "primary", fontSize = 16, fontWeight = "bold",
+      text = noctalia.tr("storage.store_size", { size = amount(store.bytes), paths = store.paths or "—" }) }))
+    table.insert(storeRows, muted(noctalia.tr("storage.logical") .. (store.stale and "" or " · " .. fmt.ago(store.measured_at))))
     if store.stale then
-      table.insert(storeRows, muted(noctalia.tr("storage.store_stale", { when = fmt.ago(store.measured_at) })))
-    else
-      table.insert(storeRows, muted(fmt.ago(store.measured_at)))
+      table.insert(storeRows, muted(noctalia.tr("storage.store_stale", { when = fmt.ago(store.measured_at) }), { color = "tertiary" }))
     end
   else
     table.insert(storeRows, muted(noctalia.tr("storage.store_never")))
+  end
+  local atlas = stats.atlas
+  if atlas then
+    table.insert(storeRows, ui.separator({}))
+    table.insert(storeRows, muted("Atlas · " .. fmt.ago(atlas.measured_at)))
+    for _, k in ipairs({ "current", "old_generations", "other_roots", "dead" }) do
+      table.insert(storeRows, kv(noctalia.tr("storage.part_" .. k), amount(atlas[k]), k == "dead" and "tertiary" or "on_surface"))
+    end
   end
   local hist = (stats.history and stats.history.store) or {}
   if #hist >= 2 then
@@ -1135,13 +1234,13 @@ local function storageTab()
 
   -- Generations
   local gens = stats.generations or {}
-  local genRows = { heading(noctalia.tr("storage.generations")), muted(noctalia.tr("storage.system_gens")) }
-  for _, r in ipairs(generationRows(gens.system)) do
+  local genRows = { heading(noctalia.tr("storage.generations")), muted(noctalia.tr("storage.shared")), muted(noctalia.tr("storage.system_gens")) }
+  for _, r in ipairs(generationRows(gens.system, "system")) do
     table.insert(genRows, r)
   end
   if #(gens.home or {}) > 0 then
     table.insert(genRows, muted(noctalia.tr("storage.home_gens")))
-    for _, r in ipairs(generationRows(gens.home)) do
+    for _, r in ipairs(generationRows(gens.home, "home")) do
       table.insert(genRows, r)
     end
   end
@@ -1336,6 +1435,10 @@ render = function()
   if configView then
     table.insert(headerChildren, 3, configView)  -- after the title, before refresh
   end
+  local networkView = networkViewButton()
+  if networkView then
+    table.insert(headerChildren, configView and 4 or 3, networkView)  -- after Configuration
+  end
   if closeButton then
     table.insert(headerChildren, ui.button({ glyph = "x", variant = "ghost", tooltip = noctalia.tr("panel.close"), onClick = function()
       panel.close()
@@ -1409,6 +1512,7 @@ end)
 noctalia.state.watch("panel_request", function(req)
   if isOpen then
     applyRequest(req)
+    if tab == "storage" then loadStats() end
     render()
   end
 end)

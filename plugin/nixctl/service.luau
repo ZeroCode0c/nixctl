@@ -213,7 +213,7 @@ local function startWatch(id, goal)
     ended = false, ok = nil, code = nil, message = nil, rollback_available = false,
   }
   noctalia.state.set("run", run)
-  local ok = noctalia.runStream(cli.shell({ "watch", id }), onEvent)
+  local ok = noctalia.runStream(cli.shell({ "watch", id, "--compact" }), onEvent)
   if not ok then
     watching = nil
     run.ended = true

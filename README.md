@@ -44,10 +44,21 @@ The NixOS module installs `nixctl` and the polkit-authorised `nixctl-helper` (me
 
 nixctl manages the flake checkout given by `programs.nixctl.repo` (Home Manager), `NIXCTL_REPO`, or `repo = "…"` in `~/.config/nixctl/config.toml`; without any of them it uses `/etc/nixos`.
 
+If the flake also exposes that nixctl, the repo decides which one builds each system, however old the installed one is, and a new machine needs nothing but Nix, git and `sudo` ([SPEC §17](docs/SPEC.md)):
+
+```nix
+packages.x86_64-linux.nixctl = inputs.nixctl.packages.x86_64-linux.default;
+apps.x86_64-linux.default = {   # nix run .
+  type = "app";
+  program = toString (pkgs.writeShellScript "converge" ''exec ${inputs.nixctl.packages.x86_64-linux.default}/bin/nixctl converge "$@"'');
+};
+```
+
 ## Usage
 
 | Command | What it does |
 |---|---|
+| `nixctl converge` | Take this machine to what the repo declares, whether it is new, outdated or up to date (asks; uses `sudo`, not polkit) |
 | `nixctl status [--fetch]` | Where this machine stands (`--json` for the full document) |
 | `nixctl sync` | Commit local changes, rebase onto GitHub, push |
 | `nixctl plan update` | Show what `update` would do, blockers and decisions included |
@@ -77,6 +88,7 @@ Every command takes `--json`. Exit codes: 0 ok, 1 the plan has blockers, 2 error
 ## Security
 
 - The helper accepts a fixed set of calls (`switch`/`boot <store path>`, `rollback`, `gc <days>`, `generations <retention>`, `collect`, `bootloader`, `optimise`), validates that a path is a NixOS system closure in the store, runs with a fixed environment, and exits without doing anything for anything else.
+- `nixctl converge` runs that same helper through `sudo` instead. Root never evaluates the flake: it gets a finished derivation.
 - polkit asks for an administrator password and keeps it for a few minutes (`auth_admin_keep`), like `sudo`. Anyone who controls your session during that window can switch to a system they built. That is the same trust `sudo` gives a `wheel` user.
 - Report vulnerabilities privately through GitHub's security advisories, not in issues.
 

@@ -11,7 +11,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import flakelock
+from . import flakelock, template
 from .common import NixctlError, emit, load_config, paths, run, save_config, t
 
 SYSTEM_PROFILE = Path("/nix/var/nix/profiles/system")
@@ -36,11 +36,15 @@ def _realpath(p: Path) -> str | None:
 
 def _flake_key(repo: Path) -> str:
     h = hashlib.sha256()
-    for name in ("flake.nix", "flake.lock"):
+    for name in ("flake.nix", "flake.lock", ".nixctl.toml"):
         try:
             h.update((repo / name).read_bytes())
         except OSError:
             h.update(b"-")
+    try:  # a flake may take its machines from the directories (SPEC §17.2)
+        h.update("\0".join(sorted(os.listdir(repo / "hosts"))).encode())
+    except OSError:
+        pass
     h.update(flakelock.digest(repo).encode())  # the local lock, when it wins
     return h.hexdigest()
 
@@ -62,7 +66,8 @@ def hosts(config=None, refresh: bool = False) -> list[str]:
     if not r.ok:
         raise NixctlError("hosts_eval_failed", t("state.hosts_eval_failed",
                                                  error=(r.stderr.strip().splitlines() or ["?"])[-1]))
-    names = json.loads(r.stdout)
+    skip = template.template_of(config.repo)  # not a machine: it is there to be copied
+    names = [n for n in json.loads(r.stdout) if n != skip]
     data = data if isinstance(data, dict) else {}
     data[str(config.repo)] = {"key": key, "hosts": names}
     tmp = cache.with_suffix(".tmp")

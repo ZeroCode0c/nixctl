@@ -6,6 +6,8 @@
   },
   "actions.cmd_plan": "show what a goal would do on this machine",
   "actions.cmd_run": "start a goal in the background (see `watch`)",
+  "actions.link_count": "Nix links grouped · {count}",
+  "actions.opt_compact": "group repeated store links in the displayed log",
   "actions.cmd_watch": "follow a run's events (NDJSON)",
   "actions.cmd_runs": "list recent runs",
   "actions.cmd_cancel": "stop a run",
@@ -35,6 +37,7 @@
     "other": "{n} dotfiles changed only on this machine."
   },
   "actions.issue.run_in_progress": "Another run is in progress {id}.",
+  "actions.issue.template_host": "{host} is the template machine: it is copied, not installed.",
   "actions.issue.no_host": "Choose which host profile this machine uses.",
   "actions.issue.host_mismatch": "This machine is {hostname} but the profile is {host}: applying it renames the machine.",
   "actions.issue.diverged": "This checkout and GitHub have both moved ({behind} to receive, {ahead} to send): resolve it in Git.",

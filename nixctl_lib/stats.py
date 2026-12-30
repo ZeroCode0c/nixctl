@@ -40,19 +40,22 @@ def _source_of(path: str, mounts) -> str | None:
     return source
 
 
-def disks() -> list[dict]:
+def disks(*, include_boot=False) -> list[dict]:
     mounts = _mounts()
     seen, out = set(), []
-    for path in ("/", "/nix", "/home"):
+    for path in ("/", "/nix", "/home") + (("/boot",) if include_boot else ()):
         try:
             dev = os.stat(path).st_dev
             st = os.statvfs(path)
         except OSError:
             continue
-        if dev in seen:
+        # Btrfs subvolumes have separate st_dev values but share one capacity.
+        source = _source_of(path, mounts)
+        key = (source, st.f_blocks, st.f_frsize) if source and source.startswith("/dev/") else dev
+        if key in seen:
             continue
-        seen.add(dev)
-        out.append({"mount": path, "source": _source_of(path, mounts),
+        seen.add(key)
+        out.append({"mount": path, "source": source,
                     "size": st.f_blocks * st.f_frsize,
                     "used": (st.f_blocks - st.f_bfree) * st.f_frsize,
                     "free": st.f_bavail * st.f_frsize})
@@ -211,14 +214,24 @@ def stats_document() -> dict:
             gens[profile] = generations(profile)
         except Exception:  # noqa: BLE001 - a broken profile must not hide the rest
             gens[profile] = []
-    return {
+    doc = {
         "schema": 1,
-        "disks": disks(),
+        "disks": disks(include_boot=True),
         "store": store_info(),
         "generations": gens,
         "gc_roots": _load_json(_store_file()).get("gc_roots"),
         "history": {"store": store_history(), "runs": runs_history()},
     }
+
+    # Keep large graphs out of the shell. Never start a scan on tab selection.
+    scan = _load_json(paths().cache_dir / "storage.json")
+    totals = scan.get("totals")
+    meta = scan.get("scan")
+    if (isinstance(totals, dict) and isinstance(meta, dict) and meta.get("state") == "ready"
+            and _parse_time(meta.get("measured_at"))):
+        doc["atlas"] = {"measured_at": meta["measured_at"],
+                        **{k: totals.get(k) for k in ("current", "old_generations", "other_roots", "dead")}}
+    return doc
 
 
 def _human(doc: dict) -> None:

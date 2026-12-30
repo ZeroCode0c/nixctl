@@ -65,6 +65,9 @@
             assert (compat.graph [ "desktop" ]).namespace == "nixctl";
             assert ((self.lib.compiler { inherit (pkgs) lib; root = tests; primitives = [ ]; namespace = "x"; }).graph [ ]).namespace == "x";
             pkgs.runCommand "nixctl-compiler-compat" { } "touch $out";
+        } // pkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
+          # A bare NixOS in a VM, and a person at its terminal.
+          converge = import ./nix/tests/converge.nix { inherit pkgs; nixctl = self.packages.x86_64-linux.nixctl; };
         });
 
       nixosModules.default = import ./nix/nixos.nix self;

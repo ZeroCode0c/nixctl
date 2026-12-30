@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import sys
 
-from . import authority, style
+from . import authority, style, template
 from .common import NixctlError, emit, load_config, t
 
 GOALS = ("update", "sync", "receive", "apply", "apply-home", "publish", "rollback", "gc",
@@ -272,6 +272,8 @@ def make_plan(goal: str, status: dict, config, decisions: dict | None = None, *,
 
     if goal in NEEDS_HOST and not host:
         blockers.append(_issue("no_host", resolutions=["choose_host"]))
+    elif goal in NEEDS_HOST and host == template.template_of(getattr(config, "repo", None) or "/"):
+        blockers.append(_issue("template_host", host=host, resolutions=["choose_host"]))
     if goal in ("update", "apply") and host and hostname and host != hostname:
         warnings.append(_issue("host_mismatch", host=host, hostname=hostname))
 

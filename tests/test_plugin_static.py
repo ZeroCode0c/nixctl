@@ -161,7 +161,7 @@ def test_engine_texts_are_not_translated_here():
 # ── safety of subprocess use ────────────────────────────────────────────────
 
 # The getters of a validated external-viewer argv (lib/cli.luau viewerArgv).
-VIEWER_GETTERS = ("advancedView", "configView")
+VIEWER_GETTERS = ("advancedView", "configView", "networkView")
 
 
 def test_run_async_always_uses_argv():
@@ -184,6 +184,7 @@ def test_run_async_always_uses_argv():
 @pytest.mark.parametrize("key,texts", [
     ("storage_advanced_view", ("storage.advanced", "storage.advanced_hint", "storage.advanced_failed")),
     ("config_view", ("panel.config", "panel.config_hint", "panel.config_failed")),
+    ("network_view", ("panel.network", "panel.network_hint", "panel.network_failed")),
 ])
 def test_viewer_settings_are_argv_lists_and_never_a_shell(key, texts):
     setting = next(s for s in manifest()["setting"] if s["key"] == key)

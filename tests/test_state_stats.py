@@ -65,3 +65,23 @@ def test_document_matches_fixture_keys(monkeypatch):
     assert set(doc["history"]) == set(want["history"])
     assert set(doc["generations"]) == set(want["generations"])
     assert set(doc["disks"][0]) == set(want["disks"][0])
+
+
+def test_btrfs_subvolumes_share_capacity(monkeypatch):
+    from types import SimpleNamespace
+    mounts = [("/", "/dev/a"), ("/nix", "/dev/a"), ("/home", "/dev/a"), ("/boot", "/dev/b")]
+    monkeypatch.setattr(SS, "_mounts", lambda: mounts)
+    monkeypatch.setattr(SS, "os", SimpleNamespace(
+        stat=lambda path: SimpleNamespace(st_dev=path),
+        statvfs=lambda path: SimpleNamespace(f_blocks=100, f_frsize=1, f_bfree=40, f_bavail=35)))
+    assert [d["mount"] for d in SS.disks()] == ["/"]
+    assert [d["mount"] for d in SS.disks(include_boot=True)] == ["/", "/boot"]
+
+
+def test_stats_embeds_only_cached_totals(monkeypatch):
+    monkeypatch.setattr(SS, "generations", lambda p: [])
+    data = {"scan": {"state": "ready", "measured_at": "2026-12-19T10:11:12Z"},
+            "totals": {"current": 100, "dead": 0}, "nodes": [{"name": "hidden"}]}
+    (paths().cache_dir / "storage.json").write_text(json.dumps(data))
+    atlas = SS.stats_document()["atlas"]
+    assert atlas["current"] == 100 and atlas["dead"] == 0 and "nodes" not in atlas

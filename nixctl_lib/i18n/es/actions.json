@@ -6,6 +6,8 @@
   },
   "actions.cmd_plan": "muestra qué haría un objetivo en este equipo",
   "actions.cmd_run": "inicia un objetivo en segundo plano (ver `watch`)",
+  "actions.link_count": "Enlaces de Nix agrupados · {count}",
+  "actions.opt_compact": "agrupa los enlaces repetidos al mostrar el registro",
   "actions.cmd_watch": "sigue los eventos de una ejecución (NDJSON)",
   "actions.cmd_runs": "lista las ejecuciones recientes",
   "actions.cmd_cancel": "detiene una ejecución",
@@ -35,6 +37,7 @@
     "other": "{n} dotfiles cambiaron solo en este equipo."
   },
   "actions.issue.run_in_progress": "Hay otra ejecución en curso {id}.",
+  "actions.issue.template_host": "{host} es la plantilla de equipos: se copia, no se instala.",
   "actions.issue.no_host": "Elige qué perfil de host usa este equipo.",
   "actions.issue.host_mismatch": "Este equipo es {hostname} pero el perfil es {host}: aplicarlo le cambia el nombre.",
   "actions.issue.diverged": "Este clon y GitHub avanzaron los dos ({behind} por recibir, {ahead} por enviar): resuélvelo en Git.",

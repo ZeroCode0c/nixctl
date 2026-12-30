@@ -16,10 +16,13 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -154,6 +157,13 @@ def finish(run_id: str, ok: bool, code: str, message: str, rollback_available: b
 # ── systemd ──────────────────────────────────────────────────────────────────
 
 def unit_active(run_id: str) -> bool:
+    """Whether the run is alive: its unit, or its process when it runs in a terminal."""
+    pid = (_read_json(summary_path(run_id)) or {}).get("pid")
+    if isinstance(pid, int):
+        try:
+            return f"_exec\0{run_id}\0".encode() in Path(f"/proc/{pid}/cmdline").read_bytes()
+        except OSError:
+            return False
     r = run(["systemctl", "--user", "is-active", "--quiet", unit_name(run_id)], timeout=10)
     return r.code == 0
 
@@ -233,9 +243,21 @@ def start_unit(run_id: str, cwd: Path) -> None:
         raise NixctlError("unit_failed", t("actions.unit_failed", error=r.stderr.strip()[-300:]))
 
 
+def start_here(run_id: str, cwd: Path) -> None:
+    """Run it as a child of this terminal instead of a user unit: sudo remembers the
+    password per terminal, and a unit has none (SPEC §17.4). Its own process group, so
+    Ctrl-C reaches whoever is watching, which decides (`cancel`)."""
+    argv, env = _exec_argv(run_id)
+    proc = subprocess.Popen(argv, cwd=cwd, env={**os.environ, **env}, stdin=subprocess.DEVNULL,
+                            process_group=0)
+    update_summary(run_id, pid=proc.pid)
+    threading.Thread(target=proc.wait, daemon=True).start()  # no zombie: its /proc entry goes
+
+
 # ── commands ─────────────────────────────────────────────────────────────────
 
-def start_run(goal: str, *, host=None, decisions=None, options=None, status=None, start=start_unit) -> dict:
+def start_run(goal: str, *, host=None, decisions=None, options=None, status=None, start=start_unit,
+              privilege: str | None = None) -> dict:
     """Plan, refuse on blockers or missing decisions, then start the unit."""
     config = load_config()
     if status is None:
@@ -257,7 +279,8 @@ def start_run(goal: str, *, host=None, decisions=None, options=None, status=None
                "started_at": now(), "ended_at": None, "duration_s": None, "step": None,
                "code": None, "message": None, "rollback_available": False}
     _write_json(request_path(run_id), {"goal": goal, "host": the_plan["host"], "plan": the_plan,
-                                       "decisions": choices, "options": options or {}})
+                                       "decisions": choices, "options": options or {},
+                                       "privilege": privilege})
     save_summary(summary)
     EventLog(run_id).write("start", id=run_id, goal=goal, host=the_plan["host"], plan=the_plan)
     prune()
@@ -269,7 +292,11 @@ def start_run(goal: str, *, host=None, decisions=None, options=None, status=None
     return {"schema": 1, "id": run_id, "unit": unit_name(run_id)}
 
 
-def watch(run_id: str, from_line: int = 0, out=None, poll: float = 0.25, *, active=None) -> int:
+# Only the display stream is compacted. The journal and report stay lossless.
+_STORE_LINK = re.compile(r'linking "/nix/store/[^"\n]+" to "/nix/store/\.links/[a-z0-9]+"')
+
+
+def watch(run_id: str, from_line: int = 0, out=None, poll: float = 0.25, *, active=None, compact=False) -> int:
     """Print events from line `from_line` and follow until `end` (SPEC §9)."""
     out = out or sys.stdout
     active = active or unit_active
@@ -278,6 +305,7 @@ def watch(run_id: str, from_line: int = 0, out=None, poll: float = 0.25, *, acti
         raise NixctlError("run_not_found", t("actions.run_not_found", id=run_id))
     offset, index, buffer = 0, 0, b""
     gone_checks = 0
+    links = 0
     while True:
         try:
             with path.open("rb") as f:
@@ -291,15 +319,26 @@ def watch(run_id: str, from_line: int = 0, out=None, poll: float = 0.25, *, acti
         for raw in lines:
             if not raw.strip():
                 continue
-            if index >= from_line:
+            try:
+                event = json.loads(raw)
+            except ValueError:
+                event = {}
+            index += 1
+            kind = event.get("type")
+            if index > from_line:
+                if (compact and kind == "log" and event.get("step") == "build"
+                        and _STORE_LINK.fullmatch(event.get("line") or "")):
+                    links += 1
+                    continue
+                if links and kind in ("step", "end"):
+                    summary = {"type": "log", "step": "build", "stream": "stdout",
+                               "t": event.get("t"), "line": t("actions.link_count", count=links)}
+                    out.write(json.dumps(summary, ensure_ascii=False) + "\n")
+                    links = 0
                 out.write(raw.decode("utf-8", "replace") + "\n")
                 out.flush()
-            index += 1
-            try:
-                if json.loads(raw).get("type") == "end":
-                    return 0
-            except ValueError:
-                pass
+            if kind == "end":
+                return 0
         if not chunk:
             summary = _read_json(summary_path(run_id)) or {}
             if summary.get("state") in FINAL or not (active(run_id) or _age_s(summary) < STARTUP_GRACE_S):
@@ -315,6 +354,18 @@ def watch(run_id: str, from_line: int = 0, out=None, poll: float = 0.25, *, acti
             time.sleep(poll)
 
 
+def _stop_process(run_id: str, pid: int, wait_s: float = 60) -> None:
+    if not unit_active(run_id):
+        return  # gone, or the number belongs to someone else by now
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except ProcessLookupError:
+        return
+    deadline = time.monotonic() + wait_s
+    while unit_active(run_id) and time.monotonic() < deadline:
+        time.sleep(0.1)
+
+
 def cancel(run_id: str) -> dict:
     summary = _read_json(summary_path(run_id))
     if not summary:
@@ -326,7 +377,10 @@ def cancel(run_id: str) -> dict:
     for s in (req.get("plan") or {}).get("steps", []):
         if s.get("id") == step and s.get("privileged"):
             raise NixctlError("cannot_cancel", t("actions.cannot_cancel_privileged"))
-    run(["systemctl", "--user", "stop", unit_name(run_id)], timeout=60)
+    if isinstance(summary.get("pid"), int):
+        _stop_process(run_id, summary["pid"])
+    else:
+        run(["systemctl", "--user", "stop", unit_name(run_id)], timeout=60)
     if not has_end(run_id) or (_read_json(summary_path(run_id)) or {}).get("state") not in FINAL:
         return finish(run_id, False, "cancelled", t("actions.cancelled"))
     return _read_json(summary_path(run_id))
@@ -372,6 +426,17 @@ def _run_cmd(args) -> int:
     else:
         print(t("actions.run_started", id=result["id"]))
         if sys.stdout.isatty():
+            # An optional local observer. The TTY stays usable if the shell is absent.
+            if (os.getenv("NIXCTL_ATLAS") == "1" and os.getenv("WAYLAND_DISPLAY")
+                    and not os.getenv("SSH_CONNECTION") and os.geteuid() != 0
+                    and args.goal in ("apply", "apply-home", "update", "rollback", "flake-update",
+                                      "clean", "gc", "optimise")):
+                try:
+                    subprocess.run(["qs", "ipc", "-c", "modals", "call", "atlas-storage", "present", result["id"]],
+                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                   timeout=1, check=False)
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
             return _human_watch(result["id"])
     return 0
 
@@ -379,15 +444,26 @@ def _run_cmd(args) -> int:
 def _human_watch(run_id: str) -> int:
     class Printer:
         ok = True
+        steps = {}
+        last_progress = None
 
         def write(self, line):
             if not line.strip():
                 return
             e = json.loads(line)
             kind = e.get("type")
-            if kind == "step":
+            if kind == "start":
+                self.steps = {s["id"]: i for i, s in enumerate(e.get("plan", {}).get("steps", []), 1)}
+            elif kind == "progress" and e.get("total", 0) > 0:
+                bucket = int(10 * e["done"] / e["total"])
+                if (e.get("step"), bucket) != self.last_progress:
+                    print(f"    {e['done']} / {e['total']}")
+                    self.last_progress = (e.get("step"), bucket)
+            elif kind == "step":
                 sym = {"running": "…", "ok": "✓", "failed": "✗", "skipped": "–"}.get(e.get("state"), " ")
-                print(f"{sym} {e.get('step')}: {e.get('message') or ''}")
+                number = self.steps.get(e.get("step"))
+                prefix = f"[{number}/{len(self.steps)}]" if number else str(e.get("step"))
+                print(f"{sym} {prefix} {e.get('message') or e.get('step')}")
             elif kind == "log":
                 print(f"    {e.get('line')}")
             elif kind == "end":
@@ -398,7 +474,7 @@ def _human_watch(run_id: str) -> int:
             sys.stdout.flush()
 
     printer = Printer()
-    watch(run_id, out=printer)
+    watch(run_id, out=printer, compact=True)
     return 0 if printer.ok else 1
 
 
@@ -410,7 +486,7 @@ def _watch_cmd(args) -> int:
             emit({"type": "idle"})
             return 0
         run_id = cur["id"]
-    return watch(run_id, args.from_line)
+    return watch(run_id, args.from_line, compact=args.compact or os.getenv("NIXCTL_COMPACT_WATCH") == "1")
 
 
 # ── plain-text report (for pasting a run somewhere) ─────────────────────────
@@ -551,6 +627,7 @@ def register(sub) -> None:
     p.add_argument("id", nargs="?")
     p.add_argument("--current", action="store_true")
     p.add_argument("--from", dest="from_line", type=int, default=0)
+    p.add_argument("--compact", action="store_true", help=t("actions.opt_compact"))
     p.set_defaults(func=_watch_cmd)
 
     p = sub.add_parser("runs", help=t("actions.cmd_runs"))

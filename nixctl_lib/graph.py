@@ -29,7 +29,7 @@ ARIADNE_ENV = "NIXCTL_ARIADNE"  # the `ariadne` program; the package sets it
 # nixctl's own commands and goals: they win when Ariadne has a command of the same name.
 OWN = frozenset({
     "lang", "status", "stats", "hosts", "host", "generations", "plan", "run", "report", "watch",
-    "runs", "cancel", "dots", "storage", "_exec", "help",
+    "runs", "cancel", "dots", "storage", "_exec", "_handover", "converge", "help",
     "update", "sync", "receive", "apply", "apply-home", "publish", "rollback", "gc", "optimise",
     "clean", "flake-update", "commit", "lock-reset", "lock-hold", "lock-release",
 })

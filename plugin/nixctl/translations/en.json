@@ -29,6 +29,10 @@
     "config_view": {
       "label": "Configuration view",
       "description": "Command (program and arguments, no shell) of the configuration viewer behind the header's “Configuration” button. Empty hides the button."
+    },
+    "network_view": {
+      "label": "Network view",
+      "description": "Command (program and arguments, no shell) of the header's \"Network\" button view. Empty hides the button."
     }
   },
   "level": {
@@ -55,7 +59,10 @@
     "close": "Close",
     "config": "Configuration",
     "config_hint": "Map of this system's configuration",
-    "config_failed": "Could not open the configuration view"
+    "config_failed": "Could not open the configuration view",
+    "network": "Network",
+    "network_hint": "This machine's tunnels and network settings",
+    "network_failed": "Could not open the network view"
   },
   "status": {
     "machine": "Machine",
@@ -147,6 +154,16 @@
   },
   "storage": {
     "disks": "Disks",
+    "unavailable": "Disk information unavailable",
+    "measure": "Measure now",
+    "measure_failed": "Measurement failed",
+    "logical": "Logical NAR size",
+    "part_current": "Current system",
+    "part_old_generations": "Older only",
+    "part_other_roots": "Other roots",
+    "part_dead": "Unreferenced",
+    "shared": "Generations share paths. Their sizes are not additive.",
+    "custom_clean": "Custom cleanup",
     "disk_line": "{used} of {size} · {free} free",
     "store": "Nix store",
     "store_size": "{size} in {paths} paths",

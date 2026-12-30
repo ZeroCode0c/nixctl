@@ -44,10 +44,21 @@ El módulo de NixOS instala `nixctl` y el `nixctl-helper` autorizado por polkit 
 
 nixctl gestiona el clon del flake que indiquen `programs.nixctl.repo` (Home Manager), `NIXCTL_REPO` o `repo = "…"` en `~/.config/nixctl/config.toml`; sin ninguno usa `/etc/nixos`.
 
+Si el flake expone además ese nixctl, es el repo quien decide con cuál se construye cada sistema, por viejo que sea el instalado, y un equipo nuevo solo necesita Nix, git y `sudo` ([SPEC §17](docs/SPEC.md)):
+
+```nix
+packages.x86_64-linux.nixctl = inputs.nixctl.packages.x86_64-linux.default;
+apps.x86_64-linux.default = {   # nix run .
+  type = "app";
+  program = toString (pkgs.writeShellScript "converge" ''exec ${inputs.nixctl.packages.x86_64-linux.default}/bin/nixctl converge "$@"'');
+};
+```
+
 ## Uso
 
 | Comando | Qué hace |
 |---|---|
+| `nixctl converge` | Lleva este equipo a lo que declara el repo, sea nuevo, esté atrasado o al día (pregunta; usa `sudo`, no polkit) |
 | `nixctl status [--fetch]` | Dónde está este equipo (`--json` para el documento completo) |
 | `nixctl sync` | Guarda los cambios locales, los pone sobre GitHub y los envía |
 | `nixctl run flake-update` / `lock-reset [--input NOMBRE]` | Actualiza los inputs (el lock de fábrica en el equipo autoridad, el lock de este equipo en los demás) / vuelve a las versiones de fábrica |
@@ -77,6 +88,7 @@ Todos los comandos aceptan `--json`. Códigos de salida: 0 bien, 1 el plan tiene
 ## Seguridad
 
 - El helper acepta un conjunto fijo de llamadas (`switch`/`boot <ruta del store>`, `rollback`, `gc <días>`, `generations <retención>`, `collect`, `bootloader`, `optimise`), comprueba que la ruta sea un sistema NixOS del almacén, se ejecuta con un entorno fijo y sale sin hacer nada ante cualquier otra cosa.
+- `nixctl converge` ejecuta ese mismo helper con `sudo`. Root nunca evalúa el flake: recibe una derivación ya hecha.
 - polkit pide una contraseña de administrador y la recuerda unos minutos (`auth_admin_keep`), como `sudo`. Quien controle tu sesión durante ese tiempo puede activar un sistema que haya construido. Es la misma confianza que `sudo` da a un usuario de `wheel`.
 - Informa de vulnerabilidades en privado mediante los avisos de seguridad de GitHub, no en issues.
 

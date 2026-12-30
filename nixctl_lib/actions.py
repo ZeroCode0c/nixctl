@@ -19,9 +19,11 @@ from pathlib import Path
 from . import authority
 from . import replay
 from . import flakelock
+from . import hardware
 from . import helper
 from . import plan as planner
 from . import runs
+from . import tool
 from .common import Lock, NixctlError, load_config, t
 
 PKEXEC = ("/run/wrappers/bin/pkexec", "pkexec")
@@ -52,6 +54,21 @@ class StepBlocked(StepFailed):
     pass
 
 
+def sudo_argv() -> list[str]:
+    """sudo without asking: `converge` asked before starting, in the same terminal."""
+    sudo = runs.which_or("/run/wrappers/bin/sudo", "sudo")
+    if not sudo:
+        raise StepFailed("sudo_missing", t("converge.sudo_missing"))
+    return [sudo, "-n"]
+
+
+def own_helper() -> str | None:
+    """This very nixctl's helper: on a machine without nixctl there is no other."""
+    mine = tool.own_package()
+    return os.environ.get("NIXCTL_HELPER") or (os.path.join(mine, "bin", "nixctl-helper") if mine
+                                               else runs.which_or(*HELPER))
+
+
 def helper_argv(*args: str) -> list[str]:
     pkexec = runs.which_or(*PKEXEC)
     helper = os.environ.get("NIXCTL_HELPER") or runs.which_or(*HELPER)
@@ -70,6 +87,8 @@ class Context:
         self.plan = request["plan"]
         self.decisions = dict(request.get("decisions") or {})
         self.options = request.get("options") or {}
+        self.sudo = request.get("privilege") == "sudo"  # else polkit
+        self.resumed = False  # this nixctl took the run over from another one
         self.events = runs.EventLog(run_id)
         self.repo = Path(config.repo)
         self.offline = False
@@ -414,7 +433,68 @@ def installable(ctx: Context, target: str) -> str:
     return f"{ctx.repo}#nixosConfigurations.{ctx.host}.config.system.build.toplevel"
 
 
+def _hand_over(ctx: Context) -> None:
+    """The repo decides which nixctl builds it (SPEC §17.1): if it is another one, this
+    process becomes it, and it goes on with the build of its own plan."""
+    if getattr(ctx, "resumed", False):
+        return
+    try:
+        exe = tool.successor(ctx.repo, _host_config(ctx))
+    except NixctlError as e:
+        raise StepFailed(e.code, e.message)
+    if not exe:
+        return
+    ctx.log(t("converge.handover", path=exe.removesuffix("/bin/nixctl")))
+    ctx.request.update(received=ctx.received, decisions=ctx.decisions)
+    runs._write_json(runs.request_path(ctx.id), ctx.request)
+    tool.become(exe, "_exec", ctx.id, "--resume", ctx.step["id"])
+
+
+# What a build by sudo needs from the evaluation. Root only gets the finished derivation:
+# it never evaluates the checkout, and it is what may use caches the running system does
+# not know yet (Nix ignores the ones an ordinary user asks for).
+FACTS = '''c: {
+  drv = c.system.build.toplevel.drvPath;
+  out = c.system.build.toplevel.outPath;
+  substituters = c.nix.settings.substituters or [ ];
+  keys = c.nix.settings.trusted-public-keys or [ ];
+  fileSystems = builtins.mapAttrs (_: f: { inherit (f) device fsType options; }) c.fileSystems;
+  users = builtins.mapAttrs (_: u: u.uid) (builtins.listToAttrs (builtins.filter (u: u.value.isNormalUser)
+    (map (n: { name = n; value = c.users.users.${n}; }) (builtins.attrNames c.users.users))));
+  repos = builtins.mapAttrs (_: h: h.programs.nixctl.repo or null) (c.home-manager.users or { });
+}'''
+
+
+def facts_argv(repo, host: str, lock_args: list[str]) -> list[str]:
+    return ["nix", "eval", "--json", *lock_args, f"{repo}#nixosConfigurations.{host}.config", "--apply", FACTS]
+
+
+def realise_argv(facts: dict) -> list[str]:
+    return [*sudo_argv(), os.path.realpath(runs.which_or("nix") or "nix"),
+            "--extra-experimental-features", "nix-command flakes", "build", "--no-link", "--print-out-paths",
+            "--option", "extra-substituters", " ".join(facts["substituters"]),
+            "--option", "extra-trusted-public-keys", " ".join(facts["keys"]),
+            "--log-format", "internal-json", "-v", f"{facts['drv']}^out"]
+
+
+def _sudo_build(ctx: Context, lock_args: list[str], log) -> tuple[int, list[str]]:
+    code, out = ctx.stream(facts_argv(ctx.repo, ctx.host, lock_args), cwd=str(ctx.repo),
+                           on_stdout=lambda line: None)
+    try:
+        facts = json.loads(out[-1]) if not code else None
+    except (ValueError, IndexError):
+        facts = None
+    if facts is None:
+        raise StepFailed("build_failed", t("actions.msg.build_failed", detail="nix eval"))
+    wrong = hardware.mismatches(facts["fileSystems"], hardware.mounts())
+    if wrong:  # activating it would leave a machine that does not boot
+        raise StepFailed("hardware_mismatch", t("converge.hardware_mismatch", host=ctx.host,
+                                                mounts=", ".join(w["mount"] for w in wrong)))
+    return ctx.stream(realise_argv(facts), on_stderr=log)
+
+
 def step_build(ctx: Context, step: dict) -> str:
+    _hand_over(ctx)
     log = NixLog(ctx)
     # This machine's lock, merged with the factory lock (SPEC §7 rule 10).
     try:
@@ -423,7 +503,10 @@ def step_build(ctx: Context, step: dict) -> str:
         raise StepFailed(e.code, e.message)
     argv = ["nix", "build", "--no-link", "--print-out-paths", *lock_args,
             "--log-format", "internal-json", "-v", installable(ctx, step.get("target", "system"))]
-    code, out = ctx.stream(argv, cwd=str(ctx.repo), on_stderr=log)
+    if getattr(ctx, "sudo", False) and step.get("target", "system") == "system":
+        code, out = _sudo_build(ctx, lock_args, log)
+    else:
+        code, out = ctx.stream(argv, cwd=str(ctx.repo), on_stderr=log)
     log.emit_progress(force=True)
     paths = [l.strip() for l in out if l.strip().startswith("/nix/store/")]
     if code or not paths:
@@ -508,6 +591,11 @@ def ensure_polkit_agent(ctx: Context | None = None, force: bool = False) -> bool
 
 
 def _privileged(ctx: Context, *args: str) -> int:
+    if getattr(ctx, "sudo", False):
+        own = own_helper()
+        if not own:
+            raise StepFailed("helper_missing", t("actions.helper_missing"))
+        return ctx.stream([*sudo_argv(), own, *args])[0]
     ensure_polkit_agent(ctx)
     for attempt in (1, 2):
         no_agent = False
@@ -1076,7 +1164,37 @@ HANDLERS = {
 
 # ── executor ─────────────────────────────────────────────────────────────────
 
-def execute(run_id: str, *, handlers=None) -> int:
+def _terminate(proc: subprocess.Popen) -> None:
+    try:
+        proc.terminate()
+    except PermissionError:
+        # It runs as root (sudo). From a process group of its own: sudo does not pass on a
+        # signal that comes from its command's group.
+        try:
+            subprocess.run([*sudo_argv(), "kill", str(proc.pid)], stdin=subprocess.DEVNULL,
+                           process_group=0, timeout=10, check=False)
+        except (OSError, StepFailed, subprocess.TimeoutExpired):
+            pass
+
+
+def _resume(ctx: Context, step_id: str) -> list[dict]:
+    """The steps left for a run another nixctl started: this one's own plan, from the
+    step the other stopped at."""
+    ctx.resumed = True
+    ctx.received = bool(ctx.request.get("received"))
+    status = planner.collect_status(ctx.config, fetch=False)
+    status["run"] = None
+    plan = planner.make_plan(ctx.goal, status, ctx.config, {}, host=ctx.host, options=ctx.options)
+    if not plan["ok"]:
+        raise StepBlocked("blocked", "; ".join(b["message"] for b in plan["blockers"]))
+    ids = [s["id"] for s in plan["steps"]]
+    if step_id not in ids:
+        raise StepFailed("unknown_step", t("actions.msg.unknown_step", kind=step_id))
+    ctx.plan = plan
+    return plan["steps"][ids.index(step_id):]
+
+
+def execute(run_id: str, *, handlers=None, resume: str | None = None) -> int:
     handlers = handlers or HANDLERS
     lock = Lock("run")
     if not lock.try_acquire():
@@ -1089,12 +1207,12 @@ def execute(run_id: str, *, handlers=None) -> int:
 
         def on_term(signum, frame):
             if ctx.proc and ctx.proc.poll() is None:
-                ctx.proc.terminate()
+                _terminate(ctx.proc)
             raise Cancelled()
 
         signal.signal(signal.SIGTERM, on_term)
         runs.update_summary(run_id, state="running")
-        steps = list(ctx.plan["steps"])
+        steps = _resume(ctx, resume) if resume else list(ctx.plan["steps"])
         i = 0
         while i < len(steps):
             step = steps[i]
@@ -1145,10 +1263,11 @@ def execute(run_id: str, *, handlers=None) -> int:
 
 
 def _exec_cmd(args) -> int:
-    return execute(args.id)
+    return execute(args.id, resume=args.resume)
 
 
 def register(sub) -> None:
     p = sub.add_parser("_exec")  # hidden: no help, and the metavar hides the choice list
     p.add_argument("id")
+    p.add_argument("--resume", metavar="STEP")
     p.set_defaults(func=_exec_cmd)

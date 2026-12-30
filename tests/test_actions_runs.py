@@ -237,3 +237,24 @@ def test_report_copy_does_not_wait_for_a_forked_wl_copy(tmp_path, monkeypatch):
     runs.copy_text("hello")
     assert time.monotonic() - started < 5
     assert out.read_text() == "hello"
+
+
+def test_compact_watch_preserves_diagnostics_and_raw_events():
+    rid = "20261216-101000-apply"
+    log = runs.EventLog(rid)
+    link = 'linking "/nix/store/hash-package/file" to "/nix/store/.links/0abc"'
+    for text in [link, "warning: linking failed", link, link + ": permission denied"]:
+        log.write("log", step="build", stream="stderr", line=text)
+    log.write("progress", step="build", done=3, total=5)
+    log.write("step", step="build", state="failed", message="failure")
+    log.write("end", ok=False, code="failed")
+    out = io.StringIO()
+    runs.watch(rid, out=out, compact=True)
+    events = [json.loads(s) for s in out.getvalue().splitlines()]
+    assert [e["type"] for e in events] == ["log", "log", "progress", "log", "step", "end"]
+    assert events[0]["line"] == "warning: linking failed"
+    assert events[1]["line"].endswith("permission denied")
+    assert events[3]["line"].endswith("2")
+    raw = io.StringIO()
+    runs.watch(rid, out=raw)
+    assert raw.getvalue() == runs.events_path(rid).read_text()

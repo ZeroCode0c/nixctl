@@ -26,6 +26,16 @@ All notable changes are documented here. The format follows
   a cause. nix's own suggestion (`(try '--fallback')`) is now repeated instead of swallowed.
 
 ### Added
+- **`nixctl converge`** (SPEC §17): one command that installs a machine, rescues an outdated
+  one or does nothing on one that is up to date. It needs only Nix, git, the network and
+  `sudo`: never polkit, nor a nixctl already installed. It corrects made-up hardware (disks,
+  and whatever the repo's own detector recognises) and creates machines from a template one
+  (`[converge]` in `.nixctl.toml`). Tested in a VM with a person typing (`checks.converge`).
+- **The repo decides which nixctl builds it** (SPEC §17.1): a flake that exposes
+  `packages.<system>.nixctl` gets its systems built by that one. An outdated nixctl used to
+  build the new system by its own old rules, and only the next build had the new ones.
+- Storage and network additions that a configuration carried as patches: grouped store links
+  in the displayed log and the optional *Network* button (`network_view`).
 - **Rolling inputs** (SPEC §7 rule 13): `[lock] rolling = [NAMES]` in `.nixctl.toml` names
   top-level inputs that are brought from upstream **before every build**, not only when
   someone asks for `flake-update` — a rolling release inside a pinned system. Goals that

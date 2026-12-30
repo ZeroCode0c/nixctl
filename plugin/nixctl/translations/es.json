@@ -29,6 +29,10 @@
     "config_view": {
       "label": "Vista de configuración",
       "description": "Comando (programa y argumentos, sin shell) del visor de configuración del botón «Configuración» de la cabecera. Vacío oculta el botón."
+    },
+    "network_view": {
+      "label": "Vista de red",
+      "description": "Comando (programa y argumentos, sin shell) de la vista del botón «Red» de la cabecera. Vacío oculta el botón."
     }
   },
   "level": {
@@ -55,7 +59,10 @@
     "close": "Cerrar",
     "config": "Configuración",
     "config_hint": "Mapa de la configuración del sistema",
-    "config_failed": "No se pudo abrir la vista de configuración"
+    "config_failed": "No se pudo abrir la vista de configuración",
+    "network": "Red",
+    "network_hint": "Los túneles y ajustes de red de este equipo",
+    "network_failed": "No se pudo abrir la vista de red"
   },
   "status": {
     "machine": "Equipo",
@@ -147,6 +154,16 @@
   },
   "storage": {
     "disks": "Discos",
+    "unavailable": "Sin datos del disco",
+    "measure": "Medir ahora",
+    "measure_failed": "No se pudo actualizar la medición",
+    "logical": "Tamaño lógico de las rutas (NAR)",
+    "part_current": "Sistema actual",
+    "part_old_generations": "Gen. anteriores",
+    "part_other_roots": "Otras raíces",
+    "part_dead": "Sin referencias",
+    "shared": "Las generaciones comparten rutas. Sus tamaños no se suman.",
+    "custom_clean": "Limpieza a medida",
     "disk_line": "{used} de {size} · {free} libres",
     "store": "Almacén de Nix",
     "store_size": "{size} en {paths} rutas",

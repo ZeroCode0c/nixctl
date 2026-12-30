@@ -969,3 +969,42 @@ def test_config_view_setting_cleared_before_the_click(tmp_path):
       expect(#CALLS == before, "nothing spawned or closed")
       expect(find("config-view") == nil, "re-rendered without the button")
     """, config={"config_view": ["viewer"]})
+
+
+def test_storage_amounts_and_explicit_refresh(tmp_path):
+    run_entry(tmp_path, "panel.luau", ADVANCED_FIND + """
+      local stats = RESPONSES["--lang es stats --json"]
+      stats.stdout = encodeJson({
+        disks={{mount="/", size=500000000000, used=64000000000, free=430000000000}},
+        store={bytes=57700000000, paths=30},
+        atlas={current=56000000000, dead=0, old_generations=0},
+      })
+      onOpen(nil); onIpc("tab", "storage"); drain()
+      expect(hasText("430,0 GB") and hasText("64,0 GB") and hasText("13%"), "physical bytes")
+      expect(hasText("57,7 GB") and hasText("56,0 GB"), "NAR and Atlas")
+      RESPONSES["--lang es stats --refresh --json"] = stats
+      find("measure-store").onClick()
+      expect(not find("measure-store").enabled, "disable duplicate measurements")
+      drain()
+      expect(find("measure-store").enabled and CALLS[#CALLS][5] == "--refresh", "measure on demand")
+    """)
+
+
+@pytest.mark.parametrize("goal", ["gc", "optimise", "apply", "apply-home", "rollback", "update", "flake-update"])
+def test_follow_run_only_after_confirmation(tmp_path, goal):
+    run_entry(tmp_path, "panel.luau", ADVANCED_FIND + """
+      local goal = "GOAL"
+      local id = "20261219-120001-" .. goal
+      RESPONSES["--lang es plan " .. goal .. " --json"] = {
+        exitCode=0, stdout=encodeJson({goal=goal,ok=true,steps={{id=goal,label="Paso"}}})}
+      RESPONSES["--lang es run " .. goal .. " --json --yes"] = {
+        exitCode=0, stdout=encodeJson({id=id})}
+      onOpen(nil); onIpc("tab", "storage"); drain()
+      expect(find("storage-clean") ~= nil, "Atlas cleanup shortcut")
+      onIpc("plan", goal); drain()
+      for _, c in ipairs(CALLS) do expect(c[1] ~= "qs", "no viewer before confirmation") end
+      onIpc("confirm"); drain()
+      local last = CALLS[#CALLS]
+      expect(table.concat(last, " ") == "qs ipc -c modals call atlas-storage follow " .. id, "watch only")
+      expect(noctalia.state.get("command").action == "watch", "native monitoring stays active")
+    """.replace("GOAL", goal), config={"storage_advanced_view": ["qs", "ipc", "-c", "modals", "call", "atlas-storage", "open"]})
